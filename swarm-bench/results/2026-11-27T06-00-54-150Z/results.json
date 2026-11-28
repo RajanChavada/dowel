@@ -1,0 +1,151 @@
+{
+  "model": "haiku",
+  "trials": 1,
+  "spentUsd": 0.03268038,
+  "results": [
+    {
+      "scenario": "drift",
+      "arm": "isolated",
+      "trial": 1,
+      "pass": false,
+      "testsPassed": 0,
+      "testsTotal": 2,
+      "costUsd": 0.01691062,
+      "wallMs": 27531,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.005629620000000001,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24681,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.00625183,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 27398,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.005029170000000001,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 22066,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "shared",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.01576976,
+      "wallMs": 29296,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parse.js output shape (contract, overrides PLAN.md): parseOrders(csvText) returns array of { sku: string, qty: number (integer), priceCents: number (integer cents, 1999 = $19.99) }. No 'price' field. Input header is sku,qty,price_cents."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: summary.lines[i].total and summary.grandTotal are plain numbers in dollars rounded to 2 decimals (cents precision). grandTotal = sum of the rounded line totals, rounded to cents. qty is the plain summed number. lines sorted by sku with plain string comparison (< >)."
+        },
+        {
+          "author": "reporter",
+          "kind": "interface_change",
+          "fact": "reporter: report.js takes the summary as pricer described (lines[i].total in dollars, 2-decimal; qty plain number; lines sorted). I will format from line totals and sum them in cents for TOTAL."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.00429908,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20678,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 237
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.00514422,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 25138,
+          "notesDelivered": 2,
+          "stopHolds": 1,
+          "hookCalls": 6,
+          "hookMaxMs": 214
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.00632646,
+          "numTurns": 9,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 6,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 29164,
+          "notesDelivered": 2,
+          "stopHolds": 0,
+          "hookCalls": 9,
+          "hookMaxMs": 219
+        }
+      ]
+    }
+  ]
+}

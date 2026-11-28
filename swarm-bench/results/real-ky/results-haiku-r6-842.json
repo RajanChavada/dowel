@@ -1,0 +1,423 @@
+[
+ {
+  "pr": "842",
+  "arm": "seam",
+  "model": "haiku",
+  "trial": 1,
+  "dir": "842-seam-r6-842-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 208,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.03346472,
+  "unknownCostAgents": 0,
+  "agentWallMs": 52034,
+  "notesPosted": 4,
+  "notesDelivered": 6,
+  "stopHolds": 0,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.01304393,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 7,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 51354,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.010179200000000001,
+    "numTurns": 7,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 51758,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.01024159,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5,
+     "Edit": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 52032,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "seam",
+  "model": "haiku",
+  "trial": 2,
+  "dir": "842-seam-r6-842-t2",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 210,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.03639602,
+  "unknownCostAgents": 0,
+  "agentWallMs": 43861,
+  "notesPosted": 6,
+  "notesDelivered": 11,
+  "stopHolds": 0,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.014761110000000001,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 11
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 43625,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 5,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.01020323,
+    "numTurns": 8,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 7
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 43787,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.01143168,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 10,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 43859,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "seam",
+  "model": "haiku",
+  "trial": 3,
+  "dir": "842-seam-r6-842-t3",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 210,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.039522999999999996,
+  "unknownCostAgents": 0,
+  "agentWallMs": 53266,
+  "notesPosted": 7,
+  "notesDelivered": 14,
+  "stopHolds": 1,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.01404075,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 53067,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 6,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.014663309999999999,
+    "numTurns": 18,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Write": 2,
+     "Edit": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 53057,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.010818939999999999,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 53265,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 5,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "seam",
+  "model": "haiku",
+  "trial": 4,
+  "dir": "842-seam-r6-842-t4",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 205,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.03346855,
+  "unknownCostAgents": 0,
+  "agentWallMs": 44821,
+  "notesPosted": 6,
+  "notesDelivered": 11,
+  "stopHolds": 1,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.013340620000000001,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 44332,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 5,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.009444510000000001,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 8,
+     "Write": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 44669,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.01068342,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 44814,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "seam",
+  "model": "haiku",
+  "trial": 5,
+  "dir": "842-seam-r6-842-t5",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 210,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.04989125,
+  "unknownCostAgents": 0,
+  "agentWallMs": 428441,
+  "notesPosted": 11,
+  "notesDelivered": 15,
+  "stopHolds": 0,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.020663960000000002,
+    "numTurns": 16,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 15
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 428055,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 7,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.01786975,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 13
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 428441,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 6,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.011357540000000003,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Edit": 2
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 428165,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ }
+]

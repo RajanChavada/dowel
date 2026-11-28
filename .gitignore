@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+coverage/
+bench/
+# Keep summary results-*.json & .context/evals/scorecard.json tracked; ignore raw per-run logs/transcripts/patches
+swarm-bench/results/*/*/
+*.output.jsonl
+*.patch
+evals/devsim/runs/

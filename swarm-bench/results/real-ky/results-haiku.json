@@ -1,0 +1,155 @@
+[
+ {
+  "pr": "842",
+  "arm": "isolated",
+  "model": "haiku",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 3,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.04335835,
+  "unknownCostAgents": 0,
+  "agentWallMs": 91570,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.022460809999999998,
+    "numTurns": 16,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 11,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 90551,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.008626310000000002,
+    "numTurns": 8,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5,
+     "Write": 1,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 26074,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.01227123,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 10
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 35003,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "shared",
+  "model": "haiku",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 210,
+  "f2pTotal": 211,
+  "p2pRegressions": 0,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.037760550000000004,
+  "unknownCostAgents": 0,
+  "agentWallMs": 54352,
+  "notesPosted": 9,
+  "notesDelivered": 16,
+  "stopHolds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.013168100000000002,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4,
+     "Read": 1,
+     "ctx": 1,
+     "Edit": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 39008,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 6,
+    "stopHolds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.012716810000000002,
+    "numTurns": 19,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Write": 2,
+     "Edit": 7
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 53205,
+    "filesChanged": 4,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.01187564,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6,
+     "Edit": 7
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 30596,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 6,
+    "stopHolds": 0
+   }
+  ]
+ }
+]

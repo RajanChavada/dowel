@@ -1,0 +1,333 @@
+[
+ {
+  "pr": "830",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "830-seam-sonnet-r6b-830-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 70,
+  "f2pTotal": 73,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.30726760000000003,
+  "unknownCostAgents": 0,
+  "agentWallMs": 38130,
+  "notesPosted": 5,
+  "notesDelivered": 9,
+  "stopHolds": 1,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.10880710000000002,
+    "numTurns": 10,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 7,
+     "Read": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 37706,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.08299010000000001,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 38049,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.1154704,
+    "numTurns": 7,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 38127,
+    "filesChanged": 4,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "830",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 2,
+  "dir": "830-seam-sonnet-r6b-830-t2",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 70,
+  "f2pTotal": 73,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.2241517,
+  "unknownCostAgents": 0,
+  "agentWallMs": 30261,
+  "notesPosted": 3,
+  "notesDelivered": 4,
+  "stopHolds": 2,
+  "seamChecks": 3,
+  "repairRounds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.0852568,
+    "numTurns": 8,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 30261,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 2,
+    "seamChecked": true,
+    "repairRounds": 1
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.0497893,
+    "numTurns": 3,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 2
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 25532,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.08910560000000001,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 25166,
+    "filesChanged": 5,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "830",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 3,
+  "dir": "830-seam-sonnet-r6b-830-t3",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 70,
+  "f2pTotal": 73,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.3096662,
+  "unknownCostAgents": 0,
+  "agentWallMs": 38251,
+  "notesPosted": 4,
+  "notesDelivered": 8,
+  "stopHolds": 2,
+  "seamChecks": 3,
+  "repairRounds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.10973410000000003,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5,
+     "Read": 1,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 38251,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 1
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.0906556,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 29550,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.1092765,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 29141,
+    "filesChanged": 5,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "830",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 4,
+  "dir": "830-seam-sonnet-r6b-830-t4",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 70,
+  "f2pTotal": 73,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.2710637,
+  "unknownCostAgents": 0,
+  "agentWallMs": 38969,
+  "notesPosted": 4,
+  "notesDelivered": 6,
+  "stopHolds": 3,
+  "seamChecks": 3,
+  "repairRounds": 2,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.08005780000000001,
+    "numTurns": 7,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 38969,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 3,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 1
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.06321669999999999,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 33933,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.1277892,
+    "numTurns": 8,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 38397,
+    "filesChanged": 5,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 1
+   }
+  ]
+ }
+]

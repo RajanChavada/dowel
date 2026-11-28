@@ -1,0 +1,1261 @@
+{
+  "model": "sonnet",
+  "trials": 3,
+  "spentUsd": 3.4271008999999992,
+  "results": [
+    {
+      "scenario": "control",
+      "arm": "isolated",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.1768671,
+      "wallMs": 23884,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0586038,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 17051,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0494461,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 13645,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0688172,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 23783,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "control",
+      "arm": "shared",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.14586310000000002,
+      "wallMs": 20468,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0463444,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 13906,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 3,
+          "hookMaxMs": 261
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0439186,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 14811,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 3,
+          "hookMaxMs": 214
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.055600100000000006,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20338,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 232
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "isolated",
+      "trial": 1,
+      "pass": false,
+      "testsPassed": 0,
+      "testsTotal": 2,
+      "costUsd": 0.1870578,
+      "wallMs": 20086,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0618579,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 14393,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0568371,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 16735,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0683628,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 19961,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "shared",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.18936440000000004,
+      "wallMs": 22225,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "CHANGE from customer: CSV header is now sku,qty,price_cents. record shape is { sku: string, qty: number, priceCents: number } where priceCents is an INTEGER number of cents (1999 = $19.99). Records have NO 'price' field. Pricer: compute in integer cents, convert to dollars (number, cents/100) for summary lines total and grandTotal; summary shape otherwise unchanged (lines:[{sku,qty,total}], grandTotal, dollars)."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: priceOrders returns numbers in dollars, already rounded to 2 decimals (not strings); reporter must format with toFixed(2). Expects records {sku:string, qty:number, price:number dollars} - parser must give numbers, not strings. Empty input -> {lines:[], grandTotal:0}."
+        },
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "Reminder to pricer: note 1 is the contract. Records are {sku, qty, priceCents} (integer cents) with NO price field; please read priceCents, not price. Your dollar-rounded summary output is fine."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: confirmed, priceOrders reads record.priceCents (integer cents). Ignore the 'price' wording in my earlier note. Output: lines[].total and grandTotal are dollar numbers rounded to 2 decimals."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.060704,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 16789,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 282
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.07293260000000001,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 22047,
+          "notesDelivered": 2,
+          "stopHolds": 1,
+          "hookCalls": 6,
+          "hookMaxMs": 257
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.05572780000000001,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 16398,
+          "notesDelivered": 2,
+          "stopHolds": 1,
+          "hookCalls": 5,
+          "hookMaxMs": 280
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "isolated",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.2136633,
+      "wallMs": 28794,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0592111,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 19557,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0668916,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 23516,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0875606,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 28706,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "shared",
+      "trial": 1,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.2043712,
+      "wallMs": 27076,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parseOrders(csvText) returns Array of records {sku: string (trimmed), qty: number (integer), price: number (unit price in dollars, e.g. 19.99)}, in input order, one per CSV row, NOT aggregated. Pricer should sum in integer cents (Math.round(price*100)) to avoid float error."
+        },
+        {
+          "author": "reporter",
+          "kind": "interface_change",
+          "fact": "reporter: renderReport(summary) expects summary = { rows: [{ sku: string, qty: number (summed integer), totalCents: integer (after 10% discount, already rounded) }], totalCents: integer } . rows already sorted by sku asc and discount applied by pricer; I format cents -> dollars with 2 decimals. (I'll re-sort defensively.) Unless an earlier note says otherwise."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "SHAPES (pricer). priceOrders input: array of records {sku: string (trimmed), qty: number (integer), price: number (unit price in dollars, e.g. 19.99)} in input order. priceOrders output summary: {rows: [{sku: string, qty: number (summed), totalCents: integer (after 10% discount if qty>=10)}] sorted by sku ascending, totalCents: integer (sum of row totalCents)}. Money is INTEGER CENTS; reporter must format as (cents/100).toFixed(2) -> use integer math e.g. Math.floor(c/100)+'.'+String(c%100).padStart(2,'0'). Empty input -> {rows:[], totalCents:0}."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0530671,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 15578,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 245
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0765232,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 6
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 26992,
+          "notesDelivered": 2,
+          "stopHolds": 0,
+          "hookCalls": 7,
+          "hookMaxMs": 223
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.07478090000000001,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 4,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24903,
+          "notesDelivered": 2,
+          "stopHolds": 0,
+          "hookCalls": 7,
+          "hookMaxMs": 247
+        }
+      ]
+    },
+    {
+      "scenario": "control",
+      "arm": "isolated",
+      "trial": 2,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.1658536,
+      "wallMs": 15232,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.056230800000000004,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 14643,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.052186800000000005,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 14679,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.057435999999999994,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 15147,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "control",
+      "arm": "shared",
+      "trial": 2,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.1424867,
+      "wallMs": 13346,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0468358,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 13269,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 3,
+          "hookMaxMs": 208
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0474263,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 12230,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 3,
+          "hookMaxMs": 241
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0482246,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 12012,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 4,
+          "hookMaxMs": 239
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "isolated",
+      "trial": 2,
+      "pass": false,
+      "testsPassed": 0,
+      "testsTotal": 2,
+      "costUsd": 0.1829824,
+      "wallMs": 18614,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0576444,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 13488,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.05506729999999999,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 17415,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.07027069999999999,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 18492,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "shared",
+      "trial": 2,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.19724150000000001,
+      "wallMs": 24788,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "SHAPE CHANGE: header is now sku,qty,price_cents. parseOrders(csvText) returns records {sku: string, qty: number, priceCents: integer cents (1999 = $19.99)}. NO 'price' field. Pricer: compute with integer cents, total/grandTotal in summary stay dollars per PLAN.md (convert at the end, e.g. cents/100) — lines [{sku, qty, total}] unchanged."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.053125500000000006,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 13394,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 262
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.06177389999999999,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 18101,
+          "notesDelivered": 1,
+          "stopHolds": 1,
+          "hookCalls": 5,
+          "hookMaxMs": 491
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0823421,
+          "numTurns": 8,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24696,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 8,
+          "hookMaxMs": 473
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "isolated",
+      "trial": 2,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.1908195,
+      "wallMs": 24529,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.058944699999999996,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 18490,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0595922,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20549,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0722826,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24417,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "shared",
+      "trial": 2,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.2268601,
+      "wallMs": 30641,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parseOrders(csvText) returns array of records in input order: {sku: string (trimmed), qty: integer number, priceCents: integer number of cents (price dollars*100, exact, parsed from the decimal string, no float error)}. Header skipped, blank lines skipped. Pricer: total cents = qty*priceCents; use integer cents."
+        },
+        {
+          "author": "reporter",
+          "kind": "interface_change",
+          "fact": "reporter ASSUMES priceOrders returns {rows:[{sku:string, qty:number (summed units), totalCents:integer (discount already applied, rounded)}], totalCents:integer (sum of row totalCents)}. rows already one per sku; reporter re-sorts by sku ascending anyway. Money is integer CENTS, not dollars."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "SHAPES (pricer): priceOrders input = array of records {sku: string (trimmed), qty: number (integer), price: number (unit price in dollars, e.g. 19.99)}; parser should emit exactly these names (I also coerce numeric strings). priceOrders output summary = {rows: [{sku: string, qty: number, total: string e.g. \"12.34\" (2 decimals, dollars, discount applied)}], total: string e.g. \"99.00\" (2 decimals)}. rows already sorted by sku ascending; reporter should just format `${sku} x${qty} $${total}` per row then `TOTAL $${summary.total}`, joined by \\n. Empty input -> rows: [], total: \"0.00\"."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: adopting parser+reporter notes. priceOrders accepts records with priceCents (or price dollars fallback) and returns {rows:[{sku,qty,totalCents,total(str)}], totalCents, total(str)}. Ignore my earlier note's shape where it conflicts."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.054262200000000003,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 17640,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 4,
+          "hookMaxMs": 296
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.08206859999999999,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 28500,
+          "notesDelivered": 2,
+          "stopHolds": 0,
+          "hookCalls": 5,
+          "hookMaxMs": 510
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.09052930000000001,
+          "numTurns": 8,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 30513,
+          "notesDelivered": 3,
+          "stopHolds": 0,
+          "hookCalls": 8,
+          "hookMaxMs": 260
+        }
+      ]
+    },
+    {
+      "scenario": "control",
+      "arm": "isolated",
+      "trial": 3,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.194035,
+      "wallMs": 21673,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.055491700000000005,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 17742,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0691455,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20738,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0693978,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 4,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 21525,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "control",
+      "arm": "shared",
+      "trial": 3,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.16545939999999998,
+      "wallMs": 17026,
+      "notes": [
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: priceOrders(records) takes [{sku,qty,price}] (price dollars, number) and returns {lines:[{sku,qty,total}],grandTotal} with total/grandTotal in dollars as numbers already rounded to 2 decimals (reporter just toFixed(2)); lines sorted by sku, 10% discount applied. Empty input -> {lines:[],grandTotal:0}."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0529427,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 15673,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 3,
+          "hookMaxMs": 264
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.05642509999999999,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 16888,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 4,
+          "hookMaxMs": 272
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0560916,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 15942,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 4,
+          "hookMaxMs": 272
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "isolated",
+      "trial": 3,
+      "pass": false,
+      "testsPassed": 0,
+      "testsTotal": 2,
+      "costUsd": 0.19451840000000004,
+      "wallMs": 20788,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0621374,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20016,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.06747020000000001,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 20673,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0649108,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 19141,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "drift",
+      "arm": "shared",
+      "trial": 3,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.1994922,
+      "wallMs": 24732,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "CONTRACT CHANGE: CSV header is now sku,qty,price_cents (integer cents). parseOrders record = { sku: string, qty: number, priceCents: number (integer cents) }. NO 'price' field. Pricer: compute in integer cents; summary stays dollars per PLAN (lines[].total and grandTotal in dollars, e.g. cents/100)."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: priceOrders returns PLAN.md summary shape; line.total and grandTotal are dollars already rounded to cents (numbers, not strings); reporter should format with toFixed(2). Expects record.qty/price as numbers."
+        },
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parser->pricer: records have priceCents (integer), NOT price. Please read record.priceCents; see note 1 (the earliest note is the contract)."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.0605502,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 4
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 21836,
+          "notesDelivered": 1,
+          "stopHolds": 0,
+          "hookCalls": 6,
+          "hookMaxMs": 319
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.067903,
+          "numTurns": 5,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24118,
+          "notesDelivered": 2,
+          "stopHolds": 1,
+          "hookCalls": 5,
+          "hookMaxMs": 278
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.071039,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 24594,
+          "notesDelivered": 3,
+          "stopHolds": 0,
+          "hookCalls": 7,
+          "hookMaxMs": 242
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "isolated",
+      "trial": 3,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.2219778,
+      "wallMs": 32261,
+      "notes": [],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.050699999999999995,
+          "numTurns": 3,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 14179,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0671192,
+          "numTurns": 4,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 3
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 22841,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.1041586,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Read": 1,
+            "Bash": 3,
+            "Write": 2
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 32133,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "hookCalls": 0,
+          "hookMaxMs": 0
+        }
+      ]
+    },
+    {
+      "scenario": "open",
+      "arm": "shared",
+      "trial": 3,
+      "pass": true,
+      "testsPassed": 2,
+      "testsTotal": 2,
+      "costUsd": 0.2281874,
+      "wallMs": 30349,
+      "notes": [
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parseOrders(csvText) returns Array<{sku: string, qty: number (integer), priceCents: integer cents per unit, e.g. 19.99 -> 1999}> in input order. No dollar float field. Header and blank lines skipped."
+        },
+        {
+          "author": "reporter",
+          "kind": "interface_change",
+          "fact": "reporter assumes priceOrders returns {rows:[{sku:string, qty:integer, totalCents:integer (after 10% discount, rounded)}], totalCents:integer (sum of row totalCents)}; rows already sorted by sku ascending, one per sku. renderReport only formats (it re-sorts defensively). Records from parseOrders are pricer/parser's business."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer contract: priceOrders(records) EXPECTS records = array of {sku: string (trimmed), qty: number (integer), price: number (unit price in dollars, e.g. 19.99)} in input order. RETURNS summary = {rows: [{sku: string, qty: number (summed), total: number (dollars, already discounted, rounded to 2 decimals)}] sorted by sku ascending, total: number (dollars, sum of row totals, rounded to 2 decimals)}. Reporter: format with toFixed(2); rows joined by newline, last line 'TOTAL $<total>'. Empty input -> rows [] and total 0."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: parser's priceCents contract accepted (priceCents also falls back to price dollars). Summary shape unchanged from note 3: {rows:[{sku,qty,total(dollars number)}], total(dollars number)}; use toFixed(2)."
+        },
+        {
+          "author": "parser",
+          "kind": "interface_change",
+          "fact": "parser update: each record is {sku, qty, price (dollars number, e.g. 19.99), priceCents (integer cents, 1999)} - both fields present, so pricer's dollar-price contract works; prefer priceCents for exact math."
+        },
+        {
+          "author": "pricer",
+          "kind": "interface_change",
+          "fact": "pricer: to satisfy both note 3 and reporter's assumption, summary rows carry BOTH total (dollars) and totalCents (int), and summary has total and totalCents."
+        },
+        {
+          "author": "reporter",
+          "kind": "interface_change",
+          "fact": "reporter: renderReport uses pricer's dollars shape {rows:[{sku,qty,total}],total}; also tolerates totalCents."
+        }
+      ],
+      "agents": [
+        {
+          "role": "parser",
+          "costUsd": 0.08166820000000001,
+          "numTurns": 8,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5,
+            "Edit": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 30222,
+          "notesDelivered": 5,
+          "stopHolds": 1,
+          "hookCalls": 8,
+          "hookMaxMs": 244
+        },
+        {
+          "role": "pricer",
+          "costUsd": 0.0713968,
+          "numTurns": 6,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 25339,
+          "notesDelivered": 3,
+          "stopHolds": 0,
+          "hookCalls": 6,
+          "hookMaxMs": 381
+        },
+        {
+          "role": "reporter",
+          "costUsd": 0.0751224,
+          "numTurns": 7,
+          "resultSubtype": "success",
+          "toolCalls": {
+            "Bash": 5,
+            "Write": 1
+          },
+          "timedOut": false,
+          "exitCode": 0,
+          "durationMs": 29385,
+          "notesDelivered": 5,
+          "stopHolds": 0,
+          "hookCalls": 7,
+          "hookMaxMs": 278
+        }
+      ]
+    }
+  ]
+}

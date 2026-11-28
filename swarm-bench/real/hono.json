@@ -1,0 +1,123 @@
+{
+ "name": "hono",
+ "repo": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/hono",
+ "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-hono",
+ "tmpDir": "/private/tmp/ctx-swarm-real/hono",
+ "deps": {
+  "split": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/splits/hono.json"
+ },
+ "testRoot": "",
+ "testCommand": "node_modules/.bin/vp test --run {file} --project main --reporter=json --outputFile={out} --coverage.enabled=false",
+ "reporter": "vitest-json",
+ "buildCheck": [
+  "node_modules/.bin/tsc -p tsconfig.spec.json --pretty false"
+ ],
+ "seamCheck": "node_modules/.bin/tsc -p tsconfig.spec.json --pretty false",
+ "testPathPattern": "\\.test\\.tsx?$|\\.test-d\\.ts$",
+ "roles": {},
+ "prs": [
+  {
+   "id": "5512",
+   "baseSha": "8b7f9e97d661dbc8e933cf81dc36fec8d35b9146",
+   "mergeSha": "6cbe361b7ad2947fd672f23ed689eef81c2f0615",
+   "title": "fix(jsx): escape element and object attribute values",
+   "body": "Fix attribute escaping for JSX elements and objects in both regular and precompiled JSX, including asynchronous values and async render results. This also aligns boolean, function, and null-style attribute handling between the two runtimes, while retaining a fast path for string attribute values.\r\n\r\nThis PR builds on #5474. Although that PR was closed, the underlying fix is still needed, so I have continued the work here.\r\n\r\nThe original branch needed some follow-up fixes before it was ready to merge. I rebased it onto `main`, split the changes into focused commits, and added the necessary follow-up fixes.\r\n\r\nFor changes derived from #5474, I preserved @ndycode as the commit author and added myself as a co-author where I made additional fixes or added tests. New work outside the original PR is authored by me.\r\n\r\nThere is a small compatibility impact: precompiled JSX now rejects function values for unsupported attributes, while continuing to support event handlers, `ref`, and function form actions (`action` / `formAction`). I expect reliance on the previous stringification behavior to be very rare in practice, but such code will now throw.\r\n\r\n### The author should do the following, if applicable\r\n\r\n- [x] Add tests\r\n- [x] Run tests\r\n- [x] `pnpm run check:fix` to format and lint the code",
+   "hiddenFiles": [
+    "runtime-tests/deno-jsx/jsx.test.tsx",
+    "src/jsx/base.test.tsx",
+    "src/jsx/jsx-runtime.test.tsx"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "src/jsx/base.test.tsx",
+    "src/jsx/jsx-runtime.test.tsx"
+   ],
+   "roles": {
+    "base": {
+     "owns": [
+      "src/jsx/base.ts"
+     ]
+    },
+    "runtime": {
+     "owns": [
+      "src/jsx/jsx-runtime.ts",
+      "src/jsx/jsx-dev-runtime.ts"
+     ]
+    },
+    "shared": {
+     "owns": [
+      "src/jsx/constants.ts",
+      "src/jsx/utils.ts",
+      "src/utils/html.ts"
+     ]
+    }
+   }
+  },
+  {
+   "id": "5594",
+   "baseSha": "f6fbaf0299c48eea9e656e03e2ffe7ac755e8823",
+   "mergeSha": "6e8fbe186665d48a59c9aafc5e065925a168a37b",
+   "title": "fix(jsx): render an async component that returns null, a boolean, or a  number",
+   "body": "Fixes #5575\n\n### The author should do the following, if applicable\n\n- [ ] Add tests\n- [ ] Run tests\n- [ ] `pnpm run check:fix` to format and lint the code\n- [ ] Add [TSDoc](https://tsdoc.org/)/[JSDoc](https://jsdoc.app/about-getting-started) to document the code\n\n## Linked issue #5575: Async function component returning null, false, or a number fails to render\n\n### What version of Hono are you using?\n\n4.13.13 (also reproducible on `main` at 5ca49b07 and on v4.12.0)\n\n### What runtime/platform is your app running on? (with version if possible)\n\nNode.js v26.7.0 (runtime independent)\n\n### What steps can reproduce the bug?\n\nAn async function component that returns `null` (or `false`, `undefined`, or a number) breaks rendering.\n\n```tsx\nimport { Hono } from 'hono'\n\nconst app = new Hono()\n\nconst Maybe = async ({ show }: { show: boolean }) => (show ? <p>hi</p> : null)\n\napp.get('/', (c) => c.html(<div><Maybe show={false} /></div>))\n\nexport default app\n```\n\nWith streaming:\n\n```tsx\nimport { Suspense, renderToReadableStream } from 'hono/jsx/streaming'\n\nconst stream = renderToReadableStream(\n  <Suspense fallback={<p>loading</p>}>\n    <Maybe show={false} />\n  </Suspense>\n)\n```\n\n### What is the expected behavior?\n\n`<div></div>`, the same as a sync component that returns `null`. In the Suspense case, the fallback should be replaced with empty content.\n\n### What do you see instead?\n\n- `c.html(...)` responds with `500 Internal Server Error`:\n  - `null` / `undefined`: `TypeError: Cannot read properties of null (reading 'callbacks')` / `(reading 'isEscaped')`\n  - `false` / a number: `TypeError: str.search is not a function`\n- With `<Suspense>` + `renderToReadableStream`, the output stays at `<template id=\"H:0\"></template><p>loading</p>` and an unhandled promise rejection is raised.\n\n### Additional information\n\n`resolveFunctionComponentResult` in `src/jsx/base.ts` returns resolved values that are not a string, an array, or a `JSXNode` as they are, and `stringBufferToString` in `src/utils/html.ts` then fails on them. The sync path (`JSXFunctionNode#toStringToBuffer`) already skips boolean/nullish results and stringifies numbers. #5179 handled arrays here, but not these values.",
+   "hiddenFiles": [
+    "src/helper/html/index.test.ts",
+    "src/jsx/index.test.tsx",
+    "src/jsx/streaming.test.tsx"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "src/helper/html/index.test.ts",
+    "src/jsx/index.test.tsx",
+    "src/jsx/streaming.test.tsx"
+   ],
+   "roles": {
+    "jsx": {
+     "owns": [
+      "src/jsx/"
+     ]
+    },
+    "utils": {
+     "owns": [
+      "src/utils/"
+     ]
+    }
+   }
+  },
+  {
+   "id": "mount",
+   "baseSha": "9aeb45b40a9b600399e977eabc076d82df43cc92",
+   "mergeSha": "b982c0292eefe44e1c898acc3952ec5bb80a30f4",
+   "title": "Harden URL path decoding and app.mount() path forwarding",
+   "body": "This change is described by its commit messages:\n\n* fix(url): stabilize paths with malformed percent escapes\n\nPreserve percent escapes during fallback decoding and prevent malformed escapes from changing meaning after URL serialization, while keeping stable paths such as /100% unchanged.\n\nCheck path stability against a fixed HTTP base so an unparsable request authority cannot make getPath throw before error handling.\n\n* fix(mount): safely forward routed paths to mounted apps\n\nSlice the matched mount prefix from the parent routed path, including after route grouping, and preserve backslashes and control characters when rebuilding the request URL.\n\nReject dot segments and malformed percent encoding or UTF-8 that changes after URL serialization and decoding. Reject ambiguous request URL authorities, and count trailing slashes in the received URL before parsing so non-strict parent and child applications cannot remove different slashes.\n\nPreserve stable malformed paths, valid custom getPath encodings, replaceRequest overrides, and existing configuration errors. Cover both mount APIs with regression tests.\n\n* fix(mount): reject optional regular expression parameters\n\nReject unsupported optional regular expression parameters as configuration errors before measuring the mount prefix. Previously they were measured as literal route text, allowing certain path lengths to forward an unintended suffix past parent authorization.\n\nThrow Error so the default error handler responds with HTTP 500, consistently with other unsupported mount configurations. Keep HTTP 400 for request paths that cannot be forwarded safely, and update both mount APIs' throws documentation.\n\nCover short and matching-length inputs, slash-matching patterns, optional parameters in the middle of a route, custom error handling, and both mount APIs with PatternRouter. Verify separate route registrations as the supported workaround.\n\n* remove unused stripPathPrefix",
+   "hiddenFiles": [
+    "src/hono.test.ts",
+    "src/middleware/mount/index.test.ts",
+    "src/utils/mount.test.ts",
+    "src/utils/url.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "src/hono.test.ts",
+    "src/middleware/mount/index.test.ts",
+    "src/utils/url.test.ts"
+   ],
+   "roles": {
+    "core": {
+     "owns": [
+      "src/hono-base.ts"
+     ]
+    },
+    "mount": {
+     "owns": [
+      "src/middleware/mount/"
+     ]
+    },
+    "utils": {
+     "owns": [
+      "src/utils/"
+     ]
+    }
+   }
+  }
+ ]
+}

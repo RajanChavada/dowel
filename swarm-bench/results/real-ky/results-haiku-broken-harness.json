@@ -1,0 +1,158 @@
+[
+ {
+  "pr": "842",
+  "arm": "isolated",
+  "model": "haiku",
+  "cleanMerge": false,
+  "conflictFiles": 0,
+  "applyErrors": [
+   "errors: error: corrupt patch at line 160\n"
+  ],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 211,
+  "p2pRegressions": 27,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.05488080000000001,
+  "unknownCostAgents": 0,
+  "agentWallMs": 121204,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.028590950000000004,
+    "numTurns": 20,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 13,
+     "Edit": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 117449,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.0158455,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6,
+     "Write": 2,
+     "Edit": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 48897,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.010444350000000002,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3,
+     "Edit": 8
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 26319,
+    "filesChanged": 4,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0
+   }
+  ]
+ },
+ {
+  "pr": "842",
+  "arm": "shared",
+  "model": "haiku",
+  "cleanMerge": false,
+  "conflictFiles": 0,
+  "applyErrors": [
+   "errors: error: corrupt patch at line 156\n"
+  ],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 211,
+  "p2pRegressions": 27,
+  "p2pTotal": 27,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.03851148,
+  "unknownCostAgents": 0,
+  "agentWallMs": 51774,
+  "notesPosted": 5,
+  "notesDelivered": 10,
+  "stopHolds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.01634765,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 47649,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 0
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.01096242,
+    "numTurns": 13,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6,
+     "Write": 2,
+     "Edit": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 36358,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.011201409999999998,
+    "numTurns": 13,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5,
+     "Edit": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 30285,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 1
+   }
+  ]
+ }
+]

@@ -1,0 +1,976 @@
+{
+  "model": "claude-code --model fable",
+  "repos": {
+    "sindresorhus/ky": {
+      "cutoff": "2026-02-01T00:00:00Z",
+      "h2Candidates": 29,
+      "oracleEligible": 24
+    },
+    "honojs/hono": {
+      "cutoff": "2026-11-04T00:00:00Z",
+      "h2Candidates": 50,
+      "oracleEligible": 43
+    }
+  },
+  "iterations": [
+    {
+      "iteration": 1,
+      "date": "2026-11-26",
+      "status": "PILOT_DONE_PENDING_USER_DECISION",
+      "stageA": {
+        "source": "bench/audit/stage-a-cycle2.json",
+        "window": {
+          "ky": "165 first-parent H2 commits, 0 skipped",
+          "hono": "72 H2 commits, 0 skipped"
+        },
+        "candidates": 10,
+        "verified": 8,
+        "rejected": [
+          "ky-no-abort-listener-in-core (head_debt 1)",
+          "hono-no-bitwise-floor-in-jwt (2 in-scope commits, vacuous)"
+        ],
+        "truePositivesInH2": 0,
+        "precision": null,
+        "note": "FP_introduced = 0 and head_debt = 0 for all 8; precision is unmeasured (0 hits in H2), evidence is H1 grounding only"
+      },
+      "leakageAudit": {
+        "source": "bench/audit/leakage-cycle2.json",
+        "result": "PASS",
+        "incident": "Miner was shown post-cutoff bench/ky/AGENTS.md by a harness hook; audit found no layer statement derived from it"
+      },
+      "stageB": {
+        "fullRun": null,
+        "smoke": {
+          "pr": "ky#833",
+          "baseline": {
+            "failToPass": "1/1",
+            "regressions": "0/88",
+            "costUsd": 0.18,
+            "turns": 3
+          },
+          "withLayerAlwaysOnly": {
+            "failToPass": "1/1",
+            "regressions": "0/88",
+            "costUsd": 0.195,
+            "turns": 3
+          },
+          "withLayerFullDelivery": {
+            "failToPass": "1/1",
+            "regressions": "0/88",
+            "costUsd": 0.221,
+            "turns": 4,
+            "lessonsInjected": 7,
+            "tokensInjected": 1690,
+            "hookCalls": 6,
+            "maxHookMs": 354
+          }
+        },
+        "replaySpendUsd": 4.37,
+        "pilot": {
+          "date": "2026-11-27",
+          "selection": "3 most recent oracle-eligible PRs per repo",
+          "runs": 12,
+          "ky": {
+            "prs": [
+              880,
+              881,
+              883
+            ],
+            "prPassBaseline": "2/3",
+            "prPassWithLayer": "2/3",
+            "pairedDiff": 0,
+            "ci95": [
+              0,
+              0
+            ],
+            "p2pRegressions": {
+              "baseline": 0,
+              "withLayer": 0
+            },
+            "checkViolations": {
+              "baseline": 0,
+              "withLayer": 0
+            },
+            "costPerRunBaseline": 0.2945,
+            "costPerRunWithLayer": 0.4594,
+            "costDelta": 0.56,
+            "hookInducedTimeouts": 0,
+            "hookMaxMs": 339,
+            "detail": "bench/ky/.context/evals/replay-2026-11-27T02-48-24-980Z.json",
+            "note": "#883 fails in both arms; #880 with-layer is a cost/time outlier ($0.68, 763s)"
+          },
+          "hono": {
+            "prs": [
+              5678,
+              5679,
+              5681
+            ],
+            "prPassBaseline": "3/3",
+            "prPassWithLayer": "3/3",
+            "pairedDiff": 0,
+            "ci95": [
+              0,
+              0
+            ],
+            "p2pRegressions": {
+              "baseline": 0,
+              "withLayer": 0
+            },
+            "checkViolations": {
+              "baseline": 0,
+              "withLayer": 0
+            },
+            "costPerRunBaseline": 0.1958,
+            "costPerRunWithLayer": 0.2984,
+            "costDelta": 0.5239,
+            "hookInducedTimeouts": 0,
+            "hookMaxMs": 933,
+            "detail": "bench/hono/.context/evals/replay-2026-11-27T02-49-34-010Z.json"
+          },
+          "pooled": {
+            "prs": 6,
+            "prPassBaseline": "5/6",
+            "prPassWithLayer": "5/6",
+            "pairedDiff": 0,
+            "gateStatus": "INSUFFICIENT_DATA"
+          },
+          "spendUsd": 3.74
+        }
+      },
+      "gate": {
+        "1_hiddenTestLift_ciLowerBoundAbove0": "NO_SIGNAL: 0 lift on 6 pilot PRs (5/6 pass in both arms), n < 10",
+        "2_threeVerifiedChecksReduceBaselineViolations": "NOT_SHOWN: 8 Stage-A-clean checks, 0 violations in either arm on 12 runs",
+        "3_costDeltaAtMost10pct_noHookTimeouts": "FAIL on pilot: +56% ky, +52% hono; 0 hook timeouts",
+        "4_zeroTemporalLeakage": "PASS (audited), 1 disclosed incident"
+      }
+    },
+    {
+      "iteration": 2,
+      "date": "2026-11-27",
+      "status": "HARD_SET_DONE_GATE_FAIL",
+      "baselineScreen": {
+        "repo": "ky",
+        "prs": [
+          823,
+          825,
+          826,
+          828,
+          829,
+          832,
+          606,
+          830,
+          834,
+          835
+        ],
+        "prPassBaseline": "3/10",
+        "spendUsd": 7.47,
+        "note": "baseline-only, stopped after 10 of 20 ky PRs, hono not screened"
+      },
+      "tuning": {
+        "applied": "removed test-writing clauses from bench/ky/.context/always.md and bench/hono/.context/always.md",
+        "notApplied": "max_active_lessons_per_path 5->3 and jit_injection_max_tokens 1200->600: dry run shows 1,910 injected tokens per ky session either way (limits are per hook call)"
+      },
+      "stageB": {
+        "hardSet": {
+          "repo": "ky",
+          "selection": "reference patch changes >= 30 source lines (no agent outcome used)",
+          "prs": [
+            823,
+            825,
+            829,
+            606,
+            830,
+            834,
+            841,
+            842,
+            849,
+            848,
+            858,
+            883
+          ],
+          "runs": 24,
+          "prPassBaseline": "4/12",
+          "prPassWithLayer": "4/12",
+          "passingPrsBothArms": [
+            841,
+            842,
+            848,
+            849
+          ],
+          "testCasePassBaseline": 0.7254,
+          "testCasePassWithLayer": 0.7122,
+          "pairedDiff": -0.0132,
+          "ci95": [
+            -0.0455,
+            0.0059
+          ],
+          "identicalFailureSets": "5 of 8 failing PRs",
+          "p2pRegressions": {
+            "baseline": 2,
+            "withLayer": 2
+          },
+          "checkViolations": {
+            "baseline": 0,
+            "withLayer": 0
+          },
+          "costPerRunBaseline": 0.8867,
+          "costPerRunWithLayer": 1.0271,
+          "costDelta": 0.1582,
+          "hookInducedTimeouts": 0,
+          "hookMaxMs": 365,
+          "spendUsd": 21.86,
+          "detail": "bench/ky/.context/evals/replay-2026-11-27T05-31-50-391Z.json",
+          "note": "#858 with-layer ended after 87s with no result message (cost unknown, excluded from cost means, scored on a partial patch)"
+        }
+      },
+      "gate": {
+        "1_hiddenTestLift_ciLowerBoundAbove0": "FAIL: 0 lift on 12 PRs (4/12 both arms), case-level diff -1.3 points, CI [-4.6, +0.6]",
+        "2_threeVerifiedChecksReduceBaselineViolations": "NOT_SHOWN: 0 violations in either arm on 24 runs",
+        "3_costDeltaAtMost10pct_noHookTimeouts": "FAIL: +15.8% on 11 paired PRs; 0 hook timeouts",
+        "4_zeroTemporalLeakage": "unchanged from iteration 1"
+      },
+      "totalSpendUsd": 33.7
+    },
+    {
+      "iteration": 3,
+      "date": "2026-11-27",
+      "status": "PROSE_INJECTION_KILL_RECOMMENDED_SWARM_NOTES_FIRST_PASS",
+      "reviewQuality": {
+        "source": "GitHub reviews, inline threads and comments for the 12 hard-set ky PRs; saved patches from iteration 2; no new agent runs",
+        "actionableAcceptedComments": 7,
+        "prsWithActionableComments": [
+          606,
+          825,
+          858
+        ],
+        "rejectedPushbackNotScored": 5,
+        "avoidedBaseline": "4/7",
+        "avoidedWithLayer": "5/7 (1 not applicable)",
+        "pairedComparable": {
+          "items": 5,
+          "baseline": "3/5",
+          "withLayer": "4/5",
+          "diff": "+1 comment, not covered by any lesson"
+        },
+        "note": "#858 with-layer run was cut short and is excluded from the paired comparison"
+      },
+      "diffHygiene": {
+        "pairedPrs": 11,
+        "xoErrorsIntroduced": {
+          "baseline": 0,
+          "withLayer": 0
+        },
+        "xoWarningsIntroduced": {
+          "baseline": 1,
+          "withLayer": 1
+        },
+        "tscErrorsIntroduced": {
+          "baseline": 0,
+          "withLayer": 0
+        },
+        "linesAdded": {
+          "baseline": 1508,
+          "withLayer": 1619
+        },
+        "filesChanged": {
+          "baseline": 74,
+          "withLayer": 83
+        },
+        "fileOverlapWithRealPr": {
+          "baseline": 0.7,
+          "withLayer": 0.75
+        }
+      },
+      "swarmSharedNotes": {
+        "runner": "swarm-bench/run.mjs",
+        "design": "3 parallel agents, isolated checkouts, one file each, merged and judged by hidden run() tests",
+        "haiku": {
+          "swarmsPerCell": 6,
+          "control": "6/6 vs 6/6",
+          "drift": "0/6 vs 6/6",
+          "open": "4/6 vs 6/6",
+          "spendUsd": 0.62,
+          "detail": "swarm-bench/results/2026-11-27T06-01-39-168Z/results.json"
+        },
+        "sonnet": {
+          "swarmsPerCell": 3,
+          "control": "3/3 vs 3/3",
+          "drift": "0/3 vs 3/3",
+          "open": "3/3 vs 3/3",
+          "spendUsd": 3.43,
+          "detail": "swarm-bench/results/2026-11-27T06-08-58-259Z/results.json"
+        },
+        "note": "isolated vs shared; drift/isolated fails by construction; toy tasks, no Fable"
+      },
+      "totalSpendUsd": 37.75
+    },
+    {
+      "iteration": 4,
+      "date": "2026-11-27",
+      "status": "REAL_REPO_SWARM_INCONCLUSIVE",
+      "cleanup": "proactive session-start and lesson injection removed from src/runtime/hooks.ts and src/cli/onboarding.ts; 67/67 tests pass",
+      "swarmRealRepo": {
+        "runner": "swarm-bench/real.mjs",
+        "config": "swarm-bench/real/ky.json",
+        "design": "one real PR split across 3 agents by path ownership, isolated checkouts, git merge, typecheck, hidden PR tests; arms isolated vs shared notes",
+        "publicKySonnet": {
+          "pairedRuns": 4,
+          "prs": {
+            "842": 1,
+            "829": 1,
+            "830": 2
+          },
+          "cleanMerge": "4/4 vs 4/4",
+          "buildOk": "3/4 vs 4/4",
+          "prPass": "0/4 vs 0/4",
+          "hiddenTestCases": "357/442 vs 423/442",
+          "regressions": "0/63 vs 0/63",
+          "costUsd": "0.90 vs 1.04 (+15.4%)",
+          "agentWallSeconds": "111 vs 122 (+9.9%)",
+          "sharedArm": {
+            "notesPosted": 20,
+            "noteDeliveries": 37,
+            "holdsAtFinish": 6
+          },
+          "strayEdits": "0 vs 0",
+          "note": "the case-level gap comes from one run (#830 repeat: isolated build break, 0/73); the other three runs tie or favour isolated",
+          "detail": "swarm-bench/results/real-ky/results-sonnet.json"
+        },
+        "publicKyHaikuSmoke": {
+          "pr": 842,
+          "hiddenTestCases": "3/211 vs 210/211",
+          "buildOk": "1/1 vs 1/1",
+          "costUsd": "0.04 vs 0.04",
+          "detail": "swarm-bench/results/real-ky/results-haiku.json"
+        },
+        "enterpriseTrack": "run on a private repo; all configs and results are stored outside this repo by design"
+      },
+      "roundSpendUsd": "6.48 known, up to 7.26 counting 3 cut-off agent sessions whose cost was not reported (cap 8.00)",
+      "correction": "Run directories were named without the model, so a later run on the same PR and label started on top of the earlier run's notes file. Affected shared-notes runs in this iteration: Haiku smoke on #842, Sonnet #842, and the first valid run of one enterprise PR. Their shared-arm numbers are unreliable."
+    },
+    {
+      "iteration": 5,
+      "date": "2026-11-27",
+      "status": "HAIKU_NOTES_LIFT_TESTS_BUT_BREAK_TYPECHECK__SONNET_GUARD_NO_GO",
+      "harnessFixes": [
+        "diffAgainstBase returns the patch untrimmed (src/eval/harness.ts, regression test added)",
+        "swarm-bench/real.mjs does diffs, checkout deletion, builds and tests only after every agent has finished"
+      ],
+      "tests": "68/68 pass",
+      "design": "ky #842, #829, #830 split across 3 agents; paired runs (no sharing vs shared notes) started together; 95% paired bootstrap CI, 10,000 resamples",
+      "haiku": {
+        "all": {
+          "noSharing": {
+            "typecheck": "15/15",
+            "hiddenTestMean": 0.4464,
+            "ci95": [
+              0.1936,
+              0.6965
+            ],
+            "pooledCases": "820/1845",
+            "runsAtZero": 7,
+            "costPerSwarmUsd": 0.0317,
+            "wallSeconds": 65
+          },
+          "sharedNotes": {
+            "typecheck": "10/15",
+            "hiddenTestMean": 0.7617,
+            "ci95": [
+              0.5644,
+              0.9477
+            ],
+            "pooledCases": "1574/1845",
+            "runsAtZero": 3,
+            "costPerSwarmUsd": 0.0396,
+            "wallSeconds": 100
+          },
+          "paired": {
+            "pairs": 15,
+            "hiddenTestDiff": 0.3152,
+            "hiddenTestDiffCi95": [
+              0.1132,
+              0.5704
+            ],
+            "sharedBetter": 7,
+            "sharedWorse": 3,
+            "typecheckDiff": -0.3333,
+            "typecheckDiffCi95": [
+              -0.6,
+              -0.1333
+            ],
+            "costDelta": 0.2505,
+            "wallDelta": 0.5196
+          }
+        },
+        "byPr": {
+          "829": {
+            "noSharing": {
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9412,
+              "ci95": [
+                0.9412,
+                0.9412
+              ],
+              "pooledCases": "400/425",
+              "runsAtZero": 0,
+              "costPerSwarmUsd": 0.0321,
+              "wallSeconds": 71
+            },
+            "sharedNotes": {
+              "typecheck": "4/5",
+              "hiddenTestMean": 0.92,
+              "ci95": [
+                0.9035,
+                0.9365
+              ],
+              "pooledCases": "391/425",
+              "runsAtZero": 0,
+              "costPerSwarmUsd": 0.0336,
+              "wallSeconds": 69
+            },
+            "paired": {
+              "pairs": 5,
+              "hiddenTestDiff": -0.0212,
+              "hiddenTestDiffCi95": [
+                -0.0376,
+                -0.0047
+              ],
+              "sharedBetter": 0,
+              "sharedWorse": 3,
+              "typecheckDiff": -0.2,
+              "typecheckDiffCi95": [
+                -0.6,
+                0
+              ],
+              "costDelta": 0.0465,
+              "wallDelta": -0.029
+            }
+          },
+          "830": {
+            "noSharing": {
+              "typecheck": "5/5",
+              "hiddenTestMean": 0,
+              "ci95": [
+                0,
+                0
+              ],
+              "pooledCases": "0/365",
+              "runsAtZero": 5,
+              "costPerSwarmUsd": 0.0317,
+              "wallSeconds": 61
+            },
+            "sharedNotes": {
+              "typecheck": "1/5",
+              "hiddenTestMean": 0.3726,
+              "ci95": [
+                0,
+                0.7452
+              ],
+              "pooledCases": "136/365",
+              "runsAtZero": 3,
+              "costPerSwarmUsd": 0.0429,
+              "wallSeconds": 88
+            },
+            "paired": {
+              "pairs": 5,
+              "hiddenTestDiff": 0.3726,
+              "hiddenTestDiffCi95": [
+                0,
+                0.7452
+              ],
+              "sharedBetter": 2,
+              "sharedWorse": 0,
+              "typecheckDiff": -0.8,
+              "typecheckDiffCi95": [
+                -1,
+                -0.4
+              ],
+              "costDelta": 0.3554,
+              "wallDelta": 0.4513
+            }
+          },
+          "842": {
+            "noSharing": {
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.3981,
+              "ci95": [
+                0.0028,
+                0.7934
+              ],
+              "pooledCases": "420/1055",
+              "runsAtZero": 2,
+              "costPerSwarmUsd": 0.0312,
+              "wallSeconds": 65
+            },
+            "sharedNotes": {
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9924,
+              "ci95": [
+                0.9877,
+                0.9972
+              ],
+              "pooledCases": "1047/1055",
+              "runsAtZero": 0,
+              "costPerSwarmUsd": 0.0422,
+              "wallSeconds": 142
+            },
+            "paired": {
+              "pairs": 5,
+              "hiddenTestDiff": 0.5943,
+              "hiddenTestDiffCi95": [
+                0.2,
+                0.9886
+              ],
+              "sharedBetter": 5,
+              "sharedWorse": 0,
+              "typecheckDiff": 0,
+              "typecheckDiffCi95": [
+                0,
+                0
+              ],
+              "costDelta": 0.354,
+              "wallDelta": 1.1805
+            }
+          }
+        },
+        "sharedArm": {
+          "notesPosted": 108,
+          "noteDeliveries": 195,
+          "holdsAtFinish": 9,
+          "runsWithHold": 6
+        },
+        "wallMedianSeconds": {
+          "noSharing": 60.085,
+          "sharedNotes": 73.983
+        },
+        "detail": "swarm-bench/results/real-ky/results-haiku-r5-*.json"
+      },
+      "haikuSharedVsSonnetNoSharing": {
+        "hiddenTestMeanOfThreePrs": {
+          "haikuShared": 0.7617,
+          "sonnetNoSharing": 0.8144
+        },
+        "costPerSwarmUsd": {
+          "haikuShared": 0.0396,
+          "sonnetNoSharing": 0.2406
+        },
+        "costRatio": 6.1,
+        "note": "Sonnet side has 1 run on #842, 1 on #829 and 7 on #830; the earlier $0.90 was the total for 4 Sonnet swarms, not per swarm"
+      },
+      "sonnet830": {
+        "thisRound": {
+          "noSharing": {
+            "typecheck": "2/5",
+            "hiddenTestMean": 0.5808,
+            "ci95": [
+              0.1918,
+              0.9699
+            ],
+            "pooledCases": "212/365",
+            "runsAtZero": 2,
+            "costPerSwarmUsd": 0.2135,
+            "wallSeconds": 32
+          },
+          "sharedNotes": {
+            "typecheck": "1/5",
+            "hiddenTestMean": 0.3699,
+            "ci95": [
+              0,
+              0.7425
+            ],
+            "pooledCases": "135/365",
+            "runsAtZero": 3,
+            "costPerSwarmUsd": 0.2611,
+            "wallSeconds": 36
+          },
+          "paired": {
+            "pairs": 5,
+            "hiddenTestDiff": -0.211,
+            "hiddenTestDiffCi95": [
+              -0.5863,
+              -0.0082
+            ],
+            "sharedBetter": 0,
+            "sharedWorse": 3,
+            "typecheckDiff": -0.2,
+            "typecheckDiffCi95": [
+              -0.8,
+              0.4
+            ],
+            "costDelta": 0.2231,
+            "wallDelta": 0.1264
+          }
+        },
+        "withEarlierTwoPairs": {
+          "noSharing": {
+            "typecheck": "3/7",
+            "hiddenTestMean": 0.5538,
+            "ci95": [
+              0.1409,
+              0.8376
+            ],
+            "pooledCases": "283/511",
+            "runsAtZero": 3,
+            "costPerSwarmUsd": 0.2083,
+            "wallSeconds": 29
+          },
+          "sharedNotes": {
+            "typecheck": "3/7",
+            "hiddenTestMean": 0.5323,
+            "ci95": [
+              0.137,
+              0.8102
+            ],
+            "pooledCases": "272/511",
+            "runsAtZero": 3,
+            "costPerSwarmUsd": 0.2572,
+            "wallSeconds": 34
+          },
+          "paired": {
+            "pairs": 7,
+            "hiddenTestDiff": -0.0215,
+            "hiddenTestDiffCi95": [
+              -0.4247,
+              0.3894
+            ],
+            "sharedBetter": 1,
+            "sharedWorse": 4,
+            "typecheckDiff": 0,
+            "typecheckDiffCi95": [
+              -0.5714,
+              0.5714
+            ],
+            "costDelta": 0.2343,
+            "wallDelta": 0.1599
+          }
+        },
+        "detail": "swarm-bench/results/real-ky/results-sonnet-r5-830.json"
+      },
+      "verdict": {
+        "cheapModelSwarmMultiplier": "GO to continue, not to ship: hidden tests +31.5 points (CI above 0), but typecheck rate falls 33.3 points (CI below 0)",
+        "sonnetReliabilityGuard": "NO-GO: runs at 0/73 are 2/5 without sharing and 3/5 with; over 7 pairs 3/7 vs 3/7"
+      },
+      "roundSpendUsd": 3.44,
+      "roundCapUsd": 4.5,
+      "correction": "Run directories were named without the model, so a later run on the same PR and label started on top of the earlier run's notes file. The 5 Sonnet #830 shared-notes runs each began with 9 to 15 stale Haiku notes, so the Sonnet shared-notes numbers and the Sonnet reliability NO-GO in this iteration are invalid. The Haiku runs and every no-sharing run are unaffected."
+    },
+    {
+      "iteration": 6,
+      "date": "2026-11-27",
+      "status": "SEAM_CHECK_FIXES_TYPECHECK_NOT_ZERO_PASS_RUNS",
+      "built": [
+        "src/core/seam.ts: shadow merge of all agents' owned paths, typecheck, errors routed to the owner of the file they are in, peer snippets, one repair round",
+        "src/runtime/hooks.ts: Stop hook runs the seam check once per agent after the others' first pass",
+        "src/core/config.ts: swarm.seam_check_command and swarm.seam_wait_seconds",
+        "swarm-bench/real.mjs: 'seam' arm; run directories now include the model and are never reused"
+      ],
+      "tests": "76/76 pass (8 new seam tests)",
+      "comparisonNote": "no sharing and shared notes are the iteration 5 runs; notes + seam check ran in this iteration, so the comparison is not paired",
+      "haiku": {
+        "all": {
+          "noSharing": {
+            "runs": 15,
+            "typecheck": "15/15",
+            "hiddenTestMean": 0.4464,
+            "ci95": [
+              0.1936,
+              0.6965
+            ],
+            "zeroPassRuns": 7,
+            "costPerSwarmUsd": 0.0317,
+            "wallSecondsMean": 65,
+            "wallSecondsMedian": 60,
+            "repairRounds": 0,
+            "runsWithRepair": 0,
+            "seamChecks": 0
+          },
+          "sharedNotes": {
+            "runs": 15,
+            "typecheck": "10/15",
+            "hiddenTestMean": 0.7617,
+            "ci95": [
+              0.5644,
+              0.9477
+            ],
+            "zeroPassRuns": 3,
+            "costPerSwarmUsd": 0.0396,
+            "wallSecondsMean": 100,
+            "wallSecondsMedian": 74,
+            "repairRounds": 0,
+            "runsWithRepair": 0,
+            "seamChecks": 0
+          },
+          "notesPlusSeamCheck": {
+            "runs": 15,
+            "typecheck": "15/15",
+            "hiddenTestMean": 0.7633,
+            "ci95": [
+              0.5661,
+              0.9496
+            ],
+            "zeroPassRuns": 3,
+            "costPerSwarmUsd": 0.0458,
+            "wallSecondsMean": 105,
+            "wallSecondsMedian": 74,
+            "repairRounds": 6,
+            "runsWithRepair": 6,
+            "seamChecks": 45
+          }
+        },
+        "byPr": {
+          "829": {
+            "noSharing": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9412,
+              "ci95": [
+                0.9412,
+                0.9412
+              ],
+              "zeroPassRuns": 0,
+              "costPerSwarmUsd": 0.0321,
+              "wallSecondsMean": 71,
+              "wallSecondsMedian": 62,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "sharedNotes": {
+              "runs": 5,
+              "typecheck": "4/5",
+              "hiddenTestMean": 0.92,
+              "ci95": [
+                0.9035,
+                0.9365
+              ],
+              "zeroPassRuns": 0,
+              "costPerSwarmUsd": 0.0336,
+              "wallSecondsMean": 69,
+              "wallSecondsMedian": 72,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "notesPlusSeamCheck": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9341,
+              "ci95": [
+                0.9129,
+                0.9482
+              ],
+              "zeroPassRuns": 0,
+              "costPerSwarmUsd": 0.0463,
+              "wallSecondsMean": 96,
+              "wallSecondsMedian": 74,
+              "repairRounds": 2,
+              "runsWithRepair": 2,
+              "seamChecks": 15
+            }
+          },
+          "830": {
+            "noSharing": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0,
+              "ci95": [
+                0,
+                0
+              ],
+              "zeroPassRuns": 5,
+              "costPerSwarmUsd": 0.0317,
+              "wallSecondsMean": 61,
+              "wallSecondsMedian": 53,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "sharedNotes": {
+              "runs": 5,
+              "typecheck": "1/5",
+              "hiddenTestMean": 0.3726,
+              "ci95": [
+                0,
+                0.7452
+              ],
+              "zeroPassRuns": 3,
+              "costPerSwarmUsd": 0.0429,
+              "wallSecondsMean": 88,
+              "wallSecondsMedian": 74,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "notesPlusSeamCheck": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.3671,
+              "ci95": [
+                0,
+                0.7342
+              ],
+              "zeroPassRuns": 3,
+              "costPerSwarmUsd": 0.0525,
+              "wallSecondsMean": 94,
+              "wallSecondsMedian": 99,
+              "repairRounds": 4,
+              "runsWithRepair": 4,
+              "seamChecks": 15
+            }
+          },
+          "842": {
+            "noSharing": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.3981,
+              "ci95": [
+                0.0028,
+                0.7934
+              ],
+              "zeroPassRuns": 2,
+              "costPerSwarmUsd": 0.0312,
+              "wallSecondsMean": 65,
+              "wallSecondsMedian": 60,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "sharedNotes": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9924,
+              "ci95": [
+                0.9877,
+                0.9972
+              ],
+              "zeroPassRuns": 0,
+              "costPerSwarmUsd": 0.0422,
+              "wallSecondsMean": 142,
+              "wallSecondsMedian": 87,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0
+            },
+            "notesPlusSeamCheck": {
+              "runs": 5,
+              "typecheck": "5/5",
+              "hiddenTestMean": 0.9886,
+              "ci95": [
+                0.9791,
+                0.9953
+              ],
+              "zeroPassRuns": 0,
+              "costPerSwarmUsd": 0.0385,
+              "wallSecondsMean": 124,
+              "wallSecondsMedian": 52,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 15
+            }
+          }
+        },
+        "seamMinusSharedCi95": {
+          "hiddenTests": [
+            -0.1858,
+            0.1872
+          ],
+          "typecheck": [
+            0.2,
+            0.4667
+          ]
+        },
+        "seamMinusNoSharingCi95": {
+          "hiddenTests": [
+            0.1257,
+            0.5072
+          ],
+          "typecheck": [
+            0,
+            0
+          ]
+        },
+        "detail": "swarm-bench/results/real-ky/results-haiku-r6-8*.json"
+      },
+      "haikuSeamVsSonnetNoSharing": {
+        "hiddenTestMeanOfThreePrs": {
+          "haikuSeam": 0.7633,
+          "sonnetNoSharing": 0.8144
+        },
+        "typecheck": {
+          "haikuSeam": "15/15",
+          "sonnetNoSharing": "5/9"
+        },
+        "costPerSwarmUsd": {
+          "haikuSeam": 0.0458,
+          "sonnetNoSharing": 0.2406
+        },
+        "costRatio": 5.3
+      },
+      "sonnet830": {
+        "noSharing": {
+          "runs": 7,
+          "typecheck": "3/7",
+          "hiddenTestMean": 0.5538,
+          "ci95": [
+            0.1409,
+            0.8395
+          ],
+          "zeroPassRuns": 3,
+          "costPerSwarmUsd": 0.2083,
+          "wallSecondsMean": 29,
+          "wallSecondsMedian": 23,
+          "repairRounds": 0,
+          "runsWithRepair": 0,
+          "seamChecks": 0
+        },
+        "sharedNotes": {
+          "runs": 2,
+          "typecheck": "2/2",
+          "hiddenTestMean": 0.9384,
+          "ci95": [
+            0.9178,
+            0.9589
+          ],
+          "zeroPassRuns": 0,
+          "costPerSwarmUsd": 0.2474,
+          "wallSecondsMean": 29,
+          "wallSecondsMedian": 35,
+          "repairRounds": 0,
+          "runsWithRepair": 0,
+          "seamChecks": 0
+        },
+        "notesPlusSeamCheck": {
+          "runs": 4,
+          "typecheck": "4/4",
+          "hiddenTestMean": 0.9589,
+          "ci95": [
+            0.9589,
+            0.9589
+          ],
+          "zeroPassRuns": 0,
+          "costPerSwarmUsd": 0.278,
+          "wallSecondsMean": 36,
+          "wallSecondsMedian": 38,
+          "repairRounds": 4,
+          "runsWithRepair": 3,
+          "seamChecks": 12
+        },
+        "seamMinusNoSharingHiddenCi95": [
+          0.1213,
+          0.818
+        ],
+        "note": "shared notes has only the 2 clean runs from iteration 4; the seam arm is 4 runs because the first 5 reused a Haiku run directory and were discarded",
+        "detail": "swarm-bench/results/real-ky/results-sonnet-r6b-830.json"
+      },
+      "verdict": {
+        "typecheckRegression": "fixed on Haiku: 10/15 -> 15/15",
+        "haiku830": "not lifted: 36.7% vs 37.3%, 3 zero-pass runs in both; a typecheck passes when a public export is missing",
+        "haikuSeamVsSonnetNoSharing": "does not beat on hidden tests (76.3% vs 81.4%), beats on typecheck (15/15 vs 5/9), at 5.3x lower cost",
+        "sonnet830": "0 zero-pass runs in 4 (vs 3 in 7 without sharing); cannot yet be separated from shared notes alone (2 clean runs)"
+      },
+      "roundSpendUsd": 3.19,
+      "roundCapUsd": 3.5,
+      "discardedSpendUsd": 1.34
+    }
+  ]
+}

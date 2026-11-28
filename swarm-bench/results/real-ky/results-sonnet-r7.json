@@ -1,0 +1,85 @@
+[
+ {
+  "pr": "830",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "ky-830-sonnet-seam-r7-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 68,
+  "f2pTotal": 73,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.3415972,
+  "unknownCostAgents": 0,
+  "agentWallMs": 43667,
+  "notesPosted": 7,
+  "notesDelivered": 13,
+  "stopHolds": 3,
+  "seamChecks": 3,
+  "repairRounds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.1401022,
+    "numTurns": 13,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9,
+     "Read": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 43667,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 5,
+    "stopHolds": 2,
+    "seamChecked": true,
+    "repairRounds": 1
+   },
+   {
+    "role": "errors",
+    "costUsd": 0.10729499999999999,
+    "numTurns": 8,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 6
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 33178,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "api",
+    "costUsd": 0.0942,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 33660,
+    "filesChanged": 4,
+    "strayFiles": 0,
+    "notesDelivered": 4,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ }
+]

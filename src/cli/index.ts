@@ -1,0 +1,475 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import path from "node:path";
+import { Command } from "commander";
+import { loadConfig, getRepoSlug } from "../core/config.js";
+import { ContextIndexDb } from "../core/index-db.js";
+import { FileHotBlackboard, HotBlackboardNote, LocalWarmStore } from "../core/store.js";
+import { discoverClaudeTranscripts, parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
+import { mineGithubPrs, mineLocalGitCommits, MinedPr } from "../capture/github-pr.js";
+import { createLlmProvider } from "../llm/provider.js";
+import { runDistill } from "../engine/distill.js";
+import { generateCheckFromLesson, loadAllChecks, markLessonPromoted, writeDeclarativeCheck } from "../engine/check-generator.js";
+import { evaluateChecksOnFiles, runRepoChecks } from "../engine/check-runner.js";
+import { minedH2Window, minedPrsFromSplit, runHistoricalBacktest } from "../eval/backtest.js";
+import { loadSplit, loadSplitManifest, siblingPath } from "../eval/harness.js";
+import { exclusionReason, runOracle } from "../eval/oracle.js";
+import { claudeCliReplayRunner, createArmRunner, loadReplayTasks, ReplayOptions, runHeldOutPrReplay } from "../eval/replay.js";
+import { runContinuousImprovementLoop } from "../eval/improve-loop.js";
+import { ClaudeHookPayload, handleClaudeHook, logHookEvent } from "../runtime/hooks.js";
+import { startMcpStdioServer } from "../runtime/mcp-server.js";
+import { initRepository, joinRepository } from "./onboarding.js";
+
+const program = new Command();
+
+program
+  .name("ctx")
+  .description("Agent Context Layer — shared memory, deterministic check enforcement, and PR replay proof")
+  .version("0.1.0");
+
+program
+  .command("init")
+  .description("Onboard a repository: scaffold .context/, wire agent hooks & MCP, build local SQLite index")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("--ci", "Also create .github/workflows/context-gate.yml", false)
+  .option("--provider <provider>", "LLM provider: none | api | claude-cli | codex-cli", "none")
+  .action(async (opts) => {
+    const rep = await initRepository(opts.repo, { withCi: opts.ci, provider: opts.provider });
+    console.log(`Initialized Agent Context Layer in ${rep.repoRoot}`);
+    console.log(`  Detected agents : ${rep.detectedAgents.join(", ") || "none"}`);
+    console.log(`  Files created   : ${rep.filesCreated.join(", ") || "(existing)"}`);
+    console.log(`  Hooks & MCP     : hooks=${rep.hooksConfigured}, mcp=${rep.mcpConfigured}`);
+    console.log(`  Indexed         : ${rep.indexedLessons} lessons, ${rep.indexedSummaries} summaries`);
+  });
+
+program
+  .command("join")
+  .description("Zero-config onboarding for teammates joining a repo that already has .context/config.yaml")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .action(async (opts) => {
+    const rep = await joinRepository(opts.repo);
+    console.log(`Joined Agent Context Layer for ${rep.repoRoot}`);
+    console.log(`  Hooks & MCP wired; indexed ${rep.indexedLessons} lessons and ${rep.indexedSummaries} summaries.`);
+  });
+
+program
+  .command("capture")
+  .description("Read Claude Code disk transcripts, redact secrets locally, and write dated Warm summaries")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("-f, --file <transcript>", "Explicit JSONL transcript file to capture")
+  .option("-n, --limit <count>", "Max transcripts to ingest", "10")
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const slug = getRepoSlug(repoRoot, config.repo);
+    const warm = new LocalWarmStore(repoRoot, config);
+    const files = opts.file ? [path.resolve(opts.file)] : discoverClaudeTranscripts(repoRoot, Number(opts.limit));
+
+    let redactions = 0;
+    for (const f of files) {
+      const summary = parseClaudeTranscriptFile(f, repoRoot, slug);
+      redactions += summary.redactionsApplied;
+      await warm.writeSummary(summary);
+    }
+    const db = new ContextIndexDb(repoRoot, config);
+    try {
+      await db.syncFromDisk(repoRoot, config);
+    } finally {
+      db.close();
+    }
+    console.log(`Captured ${files.length} transcript(s) (${redactions} secrets redacted locally).`);
+  });
+
+program
+  .command("distill")
+  .description("Distill redacted summaries & optional GitHub PR reviews into path-scoped lessons + candidate checks")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("--github <owner/repo>", "Mine merged PR review comments from GitHub")
+  .option("--pr-limit <count>", "Max merged PRs to mine", "25")
+  .option("--merged-before <iso-date>", "Only mine PRs merged (and comments created) strictly before this date")
+  .option("--promote", "Generate deterministic checks for lessons meeting recurrence threshold", false)
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const warm = new LocalWarmStore(repoRoot, config);
+    const summaries = await warm.listSummaries(200);
+    const prs = opts.github
+      ? await mineGithubPrs(opts.github, { limit: Number(opts.prLimit), mergedBefore: opts.mergedBefore })
+      : [];
+    const llm = createLlmProvider(config);
+
+    const res = await runDistill({ repoRoot, config, summaries, prs, llm });
+    console.log(
+      `Distill complete: +${res.created.length} created, ~${res.updated.length} updated, -${res.expiredPruned.length} expired, ${res.readyForEnforcement.length} ready for enforcement.`,
+    );
+
+    if (opts.promote) {
+      for (const lesson of res.readyForEnforcement) {
+        const check = await generateCheckFromLesson(lesson, llm);
+        // A check that already fires on the current tree is debt, not a guard: never promote it.
+        const headDebt = check ? evaluateChecksOnFiles(repoRoot, [check]).length : 0;
+        if (check && headDebt > 0) {
+          console.log(`  Skipped lesson "${lesson.id}": generated check has ${headDebt} violation(s) on the current tree.`);
+        } else if (check) {
+          const checkPath = writeDeclarativeCheck(repoRoot, check);
+          markLessonPromoted(repoRoot, lesson, path.relative(repoRoot, checkPath));
+          console.log(`  Promoted lesson "${lesson.id}" -> ${path.relative(repoRoot, checkPath)}`);
+        }
+      }
+    }
+
+    const db = new ContextIndexDb(repoRoot, config);
+    try {
+      await db.syncFromDisk(repoRoot, config);
+    } finally {
+      db.close();
+    }
+  });
+
+program
+  .command("check")
+  .description("Run deterministic .context/checks/ rules (zero LLM calls)")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .argument("[files...]", "Optional specific file paths to check")
+  .action((files: string[], opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const violations = runRepoChecks(repoRoot, files.length > 0 ? files : undefined);
+    if (violations.length === 0) {
+      console.log("PASS: 0 context check violations.");
+      return;
+    }
+    for (const v of violations) {
+      console.error(`FAIL [${v.checkId}] ${v.file}:${v.line} — ${v.message}`);
+      if (v.fixHint) console.error(`  Fix: ${v.fixHint}`);
+    }
+    process.exitCode = 1;
+  });
+
+program
+  .command("oracle")
+  .description("$0 LLM: validate each H2 PR of a split as a fail-to-pass replay task and cache the result")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .requiredOption("--split <file>", "Fixed split manifest (bench/splits/<name>.json)")
+  .option("--prs <numbers>", "Comma-separated PR numbers (default: every H2 candidate)")
+  .option("--force", "Re-run PRs that already have a cached result", false)
+  .option("-c, --concurrency <workers>", "Parallel workers", "4")
+  .action(async (opts) => {
+    const splitPath = path.resolve(opts.split);
+    const oracle = await runOracle({
+      repoRoot: path.resolve(opts.repo),
+      splitPath,
+      force: opts.force,
+      prNumbers: opts.prs ? String(opts.prs).split(",").map(Number) : undefined,
+      concurrency: Number(opts.concurrency),
+      onProgress: (m) => console.log(m),
+    });
+
+    const all = Object.values(oracle.prs);
+    const reasons = new Map<string, number[]>();
+    for (const o of all) {
+      const reason = exclusionReason(o);
+      if (reason === null) continue;
+      const key = reason.replace(/\d+/g, "N");
+      reasons.set(key, [...(reasons.get(key) ?? []), o.number]);
+    }
+    console.log(`\nOracle: ${all.filter((o) => exclusionReason(o) === null).length} eligible of ${all.length} H2 candidates (${siblingPath(splitPath, "oracle")})`);
+    for (const [reason, prs] of reasons) console.log(`  excluded ${prs.length}: ${reason} [${prs.join(", ")}]`);
+  });
+
+program
+  .command("backtest")
+  .description("Stage A ($0 LLM): replay .context/checks/ over held-out historical commits/PRs to measure precision & noise")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("--split <file>", "Fixed split manifest: backtest exactly its H2 window (recommended)")
+  .option("--github <owner/repo>", "Without --split: use GitHub PR review metadata in addition to local git commits")
+  .option("-n, --limit <count>", "Without --split: max historical commits/PRs to scan", "40")
+  .option("--train-ratio <ratio>", "Without --split: chronological train/holdout split ratio", "0.6")
+  .option("--json", "Print one machine-readable JSON object instead of text", false)
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const checks = loadAllChecks(repoRoot);
+    if (checks.length === 0) {
+      // nothing to evaluate is a failure, not a pass
+      if (opts.json) console.log(JSON.stringify({ ok: false, error: "no checks in .context/checks/", evaluated: 0, skipped: 0, checks: [] }));
+      else console.error("No checks found in .context/checks/. Add or promote a check first.");
+      process.exitCode = 1;
+      return;
+    }
+
+    let history: MinedPr[];
+    let trainRatio = Number(opts.trainRatio);
+    if (opts.split) {
+      // the whole H2 window: every first-parent commit after h1HeadSha, not only the manifest PRs
+      const split = loadSplitManifest(path.resolve(opts.split));
+      history = split.h1HeadSha ? minedH2Window(repoRoot, split) : minedPrsFromSplit(repoRoot, split);
+      trainRatio = 0;
+    } else {
+      history = opts.github
+        ? await mineGithubPrs(opts.github, { limit: Number(opts.limit) })
+        : mineLocalGitCommits(repoRoot, Number(opts.limit));
+    }
+
+    let summary: ReturnType<typeof runHistoricalBacktest>;
+    try {
+      summary = runHistoricalBacktest({
+        repoRoot,
+        history,
+        checks,
+        trainRatio,
+        maxFalsePositives: config.promotion.max_false_positives_on_main,
+      });
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      if (opts.json) console.log(JSON.stringify({ ok: false, error, evaluated: 0, skipped: history.length, checks: [] }));
+      else console.error(error);
+      process.exitCode = 1;
+      return;
+    }
+
+    if (opts.json) {
+      const tracesWith = (r: (typeof summary.reports)[number], prefix: string) =>
+        r.traces.filter((t) => t.classification.startsWith(prefix));
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            repo: config.repo,
+            split: opts.split ?? null,
+            heldOut: summary.heldOutCount,
+            evaluated: summary.evaluated,
+            skipped: summary.skipped.length,
+            skippedPrs: summary.skipped,
+            checks: summary.reports.map((r) => ({
+              checkId: r.checkId,
+              lessonId: r.lessonId,
+              verdict: r.verdict,
+              TP: r.truePositives,
+              FP_introduced: r.falsePositivesOnCleanMain,
+              head_debt: r.legacyDebtAtHead,
+              precision: r.precision,
+              evaluated: summary.evaluated,
+              skipped: summary.skipped.length,
+              inScopePrs: r.inScopePrs,
+              tpPrs: tracesWith(r, "true_positive").map((t) => t.prNumber),
+              fpPrs: tracesWith(r, "false_positive").map((t) => t.prNumber),
+              // prNumber 0 = commit pushed without a PR, so commits are listed too
+              tpCommits: tracesWith(r, "true_positive").map((t) => t.commitSha),
+              fpCommits: tracesWith(r, "false_positive").map((t) => t.commitSha),
+            })),
+          },
+          null,
+          2,
+        ),
+      );
+      return;
+    }
+
+    console.log(
+      `Stage A Backtest (${summary.trainCutoffCount} train / ${summary.heldOutCount} held-out, ${summary.evaluated} evaluated, ${summary.skipped.length} skipped):`,
+    );
+    for (const s of summary.skipped) console.log(`  SKIPPED #${s.prNumber} (${s.commitSha}): ${s.reason}`);
+    for (const r of summary.reports) {
+      console.log(
+        `  [${r.verdict}] ${r.checkId}: TP=${r.truePositives}, FP_introduced=${r.falsePositivesOnCleanMain}, head_debt=${r.legacyDebtAtHead}, precision=${r.precision === null ? "n/a (0 hits)" : `${(r.precision * 100).toFixed(1)}%`}, in_scope_prs=${r.inScopePrs}`,
+      );
+      const notable = r.traces.filter((t) => t.classification !== "clean_pass").slice(0, 5);
+      for (const t of notable) {
+        console.log(`      -> (${t.classification}) #${t.prNumber} commit ${t.commitSha}: ${t.title}`);
+      }
+    }
+  });
+
+program
+  .command("replay")
+  .description("Stage B: paired held-out PR replay (baseline vs with-layer) on the oracle-eligible H2 PRs of a split")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .requiredOption("--split <file>", "Fixed split manifest (run `ctx oracle` on it first)")
+  .option("--prs <numbers>", "Comma-separated PR numbers (default: every eligible PR)")
+  .option("-n, --limit <count>", "Max eligible PRs to replay, in manifest order")
+  .option("-c, --concurrency <workers>", "Parallel agent workers", "4")
+  .option("-m, --model <model>", "Claude model alias or full ID (e.g. fable, sonnet, opus)", "fable")
+  .option("--max-turns <count>", "Agent turn limit per run", "60")
+  .option("--max-budget-usd <usd>", "Agent spend cap per run", "5")
+  .option("--timeout-min <minutes>", "Wall-clock backstop per agent run", "30")
+  .option("--artifacts <dir>", "Keep each run's patch, agent output, hook log and test log here (held-out content)")
+  .option("--only-arm <arm>", "Diagnostic: run one arm only (baseline | with-layer), print outcomes, write no scorecard")
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const splitPath = path.resolve(opts.split);
+    const { harness, name } = loadSplit(splitPath);
+    const tasks = loadReplayTasks(splitPath, opts.prs ? String(opts.prs).split(",").map(Number) : undefined).slice(
+      0,
+      opts.limit ? Number(opts.limit) : undefined,
+    );
+    if (tasks.length === 0) throw new Error("No oracle-eligible PR matches. Nothing was replayed and no scorecard was written.");
+    console.log(`Replaying ${tasks.length} oracle-eligible PR(s): ${tasks.map((t) => `#${t.number}`).join(", ")}`);
+
+    const replayOptions: ReplayOptions = {
+      repoRoot,
+      config: loadConfig(repoRoot),
+      harness,
+      depsRoot: path.join(path.dirname(splitPath), ".deps", name),
+      tasks,
+      agentName: `claude-code-${opts.model}`,
+      runner: claudeCliReplayRunner,
+      model: opts.model,
+      maxTurns: Number(opts.maxTurns),
+      maxBudgetUsd: Number(opts.maxBudgetUsd),
+      timeoutMs: Number(opts.timeoutMin) * 60_000,
+      concurrency: Number(opts.concurrency),
+      artifactsDir: opts.artifacts ? path.resolve(opts.artifacts) : undefined,
+      onProgress: (m) => console.log(m),
+    };
+
+    if (opts.onlyArm) {
+      if (!["baseline", "with-layer"].includes(opts.onlyArm)) throw new Error("--only-arm must be baseline or with-layer");
+      const runArm = createArmRunner(replayOptions);
+      for (const task of tasks) {
+        // case-level results stay out of the terminal; everything else is the audit trail
+        const { cases, ...outcome } = await runArm(task, opts.onlyArm === "with-layer");
+        console.log(JSON.stringify({ prNumber: task.number, arm: opts.onlyArm, ...outcome }, null, 2));
+      }
+      return;
+    }
+
+    const { record, excluded } = await runHeldOutPrReplay(replayOptions);
+
+    for (const e of excluded) {
+      console.log(`EXCLUDED #${e.prNumber}: baseline ${e.baseline ?? "ok"} | with-layer ${e.withLayer ?? "ok"}`);
+    }
+    console.log(JSON.stringify(record, null, 2));
+  });
+
+program
+  .command("improve")
+  .description("Run Stage A + Stage B over a fixed split, with per-iteration checkpoints (no early stop, no best-of)")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .requiredOption("--split <file>", "Fixed split manifest (run `ctx oracle` on it first)")
+  .option("-i, --iterations <count>", "Iterations", "1")
+  .option("-n, --limit <count>", "Max eligible PRs per iteration")
+  .option("-c, --concurrency <workers>", "Parallel agent workers", "4")
+  .option("-m, --model <model>", "Claude model alias or full ID", "fable")
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const result = await runContinuousImprovementLoop({
+      repoRoot,
+      config: loadConfig(repoRoot),
+      splitPath: path.resolve(opts.split),
+      iterations: Number(opts.iterations),
+      prLimit: opts.limit ? Number(opts.limit) : undefined,
+      concurrency: Number(opts.concurrency),
+      model: opts.model,
+      onProgress: (m) => console.log(m),
+    });
+
+    console.log(JSON.stringify({
+      repo: result.repo,
+      model: result.model,
+      iterationsCompleted: result.iterationsCompleted,
+      gateStatuses: result.gateStatuses,
+    }, null, 2));
+  });
+
+program
+  .command("history")
+  .description("Query Warm dated session summaries (progressive disclosure)")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("-d, --depth <depth>", "index | timeline | detail", "index")
+  .argument("[query]", "Search terms", "")
+  .action((query: string, opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const db = new ContextIndexDb(repoRoot, config);
+    try {
+      const matches = db.searchHistory(query, 15);
+      if (matches.length === 0) {
+        console.log("No matching session summaries found.");
+        return;
+      }
+      for (const m of matches) {
+        if (opts.depth === "detail") {
+          console.log(JSON.stringify(m, null, 2));
+        } else if (opts.depth === "timeline") {
+          console.log(`[${m.date}] ${m.id} (${m.branch ?? "-"}) — ${m.summary}`);
+          console.log(`  files: ${m.touchedPaths.join(", ")}`);
+        } else {
+          console.log(`[${m.date}] (${m.id}) ${m.summary}`);
+        }
+      }
+    } finally {
+      db.close();
+    }
+  });
+
+program
+  .command("hook")
+  .description("Internal entrypoint for Claude Code lifecycle hooks (reads JSON from stdin)")
+  .argument("<event>", "pre-tool | post-tool | stop")
+  .action(async (event: "pre-tool" | "post-tool" | "stop") => {
+    logHookEvent({ event, phase: "start" });
+    const raw = fs.readFileSync(0, "utf8").trim();
+    const payload: ClaudeHookPayload = raw ? (JSON.parse(raw) as ClaudeHookPayload) : {};
+    const res = await handleClaudeHook(event, payload);
+    if (res.stdout) process.stdout.write(res.stdout + "\n");
+    if (res.stderr) process.stderr.write(res.stderr);
+    process.exitCode = res.exitCode;
+    // ms since process start, so node startup and module loading are part of the measured latency
+    logHookEvent({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: res.exitCode, ...res.injected });
+  });
+
+program
+  .command("note")
+  .description("Swarm runs: post a note to the shared blackboard ($CTX_BLACKBOARD) for the other agents")
+  .argument("<fact>", "What the other agents need to know, with exact names and units")
+  .option("-k, --kind <kind>", "claim | interface_change | pitfall | handoff", "interface_change")
+  .action(async (fact: string, opts) => {
+    const file = process.env.CTX_BLACKBOARD;
+    if (!file) throw new Error("CTX_BLACKBOARD is not set: this session is not part of a swarm run.");
+    if (!["claim", "interface_change", "pitfall", "handoff"].includes(opts.kind)) throw new Error(`Unknown kind: ${opts.kind}`);
+    const ttlMs = loadConfig(process.cwd()).storage.hot_blackboard.default_ttl_minutes * 60_000;
+    const note = await new FileHotBlackboard(file).publish({
+      swarmRun: path.basename(file),
+      author: process.env.CTX_AGENT ?? "unknown",
+      paths: [],
+      kind: opts.kind as HotBlackboardNote["kind"],
+      fact,
+      expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+    });
+    console.log(`Posted note ${note.seq} to the other agents.`);
+  });
+
+program
+  .command("mcp")
+  .description("Start the stdio MCP server (context_pull, context_history, context_check)")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .action(async (opts) => {
+    await startMcpStdioServer(path.resolve(opts.repo));
+  });
+
+program
+  .command("status")
+  .description("Show local index stats, active lessons, and checks")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const db = new ContextIndexDb(repoRoot, config);
+    try {
+      await db.syncFromDisk(repoRoot, config);
+      const stats = db.getStats();
+      const checks = loadAllChecks(repoRoot);
+      console.log(`Agent Context Layer Status (${config.repo})`);
+      console.log(`  Lessons   : ${stats.lessons} total (${stats.activeLessons} active, ${stats.promotedLessons} promoted)`);
+      console.log(`  Checks    : ${checks.length} deterministic checks`);
+      console.log(`  Summaries : ${stats.summaries} Warm episodic summaries indexed`);
+      console.log(`  LLM Mode  : ${config.llm.provider}`);
+    } finally {
+      db.close();
+    }
+  });
+
+program.parseAsync(process.argv).catch((err) => {
+  console.error(`[ctx] Error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+});

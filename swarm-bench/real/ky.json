@@ -1,0 +1,91 @@
+{
+ "name": "ky",
+ "repo": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/ky",
+ "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-ky",
+ "tmpDir": "/private/tmp/ctx-swarm-real/ky",
+ "deps": {
+  "split": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/splits/ky.json"
+ },
+ "testRoot": "",
+ "testCommand": "node_modules/.bin/ava --tap {file}",
+ "reporter": "tap",
+ "buildCheck": [
+  "node_modules/.bin/tsc --project tsconfig.dist.json --noEmit"
+ ],
+ "testPathPattern": "^test/",
+ "roles": {
+  "core": {
+   "owns": [
+    "source/core/"
+   ]
+  },
+  "errors": {
+   "owns": [
+    "source/errors/",
+    "source/utils/"
+   ]
+  },
+  "api": {
+   "owns": [
+    "source/types/",
+    "source/index.ts",
+    "readme.md"
+   ]
+  }
+ },
+ "prs": [
+  {
+   "id": "842",
+   "baseSha": "87c6740ca236f58822f922322c7b183c18214a1b",
+   "mergeSha": "eaf0b80b23b7b85e4040f525a12521d727395420",
+   "title": "Add `NetworkError` class and tighten retry logic",
+   "body": "Fixes #545\n\n## Linked issue #545: Best way to handle Fetch errors such as Failed to fetch, NetworkError when attempting to fetch resource, etc.\n\nWe have these errors happening only occasionally and I'm not able to reproduce these errors.\r\n\r\n1. Is it possible to retry only when errors are network errors: https://github.com/sindresorhus/is-network-error/blob/main/index.js ?\r\n\r\n2. Does anyone know what causes these errors? Is it normal to explicitly catch and handle these specific errors or is it more likely a problem on my app or server? The server is just a Hetzner VPS with very basic configuration, I can't imagine it being that with the popularity that Hetzner has; as to the app, it only happens very occasionally, the same request will succeed after any subsequent attempt.",
+   "hiddenFiles": [
+    "test/headers.ts",
+    "test/hooks.ts",
+    "test/memory-leak.ts",
+    "test/retry.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "test/headers.ts",
+    "test/hooks.ts",
+    "test/memory-leak.ts",
+    "test/retry.ts"
+   ]
+  },
+  {
+   "id": "829",
+   "baseSha": "51e35528894d679295cf22c3f363e7df14b97609",
+   "mergeSha": "101c74ba1a133622c8c04975c414d83e5e7593c3",
+   "title": "Make `beforeError` hook receive all errors",
+   "body": "Also add `KyError` base class that `HTTPError`, `TimeoutError`, and `ForceRetryError` extend to make it easier to detect ky-specific errors.\r\n\r\nSee https://github.com/sindresorhus/ky/issues/762#issuecomment-3693064998\r\n\r\nFixes #508\n\n## Linked issue #508: Pass `TimeoutError`s to `beforeError` hooks\n\nAs of now, the `beforeError` hook only handles `HTTPErrors`.  A hook for handling errors like `TimeoutError` would be beneficial to avoid having to wrap every request call in `try { ... } catch { ... }` blocks\n\n## Linked issue #762: Ky v2\n\nSome ideas for breaking changes:\n\n- [x] Hooks have very different parameters. Would be nice to unify that all of them accept a single state object. This makes it easier to add more properties in the future and makes it consistent.\n- [x] https://github.com/sindresorhus/ky/issues/387\n- [x] Remove some options from the normalized options passed to hooks. Like `json`. The types already do this, but the JS code was not in sync with the types.\n- [x] https://github.com/sindresorhus/ky/issues/784",
+   "hiddenFiles": [
+    "test/context.ts",
+    "test/hooks.ts",
+    "test/http-error.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "test/context.ts",
+    "test/hooks.ts",
+    "test/http-error.ts"
+   ]
+  },
+  {
+   "id": "830",
+   "baseSha": "4b37c9636a601b8f121d47485f794dcd404d0984",
+   "mergeSha": "94741a9471eb32644aa81a9672cf36486ab9a9bd",
+   "title": "Add Standard Schema validation for `json()`",
+   "body": "Fixes #730\r\n\r\n---\r\n\r\nI'm still not convinced we should add this, but I thought I would implement it just to see what it would look like.\n\n## Linked issue #730: standard-schema support for runtime validation with Zod, Valibot, etc.\n\nky currently simply casts your result to a type but it would be very useful if you could pass a schema to properly validate the received json before returning it.\n\nhttps://github.com/standard-schema/standard-schema is a specification that allows support for a large number of validation libraries without tying the project to one specific.\n\nI imagine it will be a fight to get the types correct but there are several fetch libraries that added support and might be a good source for inspiration.\n\nhttps://github.com/L-Blondy/up-fetch\nhttps://github.com/logione/rest-client\n\nI could work on this but I think the project team needs to tell me how the api should look like to fit the vision of ky.",
+   "hiddenFiles": [
+    "test/main.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "test/main.ts"
+   ]
+  }
+ ],
+ "seamCheck": "node_modules/.bin/tsc --project tsconfig.dist.json --noEmit --pretty false"
+}
