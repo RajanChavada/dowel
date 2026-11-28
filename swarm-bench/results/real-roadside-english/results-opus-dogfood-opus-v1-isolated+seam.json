@@ -1,0 +1,132 @@
+[
+ {
+  "pr": "4",
+  "arm": "isolated",
+  "model": "opus",
+  "trial": 1,
+  "dir": "roadside-english-4-opus-isolated-dogfood-opus-v1-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 2,
+  "f2pTotal": 8,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.8249842,
+  "unknownCostAgents": 0,
+  "agentWallMs": 125362,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "lib",
+    "costUsd": 0.5922964,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 12,
+     "Write": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 125362,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "app",
+    "costUsd": 0.2326878,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 43315,
+    "filesChanged": 9,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "4",
+  "arm": "seam",
+  "model": "opus",
+  "trial": 1,
+  "dir": "roadside-english-4-opus-seam-dogfood-opus-v1-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 0,
+  "f2pTotal": 8,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.7807801999999999,
+  "unknownCostAgents": 0,
+  "agentWallMs": 242862,
+  "notesPosted": 3,
+  "notesDelivered": 2,
+  "stopHolds": 0,
+  "seamChecks": 2,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "lib",
+    "costUsd": 0.4718122,
+    "numTurns": 15,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 13,
+     "Write": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 242862,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "app",
+    "costUsd": 0.30896799999999996,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 10
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 242211,
+    "filesChanged": 8,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ }
+]

@@ -1,0 +1,169 @@
+[
+ {
+  "pr": "34",
+  "arm": "isolated",
+  "model": "opus",
+  "trial": 1,
+  "dir": "cachelane-34-opus-isolated-dogfood-opus-v1-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 0,
+  "f2pTotal": 4,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 1.5162300000000002,
+  "unknownCostAgents": 0,
+  "agentWallMs": 294087,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "storage",
+    "costUsd": 0.7000116000000002,
+    "numTurns": 20,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 16,
+     "Write": 1,
+     "ToolSearch": 1,
+     "TaskStop": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 294087,
+    "filesChanged": 5,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "proxy",
+    "costUsd": 0.39240800000000003,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 11
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 102588,
+    "filesChanged": 4,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "cli",
+    "costUsd": 0.4238104,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 10
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 107358,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "34",
+  "arm": "seam",
+  "model": "opus",
+  "trial": 1,
+  "dir": "cachelane-34-opus-seam-dogfood-opus-v1-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": true,
+  "f2pPassed": 0,
+  "f2pTotal": 4,
+  "p2pRegressions": 0,
+  "p2pTotal": 0,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 1.2710559999999997,
+  "unknownCostAgents": 0,
+  "agentWallMs": 139886,
+  "notesPosted": 3,
+  "notesDelivered": 4,
+  "stopHolds": 0,
+  "seamChecks": 3,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "storage",
+    "costUsd": 0.5860821999999999,
+    "numTurns": 14,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 13
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 139884,
+    "filesChanged": 5,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "proxy",
+    "costUsd": 0.3254771999999999,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 10
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 139876,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "cli",
+    "costUsd": 0.35949659999999994,
+    "numTurns": 12,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 11
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 139882,
+    "filesChanged": 3,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   }
+  ]
+ }
+]

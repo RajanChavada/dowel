@@ -1,0 +1,62 @@
+{
+ "name": "cachelane",
+ "repo": "/Users/rajanchavada/Documents/CacheLane-Rajan",
+ "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-cachelane",
+ "tmpDir": "/private/tmp/ctx-swarm-real/cachelane",
+ "deps": {
+  "nodeModules": "/Users/rajanchavada/Documents/CacheLane-Rajan/node_modules"
+ },
+ "testRoot": "",
+ "testCommand": "node_modules/.bin/vitest run --reporter=json --outputFile={out} {file}",
+ "reporter": "vitest-json",
+ "buildCheck": [
+  "node_modules/.bin/tsc --noEmit"
+ ],
+ "seamCheck": "node_modules/.bin/tsc --noEmit",
+ "testPathPattern": "(?:__tests__/|\\.(?:test|spec)\\.[jt]sx?$)",
+ "prs": [
+  {
+   "id": "34",
+   "baseSha": "12c593b09c45850d15c470a2dd6e02c973492b31",
+   "mergeSha": "354f582e41c211ed78bc1fa60e087858c3b1810d",
+   "title": "feat: per-block cost attribution with explain --top-blocks (#34)",
+   "body": "Adds real per-block cost attribution that reconciles against the authoritative Anthropic API usage object, surfaced via `cachelane explain --top-blocks`.\n\nChanges:\n- New reconciler (`src/reconciler/index.ts`) that determines each region's billing tier by comparing breakpoint hashes across consecutive turns and distributes API usage tokens exactly.\n- Migration `src/storage/migrations/009_region_cost.sql` adds `region_cost_json` column to `turn_explanations` table (and updates storage types & data access).\n- Proxy (`src/proxy/server.ts`) tokenizes every block with an in-memory `content_hash` cache so identical blocks are never re-tokenized, and integrates with pruner (`src/pruner/k-pruning.ts`, `src/pruner/types.ts`) and hooks (`src/hooks/pre-request.ts`).\n- CLI (`src/cli/format.ts`, `src/cli/index.ts`, `src/cli/verify.ts`): `cachelane explain --top-blocks [N]` ranks blocks by token weight with region, tier, and estimated cost.\n- Update `README.md` with feature docs.",
+   "roles": {
+    "storage": {
+     "owns": [
+      "src/storage/",
+      "src/reconciler/"
+     ]
+    },
+    "proxy": {
+     "owns": [
+      "src/proxy/",
+      "src/pruner/",
+      "src/hooks/"
+     ]
+    },
+    "cli": {
+     "owns": [
+      "src/cli/",
+      "README.md"
+     ]
+    }
+   },
+   "hiddenFiles": [
+    "src/hooks/__tests__/pre-request.test.ts",
+    "src/m7/__tests__/m7-e2e.test.ts",
+    "src/pruner/__tests__/pruner.test.ts",
+    "src/reconciler/__tests__/reconciler.test.ts",
+    "src/storage/__tests__/storage.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "src/hooks/__tests__/pre-request.test.ts",
+    "src/m7/__tests__/m7-e2e.test.ts",
+    "src/pruner/__tests__/pruner.test.ts",
+    "src/reconciler/__tests__/reconciler.test.ts",
+    "src/storage/__tests__/storage.test.ts"
+   ]
+  }
+ ]
+}

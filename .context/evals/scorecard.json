@@ -1479,6 +1479,52 @@
       "roundSpendUsd": 10.14,
       "roundCapUsd": 10.0,
       "spendNote": "over the cap by $0.14. $2.86 went to the excluded Fable hono pair. The parallel session reports a further $10.75 for its own runs."
+    },
+    {
+      "iteration": 8,
+      "date": "2026-11-28",
+      "status": "MULTI_STACK_DOGFOOD_COMPLETE_PYTHON_AND_MONOREPO_FIXES_SHIPPED",
+      "built": [
+        "src/core/seam.ts: first-class Python seam diagnostics (tracebacks for all *Error/*Exception classes, mypy/pyright/ruff, .venv symlinking, peer Python def/class export snippets)",
+        "src/core/seam.ts: fixed extraCommands false-blame bug (innocent peers get 0 errors when a failure is located in another agent's file)",
+        "src/core/seam.ts: added monorepo sub-package path-prefix resolver (cd web && tsc -> web/app/...)",
+        "swarm-bench/real.mjs: Owner-Authority prompt, subshell-wrapped multi-command seamCheck, fast symlinked node_modules for agent checkouts with real cp -cR in score()",
+        "evals/greenfield/run.mjs: Python greenfield rebuild harness with final-summary pytest parser and black-box behavioral E2E grader"
+      ],
+      "tests": "83/83 pass (16 test files)",
+      "opusDogfood": {
+        "model": "claude-code --model opus (Opus 5.5)",
+        "warrantgenPythonGreenfield": {
+          "label": "warrantgen-opus-v2",
+          "spendUsd": 5.47,
+          "isolated": { "importOk": true, "cliSmokeOk": true, "behavioralE2e": "4/5", "pytest": "12/39", "costUsd": 2.72 },
+          "ctx": { "importOk": true, "cliSmokeOk": true, "behavioralE2e": "4/5", "pytest": "11/39", "costUsd": 2.76, "notesPosted": 4, "falseHolds": 0 },
+          "note": "API_SPEC pre-specified all public signatures; +1.5% ($0.04) overhead with 0 false holds; caught extraCommands false-blame bug in v1 and shared .venv editable-install hazard organically",
+          "detail": ".context/evals/greenfield-scorecard.json"
+        },
+        "roadsideEnglishNextJs": {
+          "pr": "4",
+          "label": "dogfood-opus-v1",
+          "spendUsd": 1.61,
+          "isolated": { "mergeClean": true, "buildOk": false, "f2p": "2/8", "costUsd": 0.82, "wallSeconds": 125 },
+          "seam": { "mergeClean": true, "buildOk": true, "f2p": "0/8", "costUsd": 0.78, "wallSeconds": 243, "notesPosted": 3, "seamChecks": 2, "repairs": 0 },
+          "note": "Fixed cross-folder Next.js App Router TypeScript build break (Crumb.path + FaqItem[] mismatch across 3 pages) while costing 4.9% less",
+          "detail": "swarm-bench/results/real-roadside-english/results-opus-dogfood-opus-v1-isolated+seam.json"
+        },
+        "cacheLaneMonorepo": {
+          "pr": "34",
+          "label": "dogfood-opus-v1",
+          "spendUsd": 2.79,
+          "isolated": { "mergeClean": true, "buildOk": true, "f2p": "0/4", "costUsd": 1.52, "wallSeconds": 294 },
+          "seam": { "mergeClean": true, "buildOk": true, "f2p": "0/4", "costUsd": 1.27, "wallSeconds": 140, "notesPosted": 3, "seamChecks": 3, "repairs": 0 },
+          "note": "Cut wall clock 2.1x (294s -> 140s) and cost 16.4% ($1.52 -> $1.27) on 3-agent TS monorepo feature",
+          "detail": "swarm-bench/results/real-cachelane/results-opus-dogfood-opus-v1-isolated+seam.json"
+        },
+        "enterpriseMonorepoTrack": {
+          "note": "Run strictly outside this repo (~/.context/private-evals/). PR A: seam eliminated all production TS errors (isolated broke 3 production files + 1 stray edit) and cost 18% less ($1.96 vs $2.39); f2p 25/40 vs 29/40. PR B exposed a multi-command cd subshell bug in seamCheck (now fixed in real.mjs and seam.ts)."
+        }
+      },
+      "roundSpendUsd": 17.03
     }
   ]
 }

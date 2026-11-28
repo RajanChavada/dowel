@@ -25,7 +25,15 @@ process.env.TMPDIR = cfg.tmpDir; // createWorkspace puts checkouts under os.tmpd
 const harness = { testCommand: cfg.testCommand, reporter: cfg.reporter };
 const sh = (cmd, cwd, timeout = 30 * 60_000) => spawnSync(cmd, { cwd, shell: true, encoding: "utf8", timeout, maxBuffer: 1 << 28 });
 const git = (cwd, ...a) => spawnSync("git", ["-c", "user.name=swarm", "-c", "user.email=swarm@localhost", ...a], { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
-const clone = (from, to) => execFileSync("cp", ["-cR", from, to], { stdio: "pipe" });
+const clone = (from, to, symlinkNm = true) => {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  fs.rmSync(to, { recursive: true, force: true });
+  if (symlinkNm && path.basename(to) === "node_modules") {
+    fs.symlinkSync(from, to, "dir");
+  } else {
+    execFileSync("cp", ["-cR", from, to], { stdio: "pipe" });
+  }
+};
 const discard = (dir) => fs.rmSync(dir, { recursive: true, force: true });
 const jsonl = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 const isTest = (file) => new RegExp(cfg.testPathPattern).test(file);
@@ -37,13 +45,20 @@ function rootNodeModules(sha) {
   return ensureDeps(cfg.repo, sha, h, path.join(path.dirname(cfg.deps.split), ".deps", name));
 }
 /** Other installed or built directories a tree needs (workspace node_modules, build output). */
-function addCopies(ws) {
-  for (const { from, to } of cfg.deps.copies ?? []) clone(from, path.join(ws, to));
+function addCopies(ws, symlinkNm = true) {
+  for (const { from, to } of cfg.deps.copies ?? []) clone(from, path.join(ws, to), symlinkNm);
 }
 function checkout(sha) {
-  const made = createWorkspace(cfg.repo, sha, rootNodeModules(sha));
-  addCopies(made.ws);
-  return made;
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(cfg.tmpDir, "ctx-ws-")));
+  const ws = path.join(root, "repo");
+  fs.mkdirSync(ws, { recursive: true });
+  const arch = spawnSync("git", ["archive", "--format=tar", sha], { cwd: cfg.repo, maxBuffer: 1 << 28 });
+  if (arch.status !== 0) throw new Error(`git archive failed: ${arch.stderr}`);
+  spawnSync("tar", ["-xf", "-", "-C", ws], { input: arch.stdout });
+  const nm = rootNodeModules(sha);
+  if (nm) clone(nm, path.join(ws, "node_modules"));
+  addCopies(ws);
+  return { root, ws };
 }
 
 /** Every build command must exit 0. Returns the first failure's output tail. */
@@ -81,7 +96,7 @@ async function oracle() {
   }
 }
 
-const SHARED = 'Shared notes: to tell the other agents something, run `ctx note "<fact>"`. Notes they post appear automatically with your tool results. Post a note as soon as you decide anything their files must match or use: a new or renamed export, a function or constructor signature, an option or field name, a type, an error class, where a new file lives. Give exact names, types and import paths. If you need something from another agent\'s paths that nobody has posted yet, post what you will assume. The earliest note about a thing is the contract.';
+const SHARED = 'Shared notes (Owner-Authority Protocol): to tell the other agents something, run `ctx note "<fact>"` ONCE per contract decision. Notes they post appear automatically with your tool results. Rule: ONLY the owner of a path decides its exported names, types, and signatures — do NOT rename your exports to chase a peer\'s guess, and as a consumer always adapt to the owner\'s posted contract. Give exact names, types, and import paths.';
 
 function agentPrompt(pr, roles, role, shared) {
   const list = (paths) => paths.map((p) => `\`${p}\``).join(", ");
@@ -130,8 +145,9 @@ function prepare(pr, arm, runName) {
     }
     if (arm === "seam") {
       // untracked and excluded from the agent's diff, like the hook settings
+      const seamCmd = cfg.seamCheck ?? (cfg.buildCheck ?? []).map((c) => `(${c})`).join(" && ");
       fs.mkdirSync(path.join(ws, ".context"), { recursive: true });
-      fs.writeFileSync(path.join(ws, ".context", "config.yaml"), `repo: ${cfg.name}\nswarm:\n  seam_check_command: ${JSON.stringify(cfg.seamCheck)}\n  seam_wait_seconds: 600\n`);
+      fs.writeFileSync(path.join(ws, ".context", "config.yaml"), `repo: ${cfg.name}\nswarm:\n  seam_check_command: ${JSON.stringify(seamCmd)}\n  seam_wait_seconds: 600\n`);
       env.CTX_SWARM_ROSTER = rosterPath;
     }
     const restore = () => {
@@ -216,8 +232,10 @@ async function score(pr, swarm, model, truth, trial) {
     git(merged, "commit", "-q", "--no-edit");
   }
 
-  clone(rootNodeModules(pr.baseSha), path.join(merged, "node_modules"));
-  addCopies(merged);
+  const nm = rootNodeModules(pr.baseSha);
+  // Real cp -cR copy in score() so Vitest resolves workspace-local paths cleanly
+  if (nm) clone(nm, path.join(merged, "node_modules"), false);
+  addCopies(merged, false);
   const build = buildCheck(merged);
   overlay(merged, pr);
   const run = await runHidden(merged, pr);

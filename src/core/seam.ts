@@ -190,6 +190,27 @@ function peerSnippets(error: SeamError, roster: SwarmRoster, agent: string, read
   return [...found.values()];
 }
 
+/**
+ * Resolves a diagnostic file path against the roster, handling monorepo sub-package `cd <pkg> && tsc`
+ * output (e.g. `src/foo.ts` -> `web/src/foo.ts` or `packages/api/src/foo.ts`) when uniquely matched.
+ */
+function resolveRosterFile(file: string, roster: SwarmRoster, readFile: (f: string) => string | null): string {
+  if (ownerOf(roster, file)) return file;
+  const prefixes = new Set<string>();
+  for (const { owns } of Object.values(roster.agents)) {
+    for (const p of owns) {
+      const parts = p.split("/").filter(Boolean);
+      for (let i = 1; i < parts.length; i++) prefixes.add(parts.slice(0, i).join("/") + "/");
+    }
+  }
+  const matches: string[] = [];
+  for (const pre of prefixes) {
+    const candidate = `${pre}${file}`;
+    if (ownerOf(roster, candidate) && readFile(candidate) !== null) matches.push(candidate);
+  }
+  return matches.length === 1 ? matches[0] : file;
+}
+
 /** The errors located in `agent`'s own files. Errors in other agents' files are theirs to fix. */
 export function routeSeamErrors(
   errors: SeamError[],
@@ -198,6 +219,10 @@ export function routeSeamErrors(
   readFile: (file: string) => string | null,
 ): RoutedSeamError[] {
   return errors
+    .map((e) => {
+      const resolved = resolveRosterFile(e.file, roster, readFile);
+      return resolved === e.file ? e : { ...e, file: resolved };
+    })
     .filter((e) => ownerOf(roster, e.file) === agent)
     .map((e) => ({ ...e, snippets: peerSnippets(e, roster, agent, readFile) }));
 }

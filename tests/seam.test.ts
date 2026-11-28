@@ -245,4 +245,22 @@ describe("Python seam diagnostics: tracebacks, mypy/pyright, and peer module exp
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("resolves monorepo sub-package tsc paths back to roster-prefixed owners", () => {
+    const monoRoster: SwarmRoster = {
+      agents: {
+        lib: { owns: ["web/lib/"] },
+        app: { owns: ["web/app/"] },
+      },
+    };
+    const monoFiles: Record<string, string> = {
+      "web/app/sitemap.ts": "import { buildSitemap } from '../lib/seo';\n",
+      "web/lib/seo.ts": "export function sitemapEntries() { return []; }\n",
+    };
+    const errors = parseTypecheckErrors("app/sitemap.ts(1,10): error TS2305: Module '\"../lib/seo\"' has no exported member 'buildSitemap'.");
+    const routed = routeSeamErrors(errors, monoRoster, "app", (f) => monoFiles[f] ?? null);
+    expect(routed).toHaveLength(1);
+    expect(routed[0].file).toBe("web/app/sitemap.ts");
+    expect(routed[0].snippets[0]).toMatchObject({ file: "web/lib/seo.ts", owner: "lib" });
+  });
 });

@@ -1,0 +1,22 @@
+{
+ "4": {
+  "baseBuildOk": true,
+  "mergeBuildOk": true,
+  "failToPass": [
+   "lib/seo.test.ts#21bc7702ba97",
+   "lib/seo.test.ts#7c845649d2e9",
+   "lib/seo.test.ts#f720a06e317d",
+   "lib/seo.test.ts#0b309a33e4e9",
+   "lib/seo.test.ts#6a7d74083fc9",
+   "lib/seo.test.ts#546c8f399f79",
+   "lib/seo.test.ts#6c033b15583b",
+   "lib/seo.test.ts#0326c1635bd9"
+  ],
+  "passToPass": [],
+  "mergeCases": 8,
+  "mergeErrors": [],
+  "baseErrors": [
+   "lib/seo.test.ts: no test cases reported (exit 1)"
+  ]
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "34": {
+  "baseBuildOk": true,
+  "mergeBuildOk": true,
+  "failToPass": [
+   "src/reconciler/__tests__/reconciler.test.ts#e6cd2e97213c",
+   "src/reconciler/__tests__/reconciler.test.ts#98a9978d1661",
+   "src/reconciler/__tests__/reconciler.test.ts#a5ef2dd96562",
+   "src/reconciler/__tests__/reconciler.test.ts#f8b29d494b26"
+  ],
+  "passToPass": [],
+  "mergeCases": 55,
+  "mergeErrors": [],
+  "baseErrors": [
+   "src/reconciler/__tests__/reconciler.test.ts: no test cases reported (exit 1)"
+  ]
+ }
+}

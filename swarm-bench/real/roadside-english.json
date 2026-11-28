@@ -1,0 +1,51 @@
+{
+ "name": "roadside-english",
+ "repo": "/Users/rajanchavada/Documents/roadside-english",
+ "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-roadside-english",
+ "tmpDir": "/private/tmp/ctx-swarm-real/roadside-english",
+ "deps": {
+  "nodeModules": null,
+  "copies": [
+   {
+    "from": "/Users/rajanchavada/Documents/roadside-english/web/node_modules",
+    "to": "web/node_modules"
+   }
+  ]
+ },
+ "testRoot": "web",
+ "testCommand": "node_modules/.bin/vitest run --reporter=json --outputFile={out} {file}",
+ "reporter": "vitest-json",
+ "buildCheck": [
+  "cd web && node_modules/.bin/tsc --noEmit"
+ ],
+ "seamCheck": "cd web && node_modules/.bin/tsc --noEmit",
+ "testPathPattern": "(?:\\.test\\.|\\.spec\\.|^web/e2e/)",
+ "prs": [
+  {
+   "id": "4",
+   "baseSha": "8b5b8905c083e6bafa940a8220473af871ce9f72",
+   "mergeSha": "0a237fd170109683d4dfcc96b91366721e0af79b",
+   "title": "seo: sitemap.xml, robots.txt, llms.txt, structured data (Article, FAQ, breadcrumb, app) and noindex on account pages (#4)",
+   "body": "Add full SEO infrastructure for the Next.js web app:\n- `web/lib/seo.ts`: shared helpers for canonical/alternate URLs, sitemap entries, robots rules, llms.txt content, and JSON-LD structured data (Article, FAQ, BreadcrumbList, SoftwareApplication/WebApplication). Structured data must restate only what each page says: no fake ratings, no prices beyond free, and none of the forbidden `neverSay` words.\n- `web/app/sitemap.ts`, `web/app/robots.ts`, `web/app/llms.txt/route.ts`: wire Next.js metadata/route handlers using helpers from `web/lib/seo.ts`.\n- `web/app/[lang]/page.tsx`, `web/app/guides/page.tsx`, `web/app/guides/[slug]/page.tsx`: inject JSON-LD structured data from `web/lib/seo.ts`.\n- `web/app/[lang]/sign-in/page.tsx`, `web/app/[lang]/pass-active/page.tsx`: set `robots: { index: false, follow: false }` (noindex) on account pages.",
+   "roles": {
+    "lib": {
+     "owns": [
+      "web/lib/"
+     ]
+    },
+    "app": {
+     "owns": [
+      "web/app/"
+     ]
+    }
+   },
+   "hiddenFiles": [
+    "web/lib/seo.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "lib/seo.test.ts"
+   ]
+  }
+ ]
+}
