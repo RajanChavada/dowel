@@ -1062,9 +1062,423 @@
           "notesPosted": 5,
           "costDelta": 0.0902,
           "meanCostUsd": "0.9831 -> 1.0718"
+        },
+        "v2_3trials": {
+          "label": "devsim-opus-v2-3trials",
+          "verdict": "RATCHET_KEEP",
+          "trials": 3,
+          "spendUsd": 6.39,
+          "stage2Typecheck": "1/3 (33.3%) -> 3/3 (100.0%)",
+          "stage2E2e": "0/15 (0.0%) -> 14/15 (93.3%)",
+          "finalTypecheck": "3/3 -> 3/3",
+          "finalE2e": "11/15 (73.3%) -> 14/15 (93.3%)",
+          "fullSprintPass": "0/3 (0.0%) -> 2/3 (66.7%)",
+          "baselineRegressions": 0,
+          "notesPostedPerTrial": [
+            5,
+            5,
+            5
+          ],
+          "costDelta": 0.2577,
+          "meanCostUsd": "0.9429 -> 1.1859"
         }
       },
-      "roundSpendUsd": 10.75
+      "roundSpendUsd": 17.14
+    },
+    {
+      "iteration": "7-validation",
+      "date": "2026-11-28",
+      "status": "NOTES_PROVEN_ON_TWO_REPOS__SEAM_CHECK_FIXES_TYPECHECK_ONLY__FRONTIER_UNPROVEN",
+      "recordedBy": "Claude Code session; kept separate from the iteration 7 entry that a parallel Antigravity session wrote for its own Opus and devsim runs",
+      "runDirectories": "swarm-bench/results/real-ky and real-hono, one per swarm: <repo>-<pr>-<model>-<arm>-<label>-t<n>",
+      "sonnetKy830": {
+        "arms": [
+          {
+            "name": "no sharing",
+            "runs": 7,
+            "typecheck": "3/7",
+            "hiddenTestMean": 0.5538,
+            "ci95": [
+              0.1409,
+              0.8395
+            ],
+            "zeroPassRuns": 3,
+            "regressions": 0,
+            "costPerSwarmUsd": 0.2083,
+            "wallSeconds": 29,
+            "repairRounds": 0,
+            "runsWithRepair": 0,
+            "seamChecks": 0,
+            "runsDetail": [
+              "71/73",
+              "0/73*",
+              "72/73*",
+              "0/73*",
+              "0/73",
+              "70/73",
+              "70/73*"
+            ]
+          },
+          {
+            "name": "notes only",
+            "runs": 5,
+            "typecheck": "3/5",
+            "hiddenTestMean": 0.9562,
+            "ci95": [
+              0.9342,
+              0.9753
+            ],
+            "zeroPassRuns": 0,
+            "regressions": 0,
+            "costPerSwarmUsd": 0.256,
+            "wallSeconds": 30,
+            "repairRounds": 0,
+            "runsWithRepair": 0,
+            "seamChecks": 0,
+            "runsDetail": [
+              "67/73",
+              "70/73",
+              "70/73*",
+              "70/73*",
+              "72/73"
+            ]
+          },
+          {
+            "name": "notes + seam check",
+            "runs": 5,
+            "typecheck": "4/5",
+            "hiddenTestMean": 0.9534,
+            "ci95": [
+              0.9425,
+              0.9589
+            ],
+            "zeroPassRuns": 0,
+            "regressions": 0,
+            "costPerSwarmUsd": 0.2907,
+            "wallSeconds": 38,
+            "repairRounds": 5,
+            "runsWithRepair": 4,
+            "seamChecks": 15,
+            "runsDetail": [
+              "70/73",
+              "70/73",
+              "70/73",
+              "70/73",
+              "68/73*"
+            ]
+          }
+        ],
+        "seamMinusNotesCi95": {
+          "hidden": [
+            -0.021917808219178214,
+            0.019178082191780854
+          ],
+          "typecheck": [
+            -0.4,
+            0.8
+          ]
+        },
+        "notesMinusNoSharingCi95": {
+          "hidden": [
+            0.10841487279843443,
+            0.8054794520547945
+          ]
+        },
+        "seamMinusNoSharingCi95": {
+          "hidden": [
+            0.11232876712328743,
+            0.8090019569471623
+          ],
+          "typecheck": [
+            -0.17142857142857137,
+            0.8571428571428572
+          ]
+        },
+        "note": "clean runs only; the arms ran at different times, so differences between arms are unpaired"
+      },
+      "sonnetHono": {
+        "prs": {
+          "5512": "fix(jsx): escape element and object attribute values (3 agents, one file each)",
+          "mount": "URL decoding and app.mount() path forwarding, merged from a fork (3 agents, 3 directories)"
+        },
+        "5512": {
+          "arms": [
+            {
+              "name": "no sharing",
+              "runs": 3,
+              "typecheck": "2/3",
+              "hiddenTestMean": 0.1867,
+              "ci95": [
+                0,
+                0.32
+              ],
+              "zeroPassRuns": 1,
+              "regressions": 30,
+              "costPerSwarmUsd": 0.2467,
+              "wallSeconds": 42,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0,
+              "runsDetail": [
+                "0/25*",
+                "6/25",
+                "8/25"
+              ]
+            },
+            {
+              "name": "notes + seam check",
+              "runs": 3,
+              "typecheck": "3/3",
+              "hiddenTestMean": 0.52,
+              "ci95": [
+                0.32,
+                0.64
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 2,
+              "costPerSwarmUsd": 0.2589,
+              "wallSeconds": 57,
+              "repairRounds": 1,
+              "runsWithRepair": 1,
+              "seamChecks": 9,
+              "runsDetail": [
+                "15/25",
+                "8/25",
+                "16/25"
+              ]
+            }
+          ],
+          "paired": {
+            "pairs": 3,
+            "hiddenTestDiff": 0.3333,
+            "hiddenTestDiffCi95": [
+              0.08,
+              0.6
+            ],
+            "better": 3,
+            "worse": 0,
+            "typecheckDiff": 0.3333,
+            "typecheckDiffCi95": [
+              0,
+              1
+            ],
+            "costDelta": 0.0492,
+            "wallDelta": 0.3783
+          },
+          "excludedPairs": 0
+        },
+        "mount": {
+          "arms": [
+            {
+              "name": "no sharing",
+              "runs": 1,
+              "typecheck": "0/1",
+              "hiddenTestMean": 0.3077,
+              "ci95": [
+                0.3077,
+                0.3077
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 0,
+              "costPerSwarmUsd": 0.252,
+              "wallSeconds": 62,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0,
+              "runsDetail": [
+                "4/13*"
+              ]
+            },
+            {
+              "name": "notes + seam check",
+              "runs": 1,
+              "typecheck": "0/1",
+              "hiddenTestMean": 0.1538,
+              "ci95": [
+                0.1538,
+                0.1538
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 2,
+              "costPerSwarmUsd": 0.3661,
+              "wallSeconds": 120,
+              "repairRounds": 1,
+              "runsWithRepair": 1,
+              "seamChecks": 3,
+              "runsDetail": [
+                "2/13*"
+              ]
+            }
+          ],
+          "paired": {
+            "pairs": 1,
+            "hiddenTestDiff": -0.1538,
+            "hiddenTestDiffCi95": [
+              -0.15384615384615385,
+              -0.15384615384615385
+            ],
+            "better": 0,
+            "worse": 1,
+            "typecheckDiff": 0,
+            "typecheckDiffCi95": [
+              0,
+              0
+            ],
+            "costDelta": 0.4525,
+            "wallDelta": 0.9252
+          },
+          "excludedPairs": 2
+        },
+        "bothPrs": {
+          "arms": [
+            {
+              "name": "no sharing",
+              "runs": 4,
+              "typecheck": "2/4",
+              "hiddenTestMean": 0.2169,
+              "ci95": [
+                0.0769,
+                0.3138
+              ],
+              "zeroPassRuns": 1,
+              "regressions": 30,
+              "costPerSwarmUsd": 0.2481,
+              "wallSeconds": 47,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0,
+              "runsDetail": [
+                "0/25*",
+                "6/25",
+                "8/25",
+                "4/13*"
+              ]
+            },
+            {
+              "name": "notes + seam check",
+              "runs": 4,
+              "typecheck": "3/4",
+              "hiddenTestMean": 0.4285,
+              "ci95": [
+                0.2369,
+                0.62
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 4,
+              "costPerSwarmUsd": 0.2857,
+              "wallSeconds": 73,
+              "repairRounds": 2,
+              "runsWithRepair": 2,
+              "seamChecks": 12,
+              "runsDetail": [
+                "15/25",
+                "8/25",
+                "16/25",
+                "2/13*"
+              ]
+            }
+          ],
+          "paired": {
+            "pairs": 4,
+            "hiddenTestDiff": 0.2115,
+            "hiddenTestDiffCi95": [
+              -0.0369,
+              0.47
+            ],
+            "better": 3,
+            "worse": 1,
+            "typecheckDiff": 0.25,
+            "typecheckDiffCi95": [
+              0,
+              0.75
+            ],
+            "costDelta": 0.1517,
+            "wallDelta": 0.5601
+          },
+          "excludedPairs": 0
+        },
+        "note": "2 of 3 mount pairs excluded: an agent hit its per-agent budget cap. hono #5594 was dropped after a Haiku smoke run passed 15/15 in both arms"
+      },
+      "frontierFable": {
+        "ky830": {
+          "arms": [
+            {
+              "name": "no sharing",
+              "runs": 1,
+              "typecheck": "1/1",
+              "hiddenTestMean": 1,
+              "ci95": [
+                1,
+                1
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 0,
+              "costPerSwarmUsd": 1.1626,
+              "wallSeconds": 37,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 0,
+              "runsDetail": [
+                "73/73"
+              ]
+            },
+            {
+              "name": "notes + seam check",
+              "runs": 1,
+              "typecheck": "1/1",
+              "hiddenTestMean": 0.9863,
+              "ci95": [
+                0.9863,
+                0.9863
+              ],
+              "zeroPassRuns": 0,
+              "regressions": 0,
+              "costPerSwarmUsd": 1.2574,
+              "wallSeconds": 41,
+              "repairRounds": 0,
+              "runsWithRepair": 0,
+              "seamChecks": 3,
+              "runsDetail": [
+                "72/73"
+              ]
+            }
+          ],
+          "paired": {
+            "pairs": 1,
+            "hiddenTestDiff": -0.0137,
+            "hiddenTestDiffCi95": [
+              -0.013698630136986356,
+              -0.013698630136986356
+            ],
+            "better": 0,
+            "worse": 1,
+            "typecheckDiff": 0,
+            "typecheckDiffCi95": [
+              0,
+              0
+            ],
+            "costDelta": 0.0815,
+            "wallDelta": 0.128
+          },
+          "excludedPairs": 0
+        },
+        "hono5512": "1 pair run and excluded: all six agents hit the $0.45 per-agent budget cap after 2 to 5 turns"
+      },
+      "environment": [
+        "the parallel session edited src/core/seam.ts, config.ts and hooks.ts and rebuilt dist at 00:13:55 during the Part 1 seam run; that dist had the same typecheck-only seam behaviour",
+        "every later run used a frozen copy of that build, so the barrel-export check and extra seam commands added by the other session are NOT part of these numbers",
+        "npm run build and npm test were not run by this session this round: the sources were being edited by the other session"
+      ],
+      "verdict": {
+        "seamCheckVsNotesOnSonnet830": "no measurable difference on hidden tests (95.3% vs 95.6%), typecheck 4/5 vs 3/5",
+        "notesOnSonnet830": "notes remove the 0/73 runs: 0 of 5 vs 3 of 7 without sharing",
+        "secondRepo": "on hono 5512, notes + seam check beat no sharing in 3 of 3 pairs, +33.3 points (CI 8.0 to 60.0); hono mount gave 1 usable pair",
+        "frontier": "not shown: 1 valid Fable pair, no lift (73/73 vs 72/73)",
+        "readyToBuild": "GO for Haiku and Sonnet class swarms built on shared notes; a frontier-model benefit is not shown"
+      },
+      "roundSpendUsd": 10.14,
+      "roundCapUsd": 10.0,
+      "spendNote": "over the cap by $0.14. $2.86 went to the excluded Fable hono pair. The parallel session reports a further $10.75 for its own runs."
     }
   ]
 }
