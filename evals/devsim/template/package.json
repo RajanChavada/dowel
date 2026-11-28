@@ -1,0 +1,10 @@
+{
+  "name": "ledgerflow-devsim",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --pretty false",
+    "test": "vitest run"
+  }
+}

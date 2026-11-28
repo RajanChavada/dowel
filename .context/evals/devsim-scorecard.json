@@ -1,0 +1,376 @@
+{
+  "benchmark": "LedgerFlow 4-Stage DevSim E2E",
+  "runs": [
+    {
+      "date": "2026-11-28T05:31:58.888Z",
+      "label": "devsim-opus-v1",
+      "model": "opus",
+      "trials": 1,
+      "spendUsd": 2.3947,
+      "isolated": {
+        "runs": 1,
+        "stage2TypecheckRate": 0,
+        "finalTypecheckRate": 1,
+        "e2ePassRate": 1,
+        "fullSprintPassRate": 1,
+        "meanCostUsd": 0.9607
+      },
+      "ctx": {
+        "runs": 1,
+        "stage2TypecheckRate": 1,
+        "finalTypecheckRate": 1,
+        "e2ePassRate": 0.8,
+        "fullSprintPassRate": 0,
+        "meanCostUsd": 1.434,
+        "totalRepairRounds": 0,
+        "totalNotesPosted": 13
+      },
+      "results": [
+        {
+          "arm": "isolated",
+          "model": "opus",
+          "trial": 1,
+          "cleanMerge": true,
+          "mergeConflicts": 0,
+          "stage2TypecheckOk": false,
+          "stage2BaselineOk": true,
+          "finalTypecheckOk": true,
+          "baselineRegressions": 0,
+          "e2ePassed": 5,
+          "e2eTotal": 5,
+          "e2ePassRate": 1,
+          "allPassed": true,
+          "totalCostUsd": 0.9607,
+          "stage1WallSeconds": 51,
+          "handoffWallSeconds": 65,
+          "notesPosted": 0,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "seamChecks": 0,
+          "repairRounds": 0,
+          "agents": [
+            {
+              "role": "data",
+              "costUsd": 0.15676279999999998,
+              "numTurns": 3,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 2
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 28777,
+              "filesChanged": 2,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            },
+            {
+              "role": "service",
+              "costUsd": 0.2514712,
+              "numTurns": 6,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 3,
+                "Write": 1,
+                "Edit": 1
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 51371,
+              "filesChanged": 1,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            },
+            {
+              "role": "api",
+              "costUsd": 0.18230899999999997,
+              "numTurns": 4,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 3
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 32941,
+              "filesChanged": 1,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            }
+          ]
+        },
+        {
+          "arm": "ctx",
+          "model": "opus",
+          "trial": 1,
+          "cleanMerge": true,
+          "mergeConflicts": 0,
+          "stage2TypecheckOk": true,
+          "stage2BaselineOk": true,
+          "finalTypecheckOk": true,
+          "baselineRegressions": 0,
+          "e2ePassed": 4,
+          "e2eTotal": 5,
+          "e2ePassRate": 0.8,
+          "allPassed": false,
+          "totalCostUsd": 1.434,
+          "stage1WallSeconds": 108,
+          "handoffWallSeconds": 51,
+          "notesPosted": 13,
+          "notesDelivered": 15,
+          "stopHolds": 3,
+          "seamChecks": 3,
+          "repairRounds": 0,
+          "agents": [
+            {
+              "role": "data",
+              "costUsd": 0.19610059999999999,
+              "numTurns": 6,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 4
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 107827,
+              "filesChanged": 2,
+              "notesDelivered": 1,
+              "stopHolds": 1,
+              "seamChecked": true,
+              "repairRounds": 0
+            },
+            {
+              "role": "service",
+              "costUsd": 0.48277480000000006,
+              "numTurns": 11,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 8,
+                "Write": 1
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 107686,
+              "filesChanged": 2,
+              "notesDelivered": 8,
+              "stopHolds": 1,
+              "seamChecked": true,
+              "repairRounds": 0
+            },
+            {
+              "role": "api",
+              "costUsd": 0.4410316,
+              "numTurns": 12,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 10
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 108062,
+              "filesChanged": 2,
+              "notesDelivered": 6,
+              "stopHolds": 1,
+              "seamChecked": true,
+              "repairRounds": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-11-28T05:37:31.465Z",
+      "label": "devsim-opus-v2",
+      "model": "opus",
+      "trials": 1,
+      "spendUsd": 2.0549,
+      "isolated": {
+        "runs": 1,
+        "stage2TypecheckRate": 0,
+        "stage2E2ePassRate": 0,
+        "finalTypecheckRate": 1,
+        "e2ePassRate": 1,
+        "fullSprintPassRate": 0,
+        "meanCostUsd": 0.9831
+      },
+      "ctx": {
+        "runs": 1,
+        "stage2TypecheckRate": 1,
+        "stage2E2ePassRate": 1,
+        "finalTypecheckRate": 1,
+        "e2ePassRate": 1,
+        "fullSprintPassRate": 1,
+        "meanCostUsd": 1.0718,
+        "totalRepairRounds": 0,
+        "totalNotesPosted": 5
+      },
+      "results": [
+        {
+          "arm": "isolated",
+          "model": "opus",
+          "trial": 1,
+          "cleanMerge": true,
+          "mergeConflicts": 0,
+          "stage2TypecheckOk": false,
+          "stage2BaselineOk": true,
+          "stage2E2ePassed": 0,
+          "stage2E2eTotal": 5,
+          "stage2E2ePassRate": 0,
+          "finalTypecheckOk": true,
+          "baselineRegressions": 0,
+          "e2ePassed": 5,
+          "e2eTotal": 5,
+          "e2ePassRate": 1,
+          "allPassed": false,
+          "totalCostUsd": 0.9831,
+          "stage1WallSeconds": 54,
+          "handoffWallSeconds": 71,
+          "notesPosted": 0,
+          "notesDelivered": 0,
+          "stopHolds": 0,
+          "seamChecks": 0,
+          "repairRounds": 0,
+          "agents": [
+            {
+              "role": "data",
+              "costUsd": 0.1347256,
+              "numTurns": 3,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 2
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 20898,
+              "filesChanged": 2,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            },
+            {
+              "role": "service",
+              "costUsd": 0.20398,
+              "numTurns": 5,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 3,
+                "Write": 1
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 35378,
+              "filesChanged": 1,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            },
+            {
+              "role": "api",
+              "costUsd": 0.2796234,
+              "numTurns": 7,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 6
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 53936,
+              "filesChanged": 2,
+              "notesDelivered": 0,
+              "stopHolds": 0,
+              "seamChecked": false,
+              "repairRounds": 0
+            }
+          ]
+        },
+        {
+          "arm": "ctx",
+          "model": "opus",
+          "trial": 1,
+          "cleanMerge": true,
+          "mergeConflicts": 0,
+          "stage2TypecheckOk": true,
+          "stage2BaselineOk": true,
+          "stage2E2ePassed": 5,
+          "stage2E2eTotal": 5,
+          "stage2E2ePassRate": 1,
+          "finalTypecheckOk": true,
+          "baselineRegressions": 0,
+          "e2ePassed": 5,
+          "e2eTotal": 5,
+          "e2ePassRate": 1,
+          "allPassed": true,
+          "totalCostUsd": 1.0718,
+          "stage1WallSeconds": 66,
+          "handoffWallSeconds": 44,
+          "notesPosted": 5,
+          "notesDelivered": 7,
+          "stopHolds": 1,
+          "seamChecks": 3,
+          "repairRounds": 0,
+          "agents": [
+            {
+              "role": "data",
+              "costUsd": 0.1605914,
+              "numTurns": 4,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 3
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 66234,
+              "filesChanged": 2,
+              "notesDelivered": 1,
+              "stopHolds": 0,
+              "seamChecked": true,
+              "repairRounds": 0
+            },
+            {
+              "role": "service",
+              "costUsd": 0.2893456,
+              "numTurns": 7,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 4,
+                "Write": 2
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 66141,
+              "filesChanged": 1,
+              "notesDelivered": 3,
+              "stopHolds": 0,
+              "seamChecked": true,
+              "repairRounds": 0
+            },
+            {
+              "role": "api",
+              "costUsd": 0.35093920000000006,
+              "numTurns": 11,
+              "resultSubtype": "success",
+              "toolCalls": {
+                "Bash": 9
+              },
+              "timedOut": false,
+              "exitCode": 0,
+              "durationMs": 65902,
+              "filesChanged": 2,
+              "notesDelivered": 3,
+              "stopHolds": 1,
+              "seamChecked": true,
+              "repairRounds": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

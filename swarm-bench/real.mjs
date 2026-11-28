@@ -251,7 +251,7 @@ async function score(pr, swarm, model, truth, trial) {
 async function run(model, maxSpend, only, trials, label, arms) {
   const truth = JSON.parse(fs.readFileSync(oraclePath, "utf8"));
   fs.mkdirSync(cfg.outDir, { recursive: true });
-  const resultsPath = path.join(cfg.outDir, `results-${model}-${label}.json`);
+  const resultsPath = path.join(cfg.outDir, `results-${model}-${label}-${arms.join("+")}.json`);
   const results = [];
   let spent = 0;
   let dearestPair = 0;
@@ -260,7 +260,7 @@ async function run(model, maxSpend, only, trials, label, arms) {
     for (let trial = 1; trial <= trials; trial++) {
       // hard cap: the agents of one trial share whatever is left, so the round cannot exceed maxSpend
       const left = Number(maxSpend) - spent;
-      const agentBudget = Math.min(0.9, left / (3 * arms.length));
+      const agentBudget = Math.min(2.5, left / (3 * arms.length));
       if (agentBudget < 0.02 || left < 1.5 * dearestPair) {
         console.log(`${pr.id} trial ${trial}: skipped, $${left.toFixed(2)} left of the cap`);
         continue;

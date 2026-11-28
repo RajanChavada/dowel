@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import ts from "typescript";
 
 /**
  * Seam check for swarm runs. Agents work in separate checkouts, so a signature one agent changed
@@ -167,15 +168,114 @@ export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster
 }
 
 /**
+ * Inspects a TypeScript source file via Compiler API and returns exported class names
+ * (e.g., custom Error classes like `RefundConflictError` or `SchemaValidationError`).
+ */
+export function extractExportedClassNames(filePath: string, source: string): string[] {
+  const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
+  const names: string[] = [];
+  for (const stmt of sf.statements) {
+    if (
+      ts.isClassDeclaration(stmt) &&
+      stmt.name &&
+      stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    ) {
+      names.push(stmt.name.text);
+    }
+  }
+  return names;
+}
+
+/**
+ * Checks whether any newly added peer Error class (matching `*Error`) in peer-owned files
+ * is missing from the repo's public barrel file (e.g., `src/index.ts`), and routes a clean
+ * synthetic seam error to the barrel file's owner!
+ */
+export function findMissingBarrelExports(options: {
+  shadowDir: string;
+  baseWs: string;
+  barrelFile: string;
+  roster: SwarmRoster;
+  agent: string;
+}): RoutedSeamError[] {
+  const { shadowDir, baseWs, barrelFile, roster, agent } = options;
+  if (ownerOf(roster, barrelFile) !== agent) return [];
+
+  const barrelFull = path.join(shadowDir, barrelFile);
+  if (!fs.existsSync(barrelFull)) return [];
+  const barrelSource = fs.readFileSync(barrelFull, "utf8");
+
+  const errors: RoutedSeamError[] = [];
+
+  for (const [peer, { owns }] of Object.entries(roster.agents)) {
+    if (peer === agent) continue;
+    for (const owned of owns) {
+      const target = path.join(shadowDir, owned);
+      if (!fs.existsSync(target)) continue;
+      const files: string[] = [];
+      const walk = (p: string): void => {
+        const st = fs.statSync(p);
+        if (st.isDirectory()) {
+          for (const e of fs.readdirSync(p)) {
+            if (e === "node_modules" || e === ".git") continue;
+            walk(path.join(p, e));
+          }
+        } else if (/\.[cm]?tsx?$/.test(p) && !/\.test\.|\.spec\./.test(p)) {
+          files.push(path.relative(shadowDir, p).replace(/\\/g, "/"));
+        }
+      };
+      walk(target);
+
+      for (const rel of files) {
+        const shadowSrc = fs.readFileSync(path.join(shadowDir, rel), "utf8");
+        const basePath = path.join(baseWs, rel);
+        const baseClasses = new Set(
+          fs.existsSync(basePath) ? extractExportedClassNames(rel, fs.readFileSync(basePath, "utf8")) : [],
+        );
+        const newErrorClasses = extractExportedClassNames(rel, shadowSrc).filter(
+          (name) => name.endsWith("Error") && !baseClasses.has(name),
+        );
+
+        for (const cls of newErrorClasses) {
+          const exportedRe = new RegExp(`\\b${cls}\\b`);
+          if (!exportedRe.test(barrelSource)) {
+            const lines = shadowSrc.split("\n");
+            const declIdx = lines.findIndex((l) => l.includes(`class ${cls}`));
+            const snippetLines =
+              declIdx >= 0
+                ? lines.slice(Math.max(0, declIdx), Math.min(lines.length, declIdx + 4)).map((text, idx) => ({
+                    n: declIdx + idx + 1,
+                    text,
+                  }))
+                : [];
+            errors.push({
+              file: barrelFile,
+              line: 1,
+              code: "CTX_MISSING_EXPORT",
+              message: `Public barrel '${barrelFile}' does not re-export newly added error class '${cls}' from '${rel}'.`,
+              detail: [`Re-export '${cls}' from '${barrelFile}' so external callers and tests can import it.`],
+              snippets: snippetLines.length > 0 ? [{ file: rel, owner: peer, lines: snippetLines }] : [],
+            });
+          }
+        }
+      }
+    }
+  }
+
+  return errors;
+}
+
+/**
  * Runs once per agent and swarm run, at the agent's first finish: publish, wait for the others,
- * typecheck the shadow merge, return this agent's errors. `checked` is false when the check did
- * not run (already done, not in the roster, or the others did not finish in time): the agent may stop.
+ * typecheck + optional extra checks + barrel export check on the shadow merge, return this agent's errors.
  */
 export async function seamRepairRound(opts: {
   ws: string;
   rosterPath: string;
   agent: string;
   command: string;
+  extraCommands?: string[];
+  barrelFile?: string;
   waitSeconds: number;
 }): Promise<{ checked: boolean; errors: RoutedSeamError[] }> {
   const { ws, rosterPath, agent, command } = opts;
@@ -195,17 +295,59 @@ export async function seamRepairRound(opts: {
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
 
-  // ponytail: each agent typechecks its own shadow tree, so a swarm of N runs the command N times.
-  // Cache the result by snapshot digest if the typecheck is slow.
   const shadow = buildShadowTree(ws, seamDir, roster, agent);
   try {
-    const run = spawnSync(command, { cwd: shadow, shell: true, encoding: "utf8", timeout: 10 * 60_000, maxBuffer: 64 * 1024 * 1024 });
-    if (run.status === 0) return { checked: true, errors: [] };
     const readFile = (file: string): string | null => {
       const full = path.join(shadow, file);
       return fs.existsSync(full) && fs.statSync(full).isFile() ? fs.readFileSync(full, "utf8") : null;
     };
-    return { checked: true, errors: routeSeamErrors(parseTypecheckErrors(`${run.stdout}\n${run.stderr}`, shadow), roster, agent, readFile) };
+
+    const routed: RoutedSeamError[] = [];
+
+    // 1. Primary typecheck command
+    const run = spawnSync(command, { cwd: shadow, shell: true, encoding: "utf8", timeout: 10 * 60_000, maxBuffer: 64 * 1024 * 1024 });
+    if (run.status !== 0) {
+      routed.push(...routeSeamErrors(parseTypecheckErrors(`${run.stdout}\n${run.stderr}`, shadow), roster, agent, readFile));
+    }
+
+    // 2. Public barrel completeness check (catches newly added Error classes omitted from src/index.ts)
+    if (opts.barrelFile) {
+      routed.push(
+        ...findMissingBarrelExports({
+          shadowDir: shadow,
+          baseWs: ws,
+          barrelFile: opts.barrelFile,
+          roster,
+          agent,
+        }),
+      );
+    }
+
+    // 3. Optional extra shadow-merge commands (e.g., fast existing baseline tests) if typecheck passed
+    if (run.status === 0 && opts.extraCommands && opts.extraCommands.length > 0) {
+      for (const extraCmd of opts.extraCommands) {
+        const extraRun = spawnSync(extraCmd, { cwd: shadow, shell: true, encoding: "utf8", timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
+        if (extraRun.status !== 0) {
+          const combined = `${extraRun.stdout}\n${extraRun.stderr}`;
+          const parsed = routeSeamErrors(parseTypecheckErrors(combined, shadow), roster, agent, readFile);
+          if (parsed.length > 0) {
+            routed.push(...parsed);
+          } else {
+            const firstOwned = roster.agents[agent].owns[0] ?? ".";
+            routed.push({
+              file: firstOwned,
+              line: 1,
+              code: "CTX_SEAM_CHECK_FAIL",
+              message: `Shadow-merge check \`${extraCmd}\` failed after merging all agents' work.`,
+              detail: combined.trim().split("\n").slice(-6),
+              snippets: [],
+            });
+          }
+        }
+      }
+    }
+
+    return { checked: true, errors: routed };
   } finally {
     fs.rmSync(shadow, { recursive: true, force: true });
   }

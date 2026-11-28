@@ -21,6 +21,10 @@ export const ContextConfigSchema = z.object({
   swarm: z.object({
     /** Fast typecheck run on the merged work of all agents when one finishes, e.g. `npx tsc --noEmit --pretty false`. Unset: no seam check. */
     seam_check_command: z.string().min(1).optional(),
+    /** Optional additional fast verification commands (build / targeted existing tests) run on the shadow merge if typecheck passes. */
+    seam_extra_commands: z.array(z.string().min(1)).default([]),
+    /** Optional public barrel entrypoint (e.g. `src/index.ts`) checked for missing re-exports of newly added peer Error/class exports. */
+    seam_check_barrel: z.string().min(1).optional(),
     /** How long a finished agent waits for the others' first pass before it stops without the check. */
     seam_wait_seconds: z.number().int().min(1).default(300),
   }).default({}),

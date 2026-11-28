@@ -2,6 +2,8 @@ export * from "./core/schemas.js";
 export * from "./core/config.js";
 export * from "./core/lessons.js";
 export * from "./core/store.js";
+export * from "./core/seam.js";
+export * from "./core/worktree-swarm.js";
 export * from "./core/index-db.js";
 export * from "./capture/redact.js";
 export * from "./capture/claude-transcript.js";

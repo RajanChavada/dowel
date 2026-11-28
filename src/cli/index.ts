@@ -5,6 +5,13 @@ import { Command } from "commander";
 import { loadConfig, getRepoSlug } from "../core/config.js";
 import { ContextIndexDb } from "../core/index-db.js";
 import { FileHotBlackboard, HotBlackboardNote, LocalWarmStore } from "../core/store.js";
+import {
+  discoverGitWorktrees,
+  joinWorktreeSwarm,
+  leaveWorktreeSwarm,
+  loadActiveSwarmBinding,
+  resolveSwarmContext,
+} from "../core/worktree-swarm.js";
 import { discoverClaudeTranscripts, parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
 import { mineGithubPrs, mineLocalGitCommits, MinedPr } from "../capture/github-pr.js";
 import { createLlmProvider } from "../llm/provider.js";
@@ -420,23 +427,80 @@ program
 
 program
   .command("note")
-  .description("Swarm runs: post a note to the shared blackboard ($CTX_BLACKBOARD) for the other agents")
+  .description("Swarm runs: post a note to the shared blackboard ($CTX_BLACKBOARD or active worktree swarm) for the other agents")
   .argument("<fact>", "What the other agents need to know, with exact names and units")
   .option("-k, --kind <kind>", "claim | interface_change | pitfall | handoff", "interface_change")
+  .option("-r, --repo <path>", "Repository or worktree path", ".")
   .action(async (fact: string, opts) => {
-    const file = process.env.CTX_BLACKBOARD;
-    if (!file) throw new Error("CTX_BLACKBOARD is not set: this session is not part of a swarm run.");
+    const repoRoot = path.resolve(opts.repo);
+    const swarmCtx = resolveSwarmContext(repoRoot);
+    const file = swarmCtx.blackboardPath;
+    if (!file) throw new Error("No active swarm found (set CTX_BLACKBOARD or run `ctx swarm join`).");
     if (!["claim", "interface_change", "pitfall", "handoff"].includes(opts.kind)) throw new Error(`Unknown kind: ${opts.kind}`);
-    const ttlMs = loadConfig(process.cwd()).storage.hot_blackboard.default_ttl_minutes * 60_000;
+    const ttlMs = loadConfig(repoRoot).storage.hot_blackboard.default_ttl_minutes * 60_000;
     const note = await new FileHotBlackboard(file).publish({
-      swarmRun: path.basename(file),
-      author: process.env.CTX_AGENT ?? "unknown",
+      swarmRun: swarmCtx.swarmId ?? path.basename(file),
+      author: swarmCtx.agent ?? "unknown",
       paths: [],
       kind: opts.kind as HotBlackboardNote["kind"],
       fact,
       expiresAt: new Date(Date.now() + ttlMs).toISOString(),
     });
     console.log(`Posted note ${note.seq} to the other agents.`);
+  });
+
+const swarmCmd = program
+  .command("swarm")
+  .description("Manage live multi-worktree agent swarms sharing a blackboard and seam checks");
+
+swarmCmd
+  .command("join")
+  .description("Register this git worktree into a shared swarm under <git-common-dir>/ctx-swarm/<name>")
+  .requiredOption("-n, --name <swarmId>", "Shared swarm name (same across sibling worktrees)")
+  .requiredOption("-a, --agent <role>", "This worktree's agent role name (e.g. api, core, ui)")
+  .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes for seam error routing")
+  .option("-r, --repo <path>", "Worktree path", ".")
+  .action((opts) => {
+    const binding = joinWorktreeSwarm({
+      repoRoot: opts.repo,
+      swarmId: opts.name,
+      agent: opts.agent,
+      owns: opts.owns,
+    });
+    console.log(`Joined worktree swarm "${binding.swarmId}" as agent "${binding.agent}".`);
+    console.log(`  Owns       : ${binding.owns.join(", ")}`);
+    console.log(`  Blackboard : ${binding.blackboardPath}`);
+    console.log(`  Roster     : ${binding.rosterPath}`);
+  });
+
+swarmCmd
+  .command("status")
+  .description("Show active worktree swarm binding, sibling git worktrees, and live notes")
+  .option("-r, --repo <path>", "Worktree path", ".")
+  .action((opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const binding = loadActiveSwarmBinding(repoRoot);
+    const worktrees = discoverGitWorktrees(repoRoot);
+    console.log(`Git Worktrees (${worktrees.length}):`);
+    for (const wt of worktrees) console.log(`  - ${wt.path} (${wt.branch ?? "detached"})`);
+    if (!binding) {
+      console.log("Active Swarm: none (run `ctx swarm join --name <id> --agent <role> --owns <paths...>`).");
+      return;
+    }
+    const notes = fs.existsSync(binding.blackboardPath)
+      ? fs.readFileSync(binding.blackboardPath, "utf8").split("\n").filter(Boolean)
+      : [];
+    console.log(`Active Swarm: ${binding.swarmId} (agent=${binding.agent}, owns=${binding.owns.join(", ")})`);
+    console.log(`  Notes posted: ${notes.length}`);
+  });
+
+swarmCmd
+  .command("leave")
+  .description("Detach this worktree from its active swarm")
+  .option("-r, --repo <path>", "Worktree path", ".")
+  .action((opts) => {
+    const removed = leaveWorktreeSwarm(opts.repo);
+    console.log(removed ? "Left active worktree swarm." : "No active swarm binding in this worktree.");
   });
 
 program

@@ -4,6 +4,7 @@ import { ContextConfig, getLocalHomeDir, loadConfig, getRepoSlug } from "../core
 import { ContextIndexDb } from "../core/index-db.js";
 import { formatSeamRepair, seamRepairRound } from "../core/seam.js";
 import { FileHotBlackboard, LocalWarmStore } from "../core/store.js";
+import { resolveSwarmContext } from "../core/worktree-swarm.js";
 import { parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
 import { CheckViolation } from "../core/schemas.js";
 import { runRepoChecks } from "../engine/check-runner.js";
@@ -38,15 +39,16 @@ function noteCursorPath(repoRoot: string, config: ContextConfig, sessionId: stri
 }
 
 /**
- * Swarm runs only ($CTX_BLACKBOARD names the shared notes file, $CTX_AGENT this agent): the notes the
+ * Swarm runs only ($CTX_BLACKBOARD or .context/swarm.active.json): the notes the
  * other agents posted since this session last looked, each delivered once. Empty outside a swarm.
  */
 async function pullHotNotes(repoRoot: string, config: ContextConfig, sessionId?: string): Promise<string[]> {
-  const file = process.env.CTX_BLACKBOARD;
+  const swarmCtx = resolveSwarmContext(repoRoot);
+  const file = swarmCtx.blackboardPath;
   if (!file || !sessionId) return [];
   const cursorPath = noteCursorPath(repoRoot, config, sessionId);
   const since = fs.existsSync(cursorPath) ? Number(fs.readFileSync(cursorPath, "utf8")) : 0;
-  const { notes, cursor } = await new FileHotBlackboard(file, process.env.CTX_AGENT).pullSince([], since);
+  const { notes, cursor } = await new FileHotBlackboard(file, swarmCtx.agent).pullSince([], since);
   fs.mkdirSync(path.dirname(cursorPath), { recursive: true });
   fs.writeFileSync(cursorPath, String(cursor));
   return notes.map((n) => `[swarm-hot:${n.kind} by ${n.author}] ${n.fact}`);
@@ -134,12 +136,21 @@ export async function handleClaudeHook(
     // Swarm seam check: once per agent, the merged work of all agents is typechecked and this agent
     // gets the errors in its own files. The seam module's marker bounds it to one repair round, so
     // it also runs when this stop already follows a hold for notes.
-    const rosterPath = process.env.CTX_SWARM_ROSTER;
-    const agent = process.env.CTX_AGENT;
+    const swarmCtx = resolveSwarmContext(repoRoot);
+    const rosterPath = swarmCtx.rosterPath;
+    const agent = swarmCtx.agent;
     const command = config.swarm.seam_check_command;
     const seam =
       rosterPath && agent && command
-        ? await seamRepairRound({ ws: repoRoot, rosterPath, agent, command, waitSeconds: config.swarm.seam_wait_seconds })
+        ? await seamRepairRound({
+            ws: repoRoot,
+            rosterPath,
+            agent,
+            command,
+            extraCommands: config.swarm.seam_extra_commands,
+            barrelFile: config.swarm.seam_check_barrel,
+            waitSeconds: config.swarm.seam_wait_seconds,
+          })
         : { checked: false, errors: [] };
     if (seam.errors.length > 0) {
       return { exitCode: 2, injected: { seamChecked: true, seamErrors: seam.errors.length }, stderr: formatSeamRepair(seam.errors) };

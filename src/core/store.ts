@@ -144,11 +144,15 @@ export class FileHotBlackboard implements HotBlackboardAdapter {
     return { ...note, id, seq: this.read().findIndex((n) => n.id === id) + 1 };
   }
 
-  /** Notes after `sinceSeq` from other authors, live and not invalidated. Empty `paths` means every path. */
+  /**
+   * Notes after `sinceSeq` from other authors, live and not invalidated. Empty `paths` means every path.
+   * When an author posts multiple `interface_change` notes before a peer reads them, only the author's
+   * latest `interface_change` note is returned so peers never thrash on superseded contracts.
+   */
   async pullSince(paths: string[], sinceSeq = 0): Promise<{ notes: HotBlackboardNote[]; cursor: number }> {
     const all = this.read();
     const dead = new Set(all.map((n) => n.invalidates).filter(Boolean));
-    const notes = all
+    const filtered = all
       .map((n, i) => ({ ...n, seq: i + 1 }) as HotBlackboardNote)
       .filter(
         (n) =>
@@ -159,6 +163,16 @@ export class FileHotBlackboard implements HotBlackboardAdapter {
           Date.parse(n.expiresAt) > Date.now() &&
           (paths.length === 0 || n.paths.length === 0 || n.paths.some((p) => paths.includes(p))),
       );
+
+    // Keep only the latest `interface_change` per author in this batch to avoid ping-pong on stale notes
+    const latestInterfaceByAuthor = new Map<string, number>();
+    for (const n of filtered) {
+      if (n.kind === "interface_change") latestInterfaceByAuthor.set(n.author, n.seq);
+    }
+    const notes = filtered.filter(
+      (n) => n.kind !== "interface_change" || latestInterfaceByAuthor.get(n.author) === n.seq,
+    );
+
     return { notes, cursor: all.length };
   }
 

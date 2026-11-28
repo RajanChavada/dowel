@@ -51,4 +51,31 @@ describe("swarm blackboard: notes reach the other agents once", () => {
     expect(stop.stderr).toContain("summary totals are cents");
     expect((await handleClaudeHook("stop", { session_id: "s1", cwd: dir })).exitCode).toBe(0);
   });
+
+  it("collapses multiple unread interface_change notes from the same author to the latest one", async () => {
+    const file = path.join(dir, "bb.jsonl");
+    const writer = new FileHotBlackboard(file);
+    const reader = new FileHotBlackboard(file, "api");
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+
+    await writer.publish({ swarmRun: "t", author: "service", paths: [], kind: "interface_change", fact: "v1: RefundService.issueRefund()", expiresAt });
+    await writer.publish({ swarmRun: "t", author: "service", paths: [], kind: "hazard", fact: "webhook delivery is async", expiresAt });
+    await writer.publish({ swarmRun: "t", author: "data", paths: [], kind: "interface_change", fact: "RefundConflictError exported", expiresAt });
+    const latest = await writer.publish({
+      swarmRun: "t",
+      author: "service",
+      paths: [],
+      kind: "interface_change",
+      fact: "v2: OrderService.refundOrder()",
+      expiresAt,
+    });
+
+    const pulled = await reader.pullSince([]);
+    expect(pulled.notes.map((n) => `${n.author}:${n.kind}:${n.fact}`)).toEqual([
+      "service:hazard:webhook delivery is async",
+      "data:interface_change:RefundConflictError exported",
+      "service:interface_change:v2: OrderService.refundOrder()",
+    ]);
+    expect(pulled.cursor).toBe(latest.seq);
+  });
 });

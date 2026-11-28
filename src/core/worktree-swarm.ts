@@ -1,0 +1,162 @@
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { getContextDir } from "./config.js";
+import { SwarmRoster } from "./seam.js";
+
+export interface ActiveSwarmBinding {
+  swarmId: string;
+  agent: string;
+  owns: string[];
+  blackboardPath: string;
+  rosterPath: string;
+  worktreePath: string;
+  startedAt: string;
+}
+
+export interface GitWorktreeEntry {
+  path: string;
+  head?: string;
+  branch?: string;
+}
+
+const BINDING_FILENAME = "swarm.active.json";
+
+export function getSwarmBindingPath(repoRoot: string): string {
+  return path.join(getContextDir(repoRoot), BINDING_FILENAME);
+}
+
+/**
+ * Resolves the shared git common dir across all worktrees of a repository.
+ * Falls back to `<repoRoot>/.git` if not inside a git worktree.
+ */
+export function resolveGitCommonDir(repoRoot: string): string {
+  try {
+    const out = execFileSync("git", ["rev-parse", "--git-common-dir"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const resolved = path.resolve(repoRoot, out);
+    return fs.existsSync(resolved) ? fs.realpathSync(resolved) : resolved;
+  } catch {
+    return path.join(path.resolve(repoRoot), ".git");
+  }
+}
+
+/** Lists all git worktrees belonging to this repository via `git worktree list --porcelain`. */
+export function discoverGitWorktrees(repoRoot: string): GitWorktreeEntry[] {
+  try {
+    const out = execFileSync("git", ["worktree", "list", "--porcelain"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    const entries: GitWorktreeEntry[] = [];
+    let current: GitWorktreeEntry | null = null;
+    for (const rawLine of out.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) {
+        if (current) entries.push(current);
+        current = null;
+        continue;
+      }
+      if (line.startsWith("worktree ")) {
+        current = { path: line.slice("worktree ".length).trim() };
+      } else if (current && line.startsWith("HEAD ")) {
+        current.head = line.slice("HEAD ".length).trim();
+      } else if (current && line.startsWith("branch ")) {
+        current.branch = line.slice("branch ".length).trim().replace(/^refs\/heads\//, "");
+      }
+    }
+    if (current) entries.push(current);
+    return entries;
+  } catch {
+    return [{ path: path.resolve(repoRoot) }];
+  }
+}
+
+/**
+ * Registers the current worktree into a shared swarm under `<git-common-dir>/ctx-swarm/<swarmId>/`.
+ * Writes `.context/swarm.active.json` so `ctx note` and `ctx hook` work automatically with zero env vars.
+ */
+export function joinWorktreeSwarm(options: {
+  repoRoot: string;
+  swarmId: string;
+  agent: string;
+  owns: string[];
+}): ActiveSwarmBinding {
+  const absRoot = path.resolve(options.repoRoot);
+  const commonDir = resolveGitCommonDir(absRoot);
+  const swarmDir = path.join(commonDir, "ctx-swarm", options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "_"));
+  fs.mkdirSync(swarmDir, { recursive: true });
+
+  const blackboardPath = path.join(swarmDir, "blackboard.jsonl");
+  const rosterPath = path.join(swarmDir, "roster.json");
+
+  let roster: SwarmRoster = { agents: {} };
+  if (fs.existsSync(rosterPath)) {
+    try {
+      roster = JSON.parse(fs.readFileSync(rosterPath, "utf8")) as SwarmRoster;
+    } catch {
+      roster = { agents: {} };
+    }
+  }
+  roster.agents[options.agent] = { owns: options.owns };
+  fs.writeFileSync(rosterPath, JSON.stringify(roster, null, 2) + "\n", "utf8");
+
+  if (!fs.existsSync(blackboardPath)) {
+    fs.writeFileSync(blackboardPath, "", "utf8");
+  }
+
+  const binding: ActiveSwarmBinding = {
+    swarmId: options.swarmId,
+    agent: options.agent,
+    owns: options.owns,
+    blackboardPath,
+    rosterPath,
+    worktreePath: absRoot,
+    startedAt: new Date().toISOString(),
+  };
+
+  const bindingPath = getSwarmBindingPath(absRoot);
+  fs.mkdirSync(path.dirname(bindingPath), { recursive: true });
+  fs.writeFileSync(bindingPath, JSON.stringify(binding, null, 2) + "\n", "utf8");
+  return binding;
+}
+
+export function loadActiveSwarmBinding(repoRoot: string): ActiveSwarmBinding | null {
+  const bindingPath = getSwarmBindingPath(repoRoot);
+  if (!fs.existsSync(bindingPath)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(bindingPath, "utf8")) as ActiveSwarmBinding;
+  } catch {
+    return null;
+  }
+}
+
+export function leaveWorktreeSwarm(repoRoot: string): boolean {
+  const bindingPath = getSwarmBindingPath(repoRoot);
+  if (!fs.existsSync(bindingPath)) return false;
+  fs.unlinkSync(bindingPath);
+  return true;
+}
+
+/**
+ * Resolves live swarm runtime coordinates from env vars first (explicit harness/CI override),
+ * falling back to `.context/swarm.active.json` (zero-config local git worktree usage).
+ */
+export function resolveSwarmContext(repoRoot: string): {
+  blackboardPath?: string;
+  rosterPath?: string;
+  agent?: string;
+  swarmId?: string;
+} {
+  const binding = loadActiveSwarmBinding(repoRoot);
+  return {
+    blackboardPath: process.env.CTX_BLACKBOARD || binding?.blackboardPath,
+    rosterPath: process.env.CTX_SWARM_ROSTER || binding?.rosterPath,
+    agent: process.env.CTX_AGENT || binding?.agent,
+    swarmId: binding?.swarmId,
+  };
+}

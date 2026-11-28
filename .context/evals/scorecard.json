@@ -971,6 +971,100 @@
       "roundSpendUsd": 3.19,
       "roundCapUsd": 3.5,
       "discardedSpendUsd": 1.34
+    },
+    {
+      "iteration": 7,
+      "date": "2026-11-28",
+      "status": "OPUS_MULTI_REPO_VALIDATED_AND_DEVSIM_RATCHET_KEEP",
+      "built": [
+        "src/core/worktree-swarm.ts: real git worktree auto-coordination (ctx swarm join|status|leave) via git-common-dir without env vars",
+        "src/core/seam.ts + src/core/config.ts: multi-command seam checks (swarm.seam_extra_commands) and TypeScript AST public barrel export verifier (swarm.seam_check_barrel)",
+        "src/core/store.ts: anti-thrash blackboard pullSince collapsing (latest unread interface_change per author per batch)",
+        "evals/devsim/: 4-stage LedgerFlow end-to-end developer sprint harness (parallel swarm + mid-flight spec drift -> merge/typecheck/E2E gate -> cold next-day handoff -> hidden E2E suite) and continuous ratchet gate (ratchet.mjs)"
+      ],
+      "tests": "79/79 pass (16 test files)",
+      "opusMultiRepo": {
+        "model": "claude-code --model opus (Opus 5.5)",
+        "label": "goal-opus-v1",
+        "pairedSwarms": 4,
+        "spendUsd": 6.3,
+        "byRepo": {
+          "ky": {
+            "pr": 830,
+            "trials": 2,
+            "isolated": {
+              "buildOk": "2/2",
+              "pooledCases": "140/146",
+              "totalCostUsd": 1.411
+            },
+            "seam": {
+              "buildOk": "2/2",
+              "pooledCases": "142/146",
+              "totalCostUsd": 1.5152,
+              "notesPosted": 11,
+              "notesDelivered": 19,
+              "seamChecks": 6
+            },
+            "detail": "swarm-bench/results/real-ky/results-opus-goal-opus-v1.json"
+          },
+          "hono": {
+            "prs": [
+              5512,
+              5594
+            ],
+            "trialsPerPr": 1,
+            "isolated": {
+              "buildOk": "1/2",
+              "pooledCases": "25/40",
+              "totalCostUsd": 1.7028
+            },
+            "seam": {
+              "buildOk": "2/2",
+              "pooledCases": "28/40",
+              "totalCostUsd": 1.6683,
+              "notesPosted": 6,
+              "notesDelivered": 10,
+              "stopHolds": 1,
+              "seamChecks": 5
+            },
+            "detail": "swarm-bench/results/real-hono/results-opus-goal-opus-v1.json"
+          }
+        },
+        "aggregate": {
+          "buildOk": "3/4 (75.0%) -> 4/4 (100.0%)",
+          "pooledCases": "165/186 (88.7%) -> 170/186 (91.4%)",
+          "totalCostUsd": "3.1138 -> 3.1835 (+2.2%)"
+        }
+      },
+      "devsimRatchet": {
+        "model": "claude-code --model opus (Opus 5.5)",
+        "detail": ".context/evals/devsim-scorecard.json",
+        "v1": {
+          "label": "devsim-opus-v1",
+          "verdict": "RATCHET_REVERT",
+          "spendUsd": 2.3947,
+          "stage2Typecheck": "0/1 -> 1/1",
+          "finalE2e": "5/5 -> 4/5",
+          "notesPosted": 13,
+          "costDelta": 0.4927,
+          "rootCause": "4-round contract ping-pong thrashing (13 notes) + strict response field path; fixed via anti-thrash pullSince collapsing and owner-authority protocol"
+        },
+        "v2": {
+          "label": "devsim-opus-v2",
+          "verdict": "RATCHET_KEEP",
+          "spendUsd": 2.0549,
+          "stage2Typecheck": "0/1 (0%) -> 1/1 (100%)",
+          "stage2E2e": "0/5 (0%) -> 5/5 (100%)",
+          "finalTypecheck": "1/1 -> 1/1",
+          "finalE2e": "5/5 -> 5/5",
+          "fullSprintPass": "0/1 -> 1/1",
+          "baselineRegressions": 0,
+          "notesPosted": 5,
+          "costDelta": 0.0902,
+          "meanCostUsd": "0.9831 -> 1.0718"
+        }
+      },
+      "roundSpendUsd": 10.75
     }
   ]
 }
