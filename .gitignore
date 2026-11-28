@@ -9,4 +9,5 @@ swarm-bench/results/*/*/
 *.output.jsonl
 *.patch
 evals/devsim/runs/
+evals/greenfield/runs/
 .context/swarm.active.json

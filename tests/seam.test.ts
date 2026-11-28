@@ -131,3 +131,118 @@ describe("seam repair round on a shadow merge", () => {
     expect((await handleClaudeHook("stop", { session_id: "s1", cwd: coreWs, stop_hook_active: true })).exitCode).toBe(0);
   });
 });
+
+describe("Python seam diagnostics: tracebacks, mypy/pyright, and peer module export snippets", () => {
+  const pyRoster: SwarmRoster = {
+    agents: {
+      inference: { owns: ["src/warrantgen/infer.py"] },
+      cli: { owns: ["src/warrantgen/cli.py", "src/warrantgen/__init__.py"] },
+    },
+  };
+  const pyFiles: Record<string, string> = {
+    "src/warrantgen/infer.py": [
+      "from dataclasses import dataclass",
+      "class Rule:",
+      "    pass",
+      "def load_trace(path):",
+      "    return []",
+      "def infer(records):",
+      "    return {}, {}",
+    ].join("\n"),
+    "src/warrantgen/cli.py": "from warrantgen.infer import infer_rules\n",
+  };
+  const readFile = (f: string): string | null => pyFiles[f] ?? null;
+
+  it("parses Python ImportError tracebacks, routes to the caller owner, and attaches peer module exports", () => {
+    const traceback = [
+      "Traceback (most recent call last):",
+      '  File "<string>", line 1, in <module>',
+      '  File "/tmp/shadow/src/warrantgen/cli.py", line 1, in <module>',
+      "    from warrantgen.infer import infer_rules",
+      "ImportError: cannot import name 'infer_rules' from 'warrantgen.infer' (/tmp/shadow/src/warrantgen/infer.py)",
+    ].join("\n");
+
+    const parsed = parseTypecheckErrors(traceback, "/tmp/shadow");
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      file: "src/warrantgen/cli.py",
+      line: 1,
+      code: "ImportError",
+    });
+
+    const cliErrors = routeSeamErrors(parsed, pyRoster, "cli", readFile);
+    expect(cliErrors).toHaveLength(1);
+    expect(cliErrors[0].snippets[0]).toMatchObject({
+      file: "src/warrantgen/infer.py",
+      owner: "inference",
+    });
+    expect(cliErrors[0].snippets[0].lines.map((l) => l.text)).toEqual([
+      "class Rule:",
+      "def load_trace(path):",
+      "def infer(records):",
+    ]);
+    expect(routeSeamErrors(parsed, pyRoster, "inference", readFile)).toEqual([]);
+  });
+
+  it("parses mypy and pyright Python diagnostics cleanly", () => {
+    const out = [
+      "src/warrantgen/cli.py:12: error: Argument 1 to 'infer' has incompatible type 'str' [arg-type]",
+      "  /tmp/shadow/src/warrantgen/infer.py:6:5 - error: Return type mismatch",
+    ].join("\n");
+    const parsed = parseTypecheckErrors(out, "/tmp/shadow");
+    expect(parsed.map((e) => [e.file, e.line, e.code])).toEqual([
+      ["src/warrantgen/cli.py", 12, "PY_ERROR"],
+      ["src/warrantgen/infer.py", 6, "PY_ERROR"],
+    ]);
+  });
+
+  it("parses custom & stdlib Python exceptions and avoids false-blaming innocent peers on extraCommands", async () => {
+    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ctx-py-seam-")));
+    try {
+      const inferWs = path.join(tmp, "infer");
+      const cliWs = path.join(tmp, "cli");
+      for (const ws of [inferWs, cliWs]) {
+        fs.mkdirSync(path.join(ws, "src/warrantgen"), { recursive: true });
+        fs.writeFileSync(path.join(ws, "src/warrantgen/infer.py"), "def infer():\n    raise FileNotFoundError('missing')\n");
+        fs.writeFileSync(path.join(ws, "src/warrantgen/cli.py"), "from warrantgen.infer import infer\n");
+      }
+      const rosterPath = path.join(tmp, "run", "roster.json");
+      fs.mkdirSync(path.dirname(rosterPath), { recursive: true });
+      fs.writeFileSync(rosterPath, JSON.stringify(pyRoster));
+      publishSnapshot(inferWs, path.join(tmp, "run", "seam"), "inference", pyRoster.agents.inference.owns);
+      publishSnapshot(cliWs, path.join(tmp, "run", "seam"), "cli", pyRoster.agents.cli.owns);
+
+      const extraCmd =
+        `python3 -c "import sys; sys.path.insert(0, 'src'); from warrantgen.infer import infer; infer()"`;
+      // cli agent is innocent (error is inside inference's infer.py) -> must get 0 errors!
+      const cliRes = await seamRepairRound({
+        ws: cliWs,
+        rosterPath,
+        agent: "cli",
+        command: "true",
+        extraCommands: [extraCmd],
+        waitSeconds: 5,
+      });
+      expect(cliRes).toEqual({ checked: true, errors: [] });
+
+      // inference agent owns infer.py -> must receive the FileNotFoundError routed directly to it!
+      const infRes = await seamRepairRound({
+        ws: inferWs,
+        rosterPath,
+        agent: "inference",
+        command: "true",
+        extraCommands: [extraCmd],
+        waitSeconds: 5,
+      });
+      expect(infRes.checked).toBe(true);
+      expect(infRes.errors).toHaveLength(1);
+      expect(infRes.errors[0]).toMatchObject({
+        file: "src/warrantgen/infer.py",
+        line: 2,
+        code: "FileNotFoundError",
+      });
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

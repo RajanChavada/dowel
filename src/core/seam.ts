@@ -42,18 +42,96 @@ export function ownerOf(roster: SwarmRoster, file: string): string | null {
 
 const PLAIN = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/; // file(12,3): error TS2322: ...
 const PRETTY = /^(.+?):(\d+):\d+ - error (TS\d+): (.*)$/; // file:12:3 - error TS2322: ...
+// Python linters / typecheckers: mypy, pyright, ruff (`file.py:12:5: error: ...` or `  file.py:12:5 - error: ...`)
+const PY_DIAG = /^\s*(.+?\.py):(\d+)(?::\d+)?(?:\s*-\s*|\s*:\s*)(?:error|Error)(?:\s*\[([^\]]+)\])?:\s*(.*)$/;
+// Python traceback frames & exception lines (matches built-in & custom *Error/*Exception classes)
+const PY_FRAME = /^\s*File "([^"]+)", line (\d+)(?:, in (.+))?$/;
+const PY_EXC = /^((?:[a-zA-Z_][\w]*\.)*[A-Z][\w]*(?:Error|Exception|Warning))(?::\s*(.*))?$/;
 
-/** Reads `tsc` output in either format. Paths under `root` are made relative to it. */
+function relPath(raw: string, root?: string): string {
+  let file = raw.trim();
+  if (root && path.isAbsolute(file)) {
+    const realRoot = fs.existsSync(root) ? fs.realpathSync(root) : root;
+    if (file.startsWith(realRoot + path.sep)) file = path.relative(realRoot, file);
+    else if (file.startsWith(root + path.sep)) file = path.relative(root, file);
+  }
+  return file.replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
+function isRepoPythonFrame(file: string): boolean {
+  if (!file || file.startsWith("<") || path.isAbsolute(file)) return false;
+  return !file.includes(".venv/") && !file.includes("site-packages/") && !file.startsWith("..");
+}
+
+/**
+ * Parses compiler/typecheck/traceback diagnostics across TypeScript (`tsc`) and Python
+ * (`mypy`, `pyright`, `ruff`, `py_compile`, `python` / `pytest` tracebacks).
+ * Paths under `root` are normalized to repo-relative POSIX paths.
+ */
 export function parseTypecheckErrors(output: string, root?: string): SeamError[] {
   const errors: SeamError[] = [];
   let current: SeamError | null = null;
+  let pyFrames: Array<{ file: string; line: number; codeLine?: string }> = [];
+
   for (const line of output.split("\n")) {
     const m = PLAIN.exec(line) ?? PRETTY.exec(line);
     if (m) {
-      const file = root && path.isAbsolute(m[1]) ? path.relative(root, m[1]) : m[1];
-      current = { file: file.replace(/\\/g, "/").replace(/^\.\//, ""), line: Number(m[2]), code: m[3], message: m[4], detail: [] };
+      pyFrames = [];
+      current = { file: relPath(m[1], root), line: Number(m[2]), code: m[3], message: m[4], detail: [] };
       errors.push(current);
-    } else if (current && /^\s+\S/.test(line)) {
+      continue;
+    }
+
+    const pm = PY_DIAG.exec(line);
+    if (pm) {
+      pyFrames = [];
+      current = { file: relPath(pm[1], root), line: Number(pm[2]), code: pm[3] || "PY_ERROR", message: pm[4], detail: [] };
+      errors.push(current);
+      continue;
+    }
+
+    const fm = PY_FRAME.exec(line);
+    if (fm) {
+      current = null;
+      pyFrames.push({ file: relPath(fm[1], root), line: Number(fm[2]) });
+      continue;
+    }
+
+    if (pyFrames.length > 0) {
+      const em = PY_EXC.exec(line.trim());
+      if (em) {
+        const repoFrames = pyFrames.filter((f) => isRepoPythonFrame(f.file));
+        const chosen = repoFrames[repoFrames.length - 1];
+        if (chosen) {
+          const detail: string[] = [];
+          if (chosen.codeLine) detail.push(`  ${chosen.codeLine}`);
+          if (repoFrames.length > 1) {
+            for (const f of repoFrames.slice(0, -1).slice(-2)) {
+              detail.push(`  called from ${f.file}:${f.line}${f.codeLine ? ` (${f.codeLine})` : ""}`);
+            }
+          }
+          errors.push({
+            file: chosen.file,
+            line: chosen.line,
+            code: em[1],
+            message: em[2] ? `${em[1]}: ${em[2]}` : em[1],
+            detail,
+          });
+        }
+        pyFrames = [];
+        continue;
+      }
+      if (/^\s+\S/.test(line) && !pyFrames[pyFrames.length - 1].codeLine && !/^\s*\^+\s*$/.test(line)) {
+        pyFrames[pyFrames.length - 1].codeLine = line.trim();
+        continue;
+      }
+      if (line.trim() === "" || line.startsWith("Traceback ")) {
+        if (line.startsWith("Traceback ")) pyFrames = [];
+        continue;
+      }
+    }
+
+    if (current && /^\s+\S/.test(line)) {
       current.detail.push(line.trimEnd());
     } else {
       current = null;
@@ -62,10 +140,14 @@ export function parseTypecheckErrors(output: string, root?: string): SeamError[]
   return errors;
 }
 
-const SOURCE_REF = /([\w@./-]+\.[cm]?[jt]sx?)[(:](\d+)[,:]\d+/g; // a file position inside a follow-up line
-const MODULE_REF = /['"](\.{1,2}\/[^'"]+)['"]/g; // a relative import the message names
+export const parseSeamErrors = parseTypecheckErrors;
 
-/** Up to two places in another agent's files that an error points at, five lines each. */
+const SOURCE_REF = /([\w@./-]+\.[cm]?[jt]sx?)[(:](\d+)[,:]\d+/g; // a JS/TS file position inside a follow-up line
+const PY_SOURCE_REF = /([\w./-]+\.py)[(:](\d+)/g; // a Python file position inside a follow-up line
+const MODULE_REF = /['"](\.{1,2}\/[^'"]+)['"]/g; // a relative JS/TS import the message names
+const PY_MODULE_REF = /(?:from|module(?: named)?)\s+['"]([a-zA-Z_][\w.]*)['"]/g; // e.g. from 'warrantgen.infer'
+
+/** Up to two places in another agent's files that an error points at, showing peer signatures/exports. */
 function peerSnippets(error: SeamError, roster: SwarmRoster, agent: string, readFile: (file: string) => string | null): SeamSnippet[] {
   const text = [error.message, ...error.detail].join("\n");
   const found = new Map<string, SeamSnippet>();
@@ -82,12 +164,28 @@ function peerSnippets(error: SeamError, roster: SwarmRoster, agent: string, read
     const at = Number(m[2]);
     add(m[1].replace(/^\.\//, ""), () => [at - 2, at - 1, at, at + 1, at + 2]);
   }
+  for (const m of text.matchAll(PY_SOURCE_REF)) {
+    const at = Number(m[2]);
+    add(m[1].replace(/^\.\//, ""), () => [at - 2, at - 1, at, at + 1, at + 2]);
+  }
   for (const m of error.message.matchAll(MODULE_REF)) {
     const base = path.posix.join(path.posix.dirname(error.file), m[1]);
     const stem = base.replace(/\.[cm]?js$/, "");
     const file = [base, `${stem}.ts`, `${stem}.tsx`, `${stem}/index.ts`].find((f) => readFile(f) !== null);
     // a module with a missing or renamed export: show what it does export
     if (file) add(file, (lines) => lines.flatMap((l, i) => (/^\s*export\b/.test(l) ? [i + 1] : [])).slice(0, 5));
+  }
+  for (const m of text.matchAll(PY_MODULE_REF)) {
+    const dotted = m[1].replace(/\./g, "/");
+    const candidates = [`src/${dotted}.py`, `src/${dotted}/__init__.py`, `${dotted}.py`, `${dotted}/__init__.py`];
+    const file = candidates.find((f) => readFile(f) !== null);
+    if (file) {
+      add(file, (lines) => {
+        const pub = lines.flatMap((l, i) => (/^(?:def [a-zA-Z]|class [a-zA-Z]|__all__\s*=)/.test(l) ? [i + 1] : []));
+        const picked = pub.length > 0 ? pub : lines.flatMap((l, i) => (/^(?:def |class )/.test(l) ? [i + 1] : []));
+        return picked.slice(0, 8);
+      });
+    }
   }
   return [...found.values()];
 }
@@ -127,7 +225,12 @@ export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
   );
 }
 
-const notDeps = (src: string): boolean => path.basename(src) !== "node_modules";
+const LINKED_DEPS = new Set(["node_modules", ".venv", "venv"]);
+const SKIP_CACHE = new Set(["__pycache__", ".pytest_cache", ".mypy_cache"]);
+const notDeps = (src: string): boolean => {
+  const base = path.basename(src);
+  return !LINKED_DEPS.has(base) && !SKIP_CACHE.has(base);
+};
 
 /** Copies the agent's owned paths to the shared seam directory. The rename makes it appear all at once. */
 export function publishSnapshot(ws: string, seamDir: string, agent: string, owns: string[]): void {
@@ -145,7 +248,7 @@ export function publishSnapshot(ws: string, seamDir: string, agent: string, owns
 
 /**
  * This agent's checkout with every other agent's owned paths replaced by what they published.
- * node_modules directories are linked, not copied.
+ * Dependency directories (`node_modules`, `.venv`, `venv`) are linked, not copied; Python caches are skipped.
  */
 export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster, agent: string): string {
   const shadow = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-seam-"));
@@ -153,7 +256,15 @@ export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster
   fs.cpSync(ws, shadow, {
     recursive: true,
     verbatimSymlinks: true,
-    filter: (src) => notDeps(src) || (deps.push(path.relative(ws, src)), false),
+    filter: (src) => {
+      const base = path.basename(src);
+      if (SKIP_CACHE.has(base)) return false;
+      if (LINKED_DEPS.has(base)) {
+        deps.push(path.relative(ws, src));
+        return false;
+      }
+      return true;
+    },
   });
   for (const rel of deps) fs.symlinkSync(path.join(ws, rel), path.join(shadow, rel));
   for (const [peer, { owns }] of Object.entries(roster.agents)) {
@@ -161,7 +272,7 @@ export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster
     for (const owned of owns) {
       fs.rmSync(path.join(shadow, owned), { recursive: true, force: true });
       const published = path.join(seamDir, peer, owned);
-      if (fs.existsSync(published)) fs.cpSync(published, path.join(shadow, owned), { recursive: true });
+      if (fs.existsSync(published)) fs.cpSync(published, path.join(shadow, owned), { recursive: true, filter: notDeps });
     }
   }
   return shadow;
@@ -329,10 +440,13 @@ export async function seamRepairRound(opts: {
         const extraRun = spawnSync(extraCmd, { cwd: shadow, shell: true, encoding: "utf8", timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
         if (extraRun.status !== 0) {
           const combined = `${extraRun.stdout}\n${extraRun.stderr}`;
-          const parsed = routeSeamErrors(parseTypecheckErrors(combined, shadow), roster, agent, readFile);
-          if (parsed.length > 0) {
-            routed.push(...parsed);
-          } else {
+          const allParsed = parseTypecheckErrors(combined, shadow);
+          const routedToMe = routeSeamErrors(allParsed, roster, agent, readFile);
+          if (routedToMe.length > 0) {
+            routed.push(...routedToMe);
+          } else if (allParsed.length === 0) {
+            // Only fall back when the failing command produced no parseable file location.
+            // If errors were located in peer-owned files, let those owners repair them without false-blaming this agent.
             const firstOwned = roster.agents[agent].owns[0] ?? ".";
             routed.push({
               file: firstOwned,
