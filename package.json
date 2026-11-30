@@ -1,8 +1,12 @@
 {
   "name": "agent-context-layer",
   "version": "0.1.0",
-  "description": "Installable agent context layer: learns from sessions & PRs, compiles recurring lessons into enforced checks, and proves lift via held-out PR replay.",
+  "description": "Seam verification, Baton test-count guards, and enforced rules for parallel coding agents and teams.",
   "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "bin": {
     "ctx": "./dist/cli/index.js"
   },

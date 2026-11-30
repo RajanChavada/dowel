@@ -31,6 +31,7 @@ export interface Lesson extends LessonFrontmatter {
   rule: string;
   why: string;
   exemplar?: string;
+  verbatimEvidence?: string[];
   rawBody: string;
   estimatedTokens: number;
 }
@@ -39,6 +40,7 @@ export const SessionSignalSchema = z.object({
   kind: LessonKindSchema,
   paths: z.array(z.string()).default([]),
   summary: z.string().min(1),
+  verbatimQuote: z.string().optional(),
   evidence: z.string().optional(),
 });
 export type SessionSignal = z.infer<typeof SessionSignalSchema>;

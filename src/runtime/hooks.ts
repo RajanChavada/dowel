@@ -3,6 +3,7 @@ import path from "node:path";
 import { ContextConfig, getLocalHomeDir, loadConfig, getRepoSlug } from "../core/config.js";
 import { ContextIndexDb } from "../core/index-db.js";
 import { formatSeamRepair, seamRepairRound } from "../core/seam.js";
+import { formatTestGuardFailure, runTestCountGuard } from "../core/test-guard.js";
 import { FileHotBlackboard, LocalWarmStore } from "../core/store.js";
 import { resolveSwarmContext } from "../core/worktree-swarm.js";
 import { parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
@@ -30,7 +31,15 @@ export interface HookExecutionResult {
   stdout?: string;
   stderr?: string;
   /** What this call injected or blocked, for the CTX_HOOK_LOG audit trail. */
-  injected?: { violations?: string[]; stopHookActive?: boolean; hotNotes?: number; seamChecked?: boolean; seamErrors?: number };
+  injected?: {
+    violations?: string[];
+    stopHookActive?: boolean;
+    hotNotes?: number;
+    seamChecked?: boolean;
+    seamErrors?: number;
+    testGuardChecked?: boolean;
+    testGuardOk?: boolean;
+  };
 }
 
 /** Where a session keeps its position in the swarm blackboard, so each note is delivered once. */
@@ -156,6 +165,26 @@ export async function handleClaudeHook(
       return { exitCode: 2, injected: { seamChecked: true, seamErrors: seam.errors.length }, stderr: formatSeamRepair(seam.errors) };
     }
 
+    // Baton-style pinned test-count regression guard: block Stop once if passing count dropped or skipped count rose.
+    let testGuardChecked = false;
+    let testGuardOk = true;
+    if (config.guard.test_count_command && !payload.stop_hook_active) {
+      testGuardChecked = true;
+      const guardRes = runTestCountGuard({ repoRoot, config });
+      testGuardOk = guardRes.ok;
+      if (!guardRes.ok) {
+        return {
+          exitCode: 2,
+          injected: {
+            ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
+            testGuardChecked: true,
+            testGuardOk: false,
+          },
+          stderr: formatTestGuardFailure(guardRes),
+        };
+      }
+    }
+
     if (payload.transcript_path && fs.existsSync(payload.transcript_path)) {
       const slug = getRepoSlug(repoRoot, config.repo);
       const summary = parseClaudeTranscriptFile(payload.transcript_path, repoRoot, slug);
@@ -170,7 +199,12 @@ export async function handleClaudeHook(
     }
     return {
       exitCode: 0,
-      injected: { violations: violationIds, stopHookActive: Boolean(payload.stop_hook_active), ...(seam.checked && { seamChecked: true, seamErrors: 0 }) },
+      injected: {
+        violations: violationIds,
+        stopHookActive: Boolean(payload.stop_hook_active),
+        ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
+        ...(testGuardChecked && { testGuardChecked: true, testGuardOk }),
+      },
     };
   }
 

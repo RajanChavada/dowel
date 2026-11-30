@@ -177,20 +177,26 @@ export async function initRepository(
     const wfPath = path.join(absRoot, ".github", "workflows", "context-gate.yml");
     if (!fs.existsSync(wfPath)) {
       fs.mkdirSync(path.dirname(wfPath), { recursive: true });
+      const steps = [
+        "      - uses: actions/checkout@v4",
+        "      - uses: actions/setup-node@v4",
+        "        with:",
+        "          node-version: '24'",
+        "      - run: npx agent-context-layer check",
+      ];
+      if (config.guard.test_count_command) {
+        steps.push("      - run: npx agent-context-layer guard");
+      }
       fs.writeFileSync(
         wfPath,
         [
-          "name: Context Layer Gate",
+          "name: Context Enforcement Gate",
           "on: [pull_request]",
           "jobs:",
           "  checks:",
           "    runs-on: ubuntu-latest",
           "    steps:",
-          "      - uses: actions/checkout@v4",
-          "      - uses: actions/setup-node@v4",
-          "        with:",
-          "          node-version: '24'",
-          "      - run: npx agent-context-layer check",
+          ...steps,
           "",
         ].join("\n"),
         "utf8",
@@ -202,6 +208,27 @@ export async function initRepository(
   const hooksConfigured = mergeClaudeHooks(absRoot, ctxBin);
   const mcpConfigured = mergeMcpJson(absRoot, ctxBin);
 
+  // Also wire Cursor MCP config automatically when Cursor is installed or `.cursor/` exists
+  const detectedAgents = detectInstalledAgents();
+  if (detectedAgents.includes("cursor") || fs.existsSync(path.join(absRoot, ".cursor"))) {
+    const cursorMcpPath = path.join(absRoot, ".cursor", "mcp.json");
+    fs.mkdirSync(path.dirname(cursorMcpPath), { recursive: true });
+    let existing: Record<string, unknown> = {};
+    if (fs.existsSync(cursorMcpPath)) {
+      try {
+        existing = JSON.parse(fs.readFileSync(cursorMcpPath, "utf8")) as Record<string, unknown>;
+      } catch {
+        existing = {};
+      }
+    }
+    const servers = (existing.mcpServers as Record<string, unknown>) ?? {};
+    if (!servers["context-layer"]) {
+      servers["context-layer"] = { command: ctxBin, args: ["mcp", "--repo", "."] };
+      existing.mcpServers = servers;
+      fs.writeFileSync(cursorMcpPath, JSON.stringify(existing, null, 2) + "\n", "utf8");
+    }
+  }
+
   const db = new ContextIndexDb(absRoot, config);
   let counts: { lessons: number; summaries: number };
   try {
@@ -212,7 +239,7 @@ export async function initRepository(
 
   return {
     repoRoot: absRoot,
-    detectedAgents: detectInstalledAgents(),
+    detectedAgents,
     filesCreated,
     hooksConfigured,
     mcpConfigured,

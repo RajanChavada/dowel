@@ -5,7 +5,7 @@ import picomatch from "picomatch";
 import { ContextConfig, getLocalHomeDir } from "./config.js";
 import { Lesson, SessionSummary } from "./schemas.js";
 import { isLessonExpired, loadAllLessons } from "./lessons.js";
-import { LocalWarmStore } from "./store.js";
+import { createWarmStore, LocalWarmStore } from "./store.js";
 
 export interface IndexedLessonRow {
   id: string;
@@ -148,7 +148,7 @@ export class ContextIndexDb {
 
   async syncFromDisk(repoRoot: string, config?: ContextConfig): Promise<{ lessons: number; summaries: number }> {
     const lessons = loadAllLessons(repoRoot);
-    const warm = new LocalWarmStore(repoRoot, config);
+    const warm = config ? createWarmStore(repoRoot, config) : new LocalWarmStore(repoRoot, config);
     const summaries = await warm.listSummaries(500);
     return {
       lessons: this.rebuildLessons(lessons),

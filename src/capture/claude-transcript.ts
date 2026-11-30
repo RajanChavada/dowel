@@ -8,11 +8,11 @@ const CORRECTION_CUES = [
   /\bdon'?t\b/i,
   /\bstop\s+(?:adding|using|creating|wrapping)/i,
   /\binstead\s+of\b/i,
-  /\bnever\s+(?:use|call|add|commit)/i,
+  /\bnever\s+(?:use|call|add|commit|hardcode|skip|delete|omit|leak|bypass)/i,
   /\brevert\b/i,
   /\byou\s+forgot\b/i,
   /\bmake\s+sure\s+to\b/i,
-  /\balways\s+(?:add|include|use|test)/i,
+  /\balways\s+(?:add|include|use|test|validate|export|check|keep)/i,
   /\bshould\s+have\b/i,
 ];
 
@@ -120,12 +120,14 @@ export function parseClaudeTranscriptFile(
 
         if (CORRECTION_CUES.some((re) => re.test(clean))) {
           const snippet = clean.slice(0, 240);
-          corrections.push(snippet);
+          const verbatimQuote = clean.slice(0, 600);
+          corrections.push(verbatimQuote);
           const kind = /\balways\b|\bmake sure\b|\bforgot\b/i.test(clean) ? "add_z" : "less_of_y";
           signals.push({
             kind,
             paths: [...touchedPaths].slice(-5),
             summary: snippet,
+            verbatimQuote,
             evidence: `session:${sessionId}`,
           });
         }

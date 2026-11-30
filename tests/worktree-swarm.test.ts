@@ -8,6 +8,7 @@ import {
   joinWorktreeSwarm,
   leaveWorktreeSwarm,
   resolveSwarmContext,
+  spawnDiskLightWorktree,
 } from "../src/core/worktree-swarm.js";
 import { findMissingBarrelExports } from "../src/core/seam.js";
 import { FileHotBlackboard } from "../src/core/store.js";
@@ -138,5 +139,43 @@ describe("real git worktree auto-coordination & public barrel seam check", () =>
     expect(
       findMissingBarrelExports({ shadowDir: shadow, baseWs, barrelFile: "src/index.ts", roster, agent: "api" }),
     ).toHaveLength(0);
+  });
+
+  it("spawns a disk-light worktree with symlinked node_modules/.venv and supports worktree-free shared-state joins", () => {
+    const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ctx-light-wt-")));
+    dirs.push(tmp);
+    const mainWt = path.join(tmp, "repo");
+    fs.mkdirSync(path.join(mainWt, "node_modules", "fake-pkg"), { recursive: true });
+    fs.mkdirSync(path.join(mainWt, ".venv", "bin"), { recursive: true });
+    fs.writeFileSync(path.join(mainWt, "node_modules", "fake-pkg", "index.js"), "module.exports = 1;\n");
+    fs.writeFileSync(path.join(mainWt, ".gitignore"), "node_modules/\n.venv/\n");
+    fs.writeFileSync(path.join(mainWt, "README.md"), "# app\n");
+
+    git(mainWt, ["init", "-b", "main"]);
+    git(mainWt, ["add", "."]);
+    git(mainWt, ["commit", "-m", "init"]);
+
+    const spawned = spawnDiskLightWorktree({
+      repoRoot: mainWt,
+      swarmId: "sprint-light",
+      agent: "api",
+      owns: ["src/api/"],
+    });
+    expect(spawned.linkedDeps.sort()).toEqual([".venv", "node_modules"]);
+    expect(fs.lstatSync(path.join(spawned.worktreePath, "node_modules")).isSymbolicLink()).toBe(true);
+    expect(fs.lstatSync(path.join(spawned.worktreePath, ".venv")).isSymbolicLink()).toBe(true);
+    expect(resolveSwarmContext(spawned.worktreePath).agent).toBe("api");
+
+    // Worktree-free shared-state mode across two completely independent non-git directories
+    const dirA = path.join(tmp, "plain-a");
+    const dirB = path.join(tmp, "plain-b");
+    const shared = path.join(tmp, "shared-swarm-state");
+    fs.mkdirSync(dirA, { recursive: true });
+    fs.mkdirSync(dirB, { recursive: true });
+
+    const bA = joinWorktreeSwarm({ repoRoot: dirA, swarmId: "pane-1", agent: "ui", owns: ["web/"], sharedStateDir: shared });
+    const bB = joinWorktreeSwarm({ repoRoot: dirB, swarmId: "pane-1", agent: "api", owns: ["api/"], sharedStateDir: shared });
+    expect(bA.blackboardPath).toBe(bB.blackboardPath);
+    expect(bA.rosterPath).toBe(bB.rosterPath);
   });
 });

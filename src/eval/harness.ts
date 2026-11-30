@@ -306,6 +306,9 @@ export function diffAgainstBase(
   ws: string,
   gitDir: string,
 ): { files: string[]; added: number; deleted: number; patch: string } {
+  if (!gitDir || typeof gitDir !== "string") {
+    throw new Error("diffAgainstBase requires a non-empty gitDir path");
+  }
   execFileSync("git", ["init", "--bare", "--quiet", gitDir], { stdio: "pipe" });
   const commonDir = path.resolve(repoRoot, git(repoRoot, ["rev-parse", "--git-common-dir"]));
   fs.writeFileSync(path.join(gitDir, "objects", "info", "alternates"), `${path.join(commonDir, "objects")}\n`);

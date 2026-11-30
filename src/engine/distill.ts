@@ -69,6 +69,7 @@ function deterministicExtractCandidates(
   rule: string;
   why: string;
   exemplar?: string;
+  verbatimEvidence: string[];
   sources: LessonSource[];
 }> {
   const buckets = new Map<
@@ -79,6 +80,7 @@ function deterministicExtractCandidates(
       rule: string;
       why: string;
       exemplar?: string;
+      verbatimEvidence: Set<string>;
       sources: LessonSource[];
     }
   >();
@@ -89,8 +91,10 @@ function deterministicExtractCandidates(
       const scopes = inferScopeFromPaths(sig.paths.length > 0 ? sig.paths : s.touchedPaths);
       const existing = buckets.get(id);
       const src: LessonSource = { type: "session", ref: s.id, date: s.date };
+      const verbatim = `[${s.date} ${s.id}] ${(sig.verbatimQuote ?? sig.summary).replace(/\s+/g, " ").trim()}`;
       if (existing) {
         scopes.forEach((sc) => existing.scope.add(sc));
+        existing.verbatimEvidence.add(verbatim);
         if (!existing.sources.some((x) => x.ref === src.ref)) existing.sources.push(src);
       } else {
         buckets.set(id, {
@@ -98,6 +102,7 @@ function deterministicExtractCandidates(
           scope: new Set(scopes),
           rule: sig.summary,
           why: `Observed in coding session ${s.id} on ${s.date}.`,
+          verbatimEvidence: new Set([verbatim]),
           sources: [src],
         });
       }
@@ -114,9 +119,11 @@ function deterministicExtractCandidates(
         ? "add_z"
         : "less_of_y";
       const src: LessonSource = { type: "pr", ref: `PR#${pr.number}`, date: pr.mergedAt.slice(0, 10) };
+      const verbatim = `[PR#${pr.number} ${rc.path} @${rc.author}] ${rc.body.replace(/\s+/g, " ").trim().slice(0, 400)}`;
       const existing = buckets.get(id);
       if (existing) {
         scopes.forEach((sc) => existing.scope.add(sc));
+        existing.verbatimEvidence.add(verbatim);
         if (!existing.sources.some((x) => x.ref === src.ref)) existing.sources.push(src);
       } else {
         buckets.set(id, {
@@ -125,6 +132,7 @@ function deterministicExtractCandidates(
           rule: firstSentence,
           why: `Requested by @${rc.author} in PR #${pr.number} (${rc.path}).`,
           exemplar: `PR #${pr.number} (${rc.path})`,
+          verbatimEvidence: new Set([verbatim]),
           sources: [src],
         });
       }
@@ -138,6 +146,7 @@ function deterministicExtractCandidates(
     rule: b.rule,
     why: b.why,
     exemplar: b.exemplar,
+    verbatimEvidence: [...b.verbatimEvidence].slice(0, 8),
     sources: b.sources,
   }));
 }
@@ -204,6 +213,19 @@ export async function runDistill(options: {
       ...summaries.map((s) => [s.id, s.date] as [string, string]),
       ...prs.map((p) => [`PR#${p.number}`, p.mergedAt.slice(0, 10)] as [string, string]),
     ]);
+    const verbatimBySource = new Map<string, string[]>();
+    for (const s of summaries) {
+      verbatimBySource.set(
+        s.id,
+        s.signals.map((sig) => `[${s.date} ${s.id}] ${(sig.verbatimQuote ?? sig.summary).replace(/\s+/g, " ").trim()}`),
+      );
+    }
+    for (const p of prs) {
+      verbatimBySource.set(
+        `PR#${p.number}`,
+        p.reviewComments.map((c) => `[PR#${p.number} ${c.path} @${c.author}] ${c.body.replace(/\s+/g, " ").trim().slice(0, 400)}`),
+      );
+    }
     candidates = llmRes.data.lessons
       .filter((d) => sourceDates.has(d.sourceRef))
       .map((d) => ({
@@ -213,6 +235,7 @@ export async function runDistill(options: {
         rule: d.rule,
         why: d.why,
         exemplar: d.exemplar,
+        verbatimEvidence: (verbatimBySource.get(d.sourceRef) ?? []).slice(0, 8),
         sources: [
           {
             type: d.sourceRef.startsWith("PR#") ? "pr" : "session",
@@ -239,6 +262,7 @@ export async function runDistill(options: {
       }
       if (addedCount > 0) {
         const nextRecurrence = prev.recurrence + addedCount;
+        const mergedVerbatim = [...new Set([...(prev.verbatimEvidence ?? []), ...cand.verbatimEvidence])].slice(0, 10);
         const written = writeLesson(
           repoRoot,
           {
@@ -252,7 +276,7 @@ export async function runDistill(options: {
             created: prev.created,
             expires: expiryIso,
           },
-          { rule: prev.rule, why: prev.why, exemplar: prev.exemplar ?? cand.exemplar },
+          { rule: prev.rule, why: prev.why, exemplar: prev.exemplar ?? cand.exemplar, verbatimEvidence: mergedVerbatim },
         );
         existingMap.set(written.id, written);
         updated.push(written);
@@ -270,7 +294,7 @@ export async function runDistill(options: {
           created: todayIso,
           expires: expiryIso,
         },
-        { rule: cand.rule, why: cand.why, exemplar: cand.exemplar },
+        { rule: cand.rule, why: cand.why, exemplar: cand.exemplar, verbatimEvidence: cand.verbatimEvidence },
       );
       existingMap.set(written.id, written);
       created.push(written);

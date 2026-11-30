@@ -28,6 +28,12 @@ export const ContextConfigSchema = z.object({
     /** How long a finished agent waits for the others' first pass before it stops without the check. */
     seam_wait_seconds: z.number().int().min(1).default(300),
   }).default({}),
+  guard: z.object({
+    /** Optional Baton-style pinned test command re-run at Stop & CI to block passing-count drops or skipped-test increases. */
+    test_count_command: z.string().min(1).optional(),
+    /** When false (default), Stop/CI fails if passing tests drop or skipped tests increase vs the recorded baseline. */
+    allow_test_count_drop: z.boolean().default(false),
+  }).default({}),
   redaction: z.object({
     mode: z.enum(["strict_local_before_upload", "standard"]).default("strict_local_before_upload"),
     block_on_secret_match: z.boolean().default(false),

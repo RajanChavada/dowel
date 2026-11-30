@@ -1,0 +1,337 @@
+[
+ {
+  "pr": "mount",
+  "arm": "isolated",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "hono-mount-sonnet-isolated-r7-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 4,
+  "f2pTotal": 13,
+  "p2pRegressions": 0,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.2520308,
+  "unknownCostAgents": 0,
+  "agentWallMs": 62230,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.0616836,
+    "numTurns": 4,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 34518,
+    "filesChanged": 0,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.062355,
+    "numTurns": 4,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 2,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 33713,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.1279922,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4,
+     "bash": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 62224,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "mount",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "hono-mount-sonnet-seam-r7-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 2,
+  "f2pTotal": 13,
+  "p2pRegressions": 2,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.3660849,
+  "unknownCostAgents": 0,
+  "agentWallMs": 119808,
+  "notesPosted": 2,
+  "notesDelivered": 4,
+  "stopHolds": 3,
+  "seamChecks": 3,
+  "repairRounds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.068046,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 108528,
+    "filesChanged": 0,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.07046340000000001,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 108708,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.2275755,
+    "numTurns": 11,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 9
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 119802,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 1
+   }
+  ]
+ },
+ {
+  "pr": "mount",
+  "arm": "isolated",
+  "model": "sonnet",
+  "trial": 2,
+  "dir": "hono-mount-sonnet-isolated-r7-t2",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 13,
+  "p2pRegressions": 2,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.2881135,
+  "unknownCostAgents": 0,
+  "agentWallMs": 63635,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.0692486,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 19356,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.06679890000000001,
+    "numTurns": 4,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 2,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 19690,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.15206600000000003,
+    "numTurns": 7,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 5,
+     "bash": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 63631,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "mount",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 2,
+  "dir": "hono-mount-sonnet-seam-r7-t2",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 13,
+  "p2pRegressions": 2,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.33968319999999996,
+  "unknownCostAgents": 0,
+  "agentWallMs": 91232,
+  "notesPosted": 2,
+  "notesDelivered": 4,
+  "stopHolds": 2,
+  "seamChecks": 3,
+  "repairRounds": 1,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.061732300000000004,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 87666,
+    "filesChanged": 0,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.072001,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 88060,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.2059499,
+    "numTurns": 9,
+    "resultSubtype": "error_max_budget_usd",
+    "toolCalls": {
+     "Bash": 5,
+     "Read": 2,
+     "bash": 1
+    },
+    "timedOut": false,
+    "exitCode": 1,
+    "durationMs": 91218,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 1,
+    "seamChecked": true,
+    "repairRounds": 1
+   }
+  ]
+ }
+]

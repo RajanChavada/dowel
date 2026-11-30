@@ -113,4 +113,37 @@ describe("distill engine, expiry pruning, and deterministic check promotion", ()
     expect(violations).toHaveLength(1);
     expect(violations[0].file).toBe("src/billing/payout.ts");
   });
+
+  it("preserves verbatim redacted evidence quotes in lesson markdown for exact-identifier recall", async () => {
+    const verbatimQuote = "Never use RefundConflictError without exporting it from src/index.ts (code REFUND_CONFLICT_409)";
+    const summaries: SessionSummary[] = [
+      {
+        id: "s-verbatim",
+        date: "2026-11-29",
+        repoSlug: "acme_api",
+        agent: "claude-code",
+        touchedPaths: ["src/index.ts"],
+        summary: "Exported RefundConflictError",
+        corrections: [verbatimQuote],
+        toolErrors: [],
+        signals: [
+          {
+            kind: "less_of_y",
+            paths: ["src/index.ts"],
+            summary: "Never omit RefundConflictError from barrel",
+            verbatimQuote,
+          },
+        ],
+        redactionsApplied: 0,
+        createdAt: "2026-11-29T10:00:00Z",
+      },
+    ];
+
+    const config = loadConfig(tmpRepo);
+    const res = await runDistill({ repoRoot: tmpRepo, config, summaries });
+    expect(res.created).toHaveLength(1);
+    const reloaded = loadAllLessons(tmpRepo).find((l) => l.id === res.created[0].id);
+    expect(reloaded?.verbatimEvidence?.[0]).toContain("REFUND_CONFLICT_409");
+    expect(fs.readFileSync(reloaded!.filePath, "utf8")).toContain("## Verbatim Evidence");
+  });
 });

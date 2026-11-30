@@ -4,15 +4,25 @@ import path from "node:path";
 import { Command } from "commander";
 import { loadConfig, getRepoSlug } from "../core/config.js";
 import { ContextIndexDb } from "../core/index-db.js";
-import { FileHotBlackboard, HotBlackboardNote, LocalWarmStore } from "../core/store.js";
+import { createWarmStore, FileHotBlackboard, HotBlackboardNote } from "../core/store.js";
+import { formatTestGuardFailure, runTestCountGuard } from "../core/test-guard.js";
+import {
+  buildTeamReport,
+  renderTeamReportHtml,
+  renderTeamReportMarkdown,
+  renderTeamReportText,
+} from "../core/team-view.js";
 import {
   discoverGitWorktrees,
   joinWorktreeSwarm,
   leaveWorktreeSwarm,
   loadActiveSwarmBinding,
   resolveSwarmContext,
+  spawnDiskLightWorktree,
 } from "../core/worktree-swarm.js";
 import { discoverClaudeTranscripts, parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
+import { discoverCodexTranscripts, parseCodexTranscriptFile } from "../capture/codex-transcript.js";
+import { discoverCursorTranscripts, parseCursorTranscriptFile } from "../capture/cursor-transcript.js";
 import { mineGithubPrs, mineLocalGitCommits, MinedPr } from "../capture/github-pr.js";
 import { createLlmProvider } from "../llm/provider.js";
 import { runDistill } from "../engine/distill.js";
@@ -31,7 +41,7 @@ const program = new Command();
 
 program
   .name("ctx")
-  .description("Agent Context Layer — shared memory, deterministic check enforcement, and PR replay proof")
+  .description("Seam verification, Baton test-count guards, and enforced rules for parallel coding agents and teams")
   .version("0.1.0");
 
 program
@@ -61,30 +71,67 @@ program
 
 program
   .command("capture")
-  .description("Read Claude Code disk transcripts, redact secrets locally, and write dated Warm summaries")
+  .description("Read Claude Code, Codex, and Cursor disk transcripts, redact secrets locally, and write verbatim Warm summaries")
   .option("-r, --repo <path>", "Repository path", ".")
-  .option("-f, --file <transcript>", "Explicit JSONL transcript file to capture")
-  .option("-n, --limit <count>", "Max transcripts to ingest", "10")
+  .option("-a, --agent <agent>", "Agent source: all | claude | codex | cursor", "all")
+  .option("-f, --file <transcript>", "Explicit transcript file to capture")
+  .option("-n, --limit <count>", "Max transcripts per agent to ingest", "10")
   .action(async (opts) => {
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const slug = getRepoSlug(repoRoot, config.repo);
-    const warm = new LocalWarmStore(repoRoot, config);
-    const files = opts.file ? [path.resolve(opts.file)] : discoverClaudeTranscripts(repoRoot, Number(opts.limit));
+    const warm = createWarmStore(repoRoot, config);
+    const limit = Number(opts.limit);
 
+    let captured = 0;
     let redactions = 0;
-    for (const f of files) {
-      const summary = parseClaudeTranscriptFile(f, repoRoot, slug);
+
+    if (opts.file) {
+      const f = path.resolve(opts.file);
+      const summary =
+        opts.agent === "codex"
+          ? parseCodexTranscriptFile(f, repoRoot, slug)
+          : opts.agent === "cursor"
+            ? parseCursorTranscriptFile(f, repoRoot, slug)
+            : parseClaudeTranscriptFile(f, repoRoot, slug);
       redactions += summary.redactionsApplied;
       await warm.writeSummary(summary);
+      captured = 1;
+    } else {
+      const sources = opts.agent === "all" ? ["claude", "codex", "cursor"] : [opts.agent];
+      for (const src of sources) {
+        if (src === "claude") {
+          for (const f of discoverClaudeTranscripts(repoRoot, limit)) {
+            const s = parseClaudeTranscriptFile(f, repoRoot, slug);
+            redactions += s.redactionsApplied;
+            await warm.writeSummary(s);
+            captured++;
+          }
+        } else if (src === "codex") {
+          for (const f of discoverCodexTranscripts(repoRoot, limit)) {
+            const s = parseCodexTranscriptFile(f, repoRoot, slug);
+            redactions += s.redactionsApplied;
+            await warm.writeSummary(s);
+            captured++;
+          }
+        } else if (src === "cursor") {
+          for (const f of discoverCursorTranscripts(repoRoot, limit)) {
+            const s = parseCursorTranscriptFile(f, repoRoot, slug);
+            redactions += s.redactionsApplied;
+            await warm.writeSummary(s);
+            captured++;
+          }
+        }
+      }
     }
+
     const db = new ContextIndexDb(repoRoot, config);
     try {
       await db.syncFromDisk(repoRoot, config);
     } finally {
       db.close();
     }
-    console.log(`Captured ${files.length} transcript(s) (${redactions} secrets redacted locally).`);
+    console.log(`Captured ${captured} transcript(s) (${redactions} secrets redacted locally).`);
   });
 
 program
@@ -98,7 +145,7 @@ program
   .action(async (opts) => {
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
-    const warm = new LocalWarmStore(repoRoot, config);
+    const warm = createWarmStore(repoRoot, config);
     const summaries = await warm.listSummaries(200);
     const prs = opts.github
       ? await mineGithubPrs(opts.github, { limit: Number(opts.prLimit), mergedBefore: opts.mergedBefore })
@@ -455,22 +502,47 @@ const swarmCmd = program
 
 swarmCmd
   .command("join")
-  .description("Register this git worktree into a shared swarm under <git-common-dir>/ctx-swarm/<name>")
-  .requiredOption("-n, --name <swarmId>", "Shared swarm name (same across sibling worktrees)")
-  .requiredOption("-a, --agent <role>", "This worktree's agent role name (e.g. api, core, ui)")
+  .description("Register this worktree or plain directory into a shared swarm")
+  .requiredOption("-n, --name <swarmId>", "Shared swarm name (same across participating agents)")
+  .requiredOption("-a, --agent <role>", "This agent's role name (e.g. api, core, ui)")
   .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes for seam error routing")
-  .option("-r, --repo <path>", "Worktree path", ".")
+  .option("--shared-state <dir>", "Optional shared directory for worktree-free swarms (SwarmPane, Glassmux, separate clones)")
+  .option("-r, --repo <path>", "Worktree or workspace path", ".")
   .action((opts) => {
     const binding = joinWorktreeSwarm({
       repoRoot: opts.repo,
       swarmId: opts.name,
       agent: opts.agent,
       owns: opts.owns,
+      sharedStateDir: opts.sharedState,
     });
-    console.log(`Joined worktree swarm "${binding.swarmId}" as agent "${binding.agent}".`);
+    console.log(`Joined swarm "${binding.swarmId}" as agent "${binding.agent}".`);
     console.log(`  Owns       : ${binding.owns.join(", ")}`);
     console.log(`  Blackboard : ${binding.blackboardPath}`);
     console.log(`  Roster     : ${binding.rosterPath}`);
+  });
+
+swarmCmd
+  .command("spawn")
+  .description("Create a disk-light git worktree (symlinked node_modules/.venv) and auto-join the swarm")
+  .argument("<agent>", "Agent role name (e.g. api, data, ui)")
+  .requiredOption("-n, --name <swarmId>", "Shared swarm name")
+  .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes")
+  .option("-b, --branch <branch>", "Branch name (default: swarm/<name>/<agent>)")
+  .option("--dir <worktreePath>", "Target directory for the new worktree")
+  .option("-r, --repo <path>", "Main repository path", ".")
+  .action((agent: string, opts) => {
+    const res = spawnDiskLightWorktree({
+      repoRoot: opts.repo,
+      swarmId: opts.name,
+      agent,
+      owns: opts.owns,
+      branch: opts.branch,
+      worktreePath: opts.dir,
+    });
+    console.log(`Spawned disk-light worktree for "${agent}" at ${res.worktreePath} (branch ${res.branch})`);
+    console.log(`  Symlinked deps : ${res.linkedDeps.join(", ") || "none"}`);
+    console.log(`  Blackboard     : ${res.binding.blackboardPath}`);
   });
 
 swarmCmd
@@ -501,6 +573,74 @@ swarmCmd
   .action((opts) => {
     const removed = leaveWorktreeSwarm(opts.repo);
     console.log(removed ? "Left active worktree swarm." : "No active swarm binding in this worktree.");
+  });
+
+program
+  .command("guard")
+  .description("Baton-style pinned test-count regression guard: fails if passing tests drop or skipped tests increase")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("-c, --command <cmd>", "Override pinned test command")
+  .option("--update-baseline", "Force-update the saved test-count baseline after a passing run", false)
+  .option("--allow-drop", "Allow passing count drops / skipped increases on this run", false)
+  .action((opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const res = runTestCountGuard({
+      repoRoot,
+      config,
+      command: opts.command,
+      updateBaseline: opts.updateBaseline,
+      allowDrop: opts.allowDrop,
+    });
+    if (!res.ok) {
+      console.error(formatTestGuardFailure(res));
+      process.exitCode = 1;
+      return;
+    }
+    const c = res.counts;
+    console.log(
+      c
+        ? `PASS (${c.runner}): ${c.passed} passed, ${c.failed} failed, ${c.skipped} skipped.`
+        : `PASS: \`${res.command}\` exited 0 (no test counts parsed).`,
+    );
+  });
+
+program
+  .command("sync")
+  .description("Sync locally-redacted Warm summaries with the configured shared team store (git_repo or s3) and rebuild index")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .action(async (opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const warm = createWarmStore(repoRoot, config);
+    const synced = warm.sync ? await warm.sync() : { pulled: 0, pushed: 0 };
+    const db = new ContextIndexDb(repoRoot, config);
+    let counts: { lessons: number; summaries: number };
+    try {
+      counts = await db.syncFromDisk(repoRoot, config);
+    } finally {
+      db.close();
+    }
+    console.log(
+      `Synced (${config.storage.warm_adapter}): pulled ${synced.pulled}, pushed ${synced.pushed}; indexed ${counts.summaries} summaries & ${counts.lessons} lessons.`,
+    );
+  });
+
+program
+  .command("team")
+  .description("Team view of committed .context/checks/, .context/lessons/, expiry, and latest ratchet score")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("--markdown", "Render as GitHub-flavored Markdown (PR comment / CI summary)", false)
+  .option("--html", "Render as standalone HTML report", false)
+  .option("--json", "Render as JSON", false)
+  .action((opts) => {
+    const repoRoot = path.resolve(opts.repo);
+    const config = loadConfig(repoRoot);
+    const report = buildTeamReport(repoRoot, config);
+    if (opts.json) console.log(JSON.stringify(report, null, 2));
+    else if (opts.markdown) console.log(renderTeamReportMarkdown(report));
+    else if (opts.html) console.log(renderTeamReportHtml(report));
+    else console.log(renderTeamReportText(report));
   });
 
 program

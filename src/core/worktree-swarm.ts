@@ -77,7 +77,10 @@ export function discoverGitWorktrees(repoRoot: string): GitWorktreeEntry[] {
 }
 
 /**
- * Registers the current worktree into a shared swarm under `<git-common-dir>/ctx-swarm/<swarmId>/`.
+ * Registers the current directory/worktree into a shared swarm.
+ * - Default (git worktree mode): stores shared blackboard & roster under `<git-common-dir>/ctx-swarm/<swarmId>/`.
+ * - Worktree-free mode (`sharedStateDir`): stores shared state in any user-chosen shared folder so tools
+ *   not using `git worktree` (e.g., separate clones, SwarmPane, Glassmux, Orca, Graft) work identically.
  * Writes `.context/swarm.active.json` so `ctx note` and `ctx hook` work automatically with zero env vars.
  */
 export function joinWorktreeSwarm(options: {
@@ -85,10 +88,13 @@ export function joinWorktreeSwarm(options: {
   swarmId: string;
   agent: string;
   owns: string[];
+  sharedStateDir?: string;
 }): ActiveSwarmBinding {
   const absRoot = path.resolve(options.repoRoot);
-  const commonDir = resolveGitCommonDir(absRoot);
-  const swarmDir = path.join(commonDir, "ctx-swarm", options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "_"));
+  const safeId = options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  const swarmDir = options.sharedStateDir
+    ? path.resolve(options.sharedStateDir, safeId)
+    : path.join(resolveGitCommonDir(absRoot), "ctx-swarm", safeId);
   fs.mkdirSync(swarmDir, { recursive: true });
 
   const blackboardPath = path.join(swarmDir, "blackboard.jsonl");
@@ -140,6 +146,56 @@ export function leaveWorktreeSwarm(repoRoot: string): boolean {
   if (!fs.existsSync(bindingPath)) return false;
   fs.unlinkSync(bindingPath);
   return true;
+}
+
+const SYMLINKED_DEP_DIRS = ["node_modules", ".venv", "venv"];
+
+/**
+ * Spawns a disk-light sibling git worktree for a swarm agent:
+ * - creates `git worktree add -b <branch> <worktreePath> HEAD`
+ * - symlinks heavy dependency directories (`node_modules`, `.venv`, `venv`) from the main repo (~0 MB extra disk)
+ * - joins the worktree into the shared swarm automatically (`joinWorktreeSwarm`).
+ */
+export function spawnDiskLightWorktree(options: {
+  repoRoot: string;
+  swarmId: string;
+  agent: string;
+  owns: string[];
+  worktreePath?: string;
+  branch?: string;
+}): { binding: ActiveSwarmBinding; worktreePath: string; branch: string; linkedDeps: string[] } {
+  const absRoot = fs.existsSync(options.repoRoot) ? fs.realpathSync(options.repoRoot) : path.resolve(options.repoRoot);
+  const safeSwarm = options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "-");
+  const safeAgent = options.agent.replace(/[^a-zA-Z0-9._-]+/g, "-");
+  const branch = options.branch ?? `swarm/${safeSwarm}/${safeAgent}`;
+  const targetDir = path.resolve(
+    options.worktreePath ?? path.join(path.dirname(absRoot), `${path.basename(absRoot)}-${safeSwarm}-${safeAgent}`),
+  );
+
+  execFileSync("git", ["worktree", "add", "-b", branch, targetDir, "HEAD"], {
+    cwd: absRoot,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+
+  const linkedDeps: string[] = [];
+  for (const dep of SYMLINKED_DEP_DIRS) {
+    const src = path.join(absRoot, dep);
+    const dst = path.join(targetDir, dep);
+    if (fs.existsSync(src) && !fs.existsSync(dst)) {
+      fs.symlinkSync(src, dst, "dir");
+      linkedDeps.push(dep);
+    }
+  }
+
+  const binding = joinWorktreeSwarm({
+    repoRoot: targetDir,
+    swarmId: options.swarmId,
+    agent: options.agent,
+    owns: options.owns,
+  });
+
+  return { binding, worktreePath: targetDir, branch, linkedDeps };
 }
 
 /**

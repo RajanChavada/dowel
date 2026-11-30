@@ -1,38 +1,64 @@
-# Agent Context Layer (`ctx`)
+# `ctx` — Seam Verification & Enforced Rules for Coding Agent Swarms
 
-A live coordination, seam-verification, and shared-memory layer for parallel coding agents and engineering teams.
+*(Package: `agent-context-layer`)*
 
-## Empirically Proven Core
+**Enforced, not just remembered.** Coding agents routinely ignore written prose rules and silently break each other's interfaces when editing in parallel. `ctx` skips always-on prompt bloat and middleware vector DBs—instead it gives parallel agents a zero-idle-cost contract blackboard, **shadow-merge seam verification** (TypeScript, Python, monorepos), **Baton-style test-count regression guards** at `Stop`, and deterministic **AST/CI enforcement checks** stored as plain markdown/YAML visible in `git diff`.
 
-Built and iterated via strict held-out PR replays and multi-agent swarm benchmarks (full audit trail in [.context/evals/scorecard.json](.context/evals/scorecard.json)):
-- **Killed:** Proactive prose lesson injection (`SessionStart` / `PreToolUse` prose added `+15.8%` cost with `0` hidden-test lift and `0/9` review comments prevented).
-- **Proven:** **Live Shared Blackboard (`ctx note`) + Hold-at-Finish Shadow-Merge Seam Verification (`seam.ts`)**:
-  - **Zero idle cost:** Nothing is injected until a peer posts a note; passing seam checks spend `$0` tokens.
-  - **Haiku 5.5 (15 real `ky` swarms):** `+31.7 pts` hidden-test lift (`44.6% → 76.3%`) and `15/15` post-merge typecheck at `5.3×` lower cost than vanilla Sonnet.
-  - **Sonnet 5.5 (`ky #830`):** Eliminated `0/73` broken-build runs (`3/7 → 0/5`) and lifted hidden tests from `55.4% → 95.3%`.
+---
 
-## Real Multi-Worktree Swarm Usage
+## Why Enforcement + Seam Checks (Not Another "Memory Layer")
 
-Run parallel Claude Code / Codex agents in sibling `git worktree`s with zero manual env vars:
+Built and pruned via held-out PR replays and multi-agent benchmarks (full audit log in [.context/evals/scorecard.json](.context/evals/scorecard.json)):
+- **Killed:** Always-on / pre-tool prose lesson injection. Across 18 real `sindresorhus/ky` PRs, proactive prose added **`+15.8%` cost** with **`0%` hidden-test lift** and **`0/9` review comments prevented**. All proactive injection was removed.
+- **Kept & Proven:**
+  1. **Zero-idle-cost Swarm Blackboard (`ctx note`):** Nothing is injected until a peer posts an interface update. Same-author `interface_change` updates collapse to the latest contract to prevent ping-pong thrashing.
+  2. **Shadow-Merge Seam Verification (`src/core/seam.ts`):** When an agent finishes (`Stop` hook), `ctx` waits for peers' first pass, shadow-merges everyone's owned files, runs typechecks/compilers (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) + public barrel checks + optional fast smoke tests, and routes **only** that agent's errors (with peer code snippets) back for one bounded repair round. Passing checks spend **`$0` tokens**.
+  3. **Baton-Style Test-Count Regression Guard (`ctx guard` / `Stop` hook):** Re-runs a pinned test command and blocks `Stop` if passing test counts drop or skipped counts rise—catching agents that delete or `.skip` tests to make CI green.
+  4. **Deterministic Enforcement (`ctx check` / CI Gate):** Compiles recurring verbatim session & PR review corrections into zero-LLM TypeScript AST / regex / paired-test checks validated via Stage A historical commit backtesting (`TP > 0`, `FP = 0`, `head_debt = 0`).
+
+---
+
+## Honest Empirical Scorecard
+
+We publish both wins and single-trial flips/caveats transparently (raw metrics in [scorecard.json](.context/evals/scorecard.json), [devsim-scorecard.json](.context/evals/devsim-scorecard.json), [greenfield-scorecard.json](.context/evals/greenfield-scorecard.json)):
+
+| Benchmark & Model | Arm Comparison | Post-Merge Build / Typecheck | Hidden Tests / E2E | Cost Delta | Notes & Caveats |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **DevSim 4-Stage E2E Sprint** *(Opus 5.5, **3 paired trials**)* | Isolated vs **`ctx`** | **`33.3% → 100.0%`** (`1/3 → 3/3`) | Stage 2 E2E: **`0.0% → 93.3%`** (`0/15 → 14/15`)<br>Final E2E: **`73.3% → 93.3%`** (`11/15 → 14/15`) | `+25.8%` (`$0.94 → $1.19`) | **Strongest multi-trial result (`RATCHET_KEEP`).** Exact `5, 5, 5` notes/trial; `0` baseline regressions. |
+| **`sindresorhus/ky` Real PRs** *(Haiku 5.5, **15 runs/arm**)* | Isolated vs Shared vs **`Notes + Seam`** | `15/15 → 10/15 →` **`15/15`** | **`44.6% → 76.2% → 76.3%`** (`+31.7 pts`) | `+44%` vs Haiku (`5.3×` cheaper than Sonnet) | Seam check fixed Haiku's `-33.3 pt` typecheck regression from prose notes alone. |
+| **`sindresorhus/ky #830`** *(Sonnet 5.5, clean runs)* | Isolated (N=7) vs **`Notes + Seam` (N=5)** | `3/7 → 4/5` | **`55.4% → 95.3%`** | `+33%` | Eliminated catastrophic `0/73` merge failures (`3/7 → 0/5`). |
+| **`honojs/hono #5512`** *(Sonnet 5.5, 3 pairs; Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs, CI `[8.0, 60.0]`)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** (`$1.32 → $1.24`) | Second-repo confirmation across both Sonnet and Opus. |
+| **`roadside-english #4`** *(Next.js + TS, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | **`0/1 → 1/1`** | `2/8 → 0/8` *(single-trial flip)* | **`-4.9%`** (`$0.82 → $0.78`) | Fixed 3 broken App Router pages (`Crumb.path` / `FaqItem[]`), but hidden unit test asserted unspoken internal names. |
+| **`CacheLane-Rajan #34`** *(TS monorepo, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken new helper names)* | **`-16.4%`** (`$1.52 → $1.27`), **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 notes. |
+| **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`ctx`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
+| **Frontier single pair (`Fable`, `ky #830`)** | Isolated vs `Seam` | `1/1 → 1/1` | `73/73 → 72/73` | `+8.2%` | **Disclosed:** Frontier-model lift on 1 pair is unproven. |
+
+---
+
+## Quickstart (One-Command Setup)
 
 ```bash
-# Worktree 1 (schema & db agent)
-ctx swarm join --name sprint-42 --agent data --owns src/types/ src/db/
+npm install -g agent-context-layer   # or: npm run build && npm link
+ctx init --ci                        # auto-detects Claude Code, Codex, Cursor + writes CI gate
+```
 
-# Worktree 2 (service agent)
-ctx swarm join --name sprint-42 --agent service --owns src/services/
+### Parallel Swarm Coordination (Disk-Light Worktrees or Plain Directories)
 
-# Worktree 3 (API & barrel entrypoint agent)
-ctx swarm join --name sprint-42 --agent api --owns src/api/ src/index.ts
+```bash
+# Spawn sibling git worktrees with symlinked node_modules / .venv (~0 MB extra disk):
+ctx swarm spawn data --name sprint-42 --owns src/types/ src/db/
+ctx swarm spawn service --name sprint-42 --owns src/services/
+ctx swarm spawn api --name sprint-42 --owns src/api/ src/index.ts
 
-# Any agent posts contract updates to peers:
+# Or join without git worktrees (e.g. SwarmPane, Glassmux, Orca, or separate dirs):
+ctx swarm join --name sprint-42 --agent api --owns src/api/ --shared-state /tmp/sprint-42
+
+# Publish exact interface contracts once (owner-authority, anti-thrash):
 ctx note "Added RefundConflictError (HTTP 409) in src/types/models.ts; re-export from src/index.ts"
-
-# Inspect active worktrees and live notes:
 ctx swarm status
 ```
 
-Configure shadow-merge seam checks in `.context/config.yaml`:
+### Configure Seam Checks, Test-Count Guard & Shared Team Warm Store (`.context/config.yaml`)
 
 ```yaml
 swarm:
@@ -41,28 +67,40 @@ swarm:
     - "npx vitest run tests/baseline.test.ts"
   seam_check_barrel: "src/index.ts"
   seam_wait_seconds: 300
+
+guard:
+  test_count_command: "npm test"
+  allow_test_count_drop: false
+
+storage:
+  warm_adapter: "git_repo"   # "local" | "git_repo" | "s3"
+  warm_path: "git@github.com:org/team-ctx-warm.git"
 ```
 
-When an agent finishes (`Stop` hook), `ctx` waits for peers' first pass, shadow-merges everyone's owned files, runs typecheck + optional fast tests + public barrel export checks, and routes **only** that agent's errors (with peer code snippets) back for one bounded repair round.
+### Standalone & Team Commands
 
-## Stage-Driven End-to-End Validation & Continuous Ratchet (`evals/devsim/`)
+```bash
+ctx capture                     # Capture & locally redact Claude Code, Codex, and Cursor transcripts (verbatim)
+ctx distill --promote           # Distill recurring verbatim signals -> .context/lessons/*.md & AST checks
+ctx check                       # Run zero-LLM deterministic AST / regex / paired-test checks
+ctx guard                       # Run Baton-style pinned test-count regression guard
+ctx sync                        # Sync locally-redacted warm entries with team git_repo / s3 store
+ctx team --markdown             # Render team view of enforced checks, lessons, expiry, and scorecard
+```
 
-Mimics a real 4-stage developer sprint (3 parallel agents + mid-flight PM spec update → git merge & typecheck gate → cold next-day handoff agent → hidden E2E suite) and ratchets changes to `ctx`:
+---
+
+## Validation & Continuous Ratchet (`evals/`)
 
 ```bash
 npm run build && npm test
 
-# Run standalone 4-stage DevSim E2E comparison (isolated vs ctx)
-node evals/devsim/run.mjs --model opus --trials 1 --max-spend 8 --label devsim-opus-v1
-
-# Run full continuous ratchet gate (build + unit tests + DevSim E2E)
+# 4-stage DevSim E2E ratchet (requires RATCHET_KEEP before shipping core changes)
 node evals/devsim/ratchet.mjs --model opus --trials 1 --max-spend 8
-```
 
-## Real-Repo Swarm Benchmarks (`swarm-bench/`)
-
-```bash
-# Public TypeScript repos (sindresorhus/ky, honojs/hono)
+# Multi-file real-repo PR replays (ky, hono, cachelane, roadside-english)
 node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam
-node swarm-bench/real.mjs swarm-bench/real/hono.json run opus 8 5512,5594 1 my-label isolated,seam
+
+# Python greenfield rebuild sandbox
+node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8
 ```

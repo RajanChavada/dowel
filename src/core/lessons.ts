@@ -35,6 +35,13 @@ export function parseLessonMarkdown(raw: string, filePath: string): Lesson {
   const rule = extractSection("Rule") || body.split(/\r?\n/)[0] || "";
   const why = extractSection("Why") || "";
   const exemplar = extractSection("Exemplar") || undefined;
+  const verbatimRaw = extractSection("Verbatim Evidence");
+  const verbatimEvidence = verbatimRaw
+    ? verbatimRaw
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^-\s*/, "").trim())
+        .filter(Boolean)
+    : undefined;
 
   return {
     ...frontmatter,
@@ -42,6 +49,7 @@ export function parseLessonMarkdown(raw: string, filePath: string): Lesson {
     rule,
     why,
     exemplar,
+    verbatimEvidence,
     rawBody: body,
     estimatedTokens: estimateTokens(body),
   };
@@ -49,7 +57,7 @@ export function parseLessonMarkdown(raw: string, filePath: string): Lesson {
 
 export function serializeLessonMarkdown(
   frontmatter: LessonFrontmatter,
-  sections: { rule: string; why: string; exemplar?: string },
+  sections: { rule: string; why: string; exemplar?: string; verbatimEvidence?: string[] },
 ): string {
   const validated = LessonFrontmatterSchema.parse(frontmatter);
   const fmYaml = YAML.stringify(validated).trim();
@@ -66,6 +74,10 @@ export function serializeLessonMarkdown(
   ];
   if (sections.exemplar?.trim()) {
     parts.push("", "## Exemplar", sections.exemplar.trim());
+  }
+  const verbatim = (sections.verbatimEvidence ?? []).map((v) => v.trim()).filter(Boolean);
+  if (verbatim.length > 0) {
+    parts.push("", "## Verbatim Evidence", ...verbatim.map((v) => `- ${v}`));
   }
   parts.push("");
   return parts.join("\n");
@@ -87,7 +99,7 @@ export function loadAllLessons(repoRoot: string): Lesson[] {
 export function writeLesson(
   repoRoot: string,
   frontmatter: LessonFrontmatter,
-  sections: { rule: string; why: string; exemplar?: string },
+  sections: { rule: string; why: string; exemplar?: string; verbatimEvidence?: string[] },
 ): Lesson {
   const dir = getLessonsDir(repoRoot);
   fs.mkdirSync(dir, { recursive: true });

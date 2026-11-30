@@ -1,0 +1,170 @@
+[
+ {
+  "pr": "mount",
+  "arm": "isolated",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "hono-mount-sonnet-isolated-r7cmount-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 13,
+  "p2pRegressions": 3,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.3366808,
+  "unknownCostAgents": 0,
+  "agentWallMs": 52742,
+  "notesPosted": 0,
+  "notesDelivered": 0,
+  "stopHolds": 0,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.0617847,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3,
+     "Edit": 1
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 23061,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.1518111,
+    "numTurns": 10,
+    "resultSubtype": "error_max_budget_usd",
+    "toolCalls": {
+     "Bash": 5,
+     "Read": 2,
+     "Edit": 2
+    },
+    "timedOut": false,
+    "exitCode": 1,
+    "durationMs": 52114,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.123085,
+    "numTurns": 4,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 3
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 52736,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 0,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ },
+ {
+  "pr": "mount",
+  "arm": "seam",
+  "model": "sonnet",
+  "trial": 1,
+  "dir": "hono-mount-sonnet-seam-r7cmount-t1",
+  "cleanMerge": true,
+  "conflictFiles": 0,
+  "applyErrors": [],
+  "buildOk": false,
+  "f2pPassed": 0,
+  "f2pTotal": 13,
+  "p2pRegressions": 2,
+  "p2pTotal": 327,
+  "testErrors": 0,
+  "prPass": false,
+  "costUsd": 0.2886263,
+  "unknownCostAgents": 0,
+  "agentWallMs": 624773,
+  "notesPosted": 2,
+  "notesDelivered": 4,
+  "stopHolds": 1,
+  "seamChecks": 0,
+  "repairRounds": 0,
+  "strayFiles": 0,
+  "agents": [
+   {
+    "role": "core",
+    "costUsd": 0.06230260000000001,
+    "numTurns": 5,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 623737,
+    "filesChanged": 0,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "mount",
+    "costUsd": 0.07190210000000001,
+    "numTurns": 6,
+    "resultSubtype": "success",
+    "toolCalls": {
+     "Bash": 4
+    },
+    "timedOut": false,
+    "exitCode": 0,
+    "durationMs": 624772,
+    "filesChanged": 1,
+    "strayFiles": 0,
+    "notesDelivered": 1,
+    "stopHolds": 1,
+    "seamChecked": false,
+    "repairRounds": 0
+   },
+   {
+    "role": "utils",
+    "costUsd": 0.15442160000000002,
+    "numTurns": 8,
+    "resultSubtype": "error_max_budget_usd",
+    "toolCalls": {
+     "Bash": 6,
+     "bash": 1
+    },
+    "timedOut": false,
+    "exitCode": 1,
+    "durationMs": 60984,
+    "filesChanged": 2,
+    "strayFiles": 0,
+    "notesDelivered": 2,
+    "stopHolds": 0,
+    "seamChecked": false,
+    "repairRounds": 0
+   }
+  ]
+ }
+]

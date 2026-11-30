@@ -138,6 +138,6 @@ export function markLessonPromoted(repoRoot: string, lesson: Lesson, checkRelPat
       created: lesson.created,
       expires: lesson.expires,
     },
-    { rule: lesson.rule, why: lesson.why, exemplar: lesson.exemplar },
+    { rule: lesson.rule, why: lesson.why, exemplar: lesson.exemplar, verbatimEvidence: lesson.verbatimEvidence },
   );
 }
