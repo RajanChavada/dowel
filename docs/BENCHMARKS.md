@@ -1,0 +1,87 @@
+# `dowel` Public Benchmark Report
+
+**Date:** 2026-11-30  
+**Methodology:** Paired A/B evaluations comparing **Isolated** parallel coding agents against **`dowel`** (zero-idle-cost owner-authority blackboard `dowel note`, `PreToolUse` note delivery, `Stop` hold-at-finish + shadow-merge seam verification, and verbatim Warm handoff). All raw JSON scorecards are committed in [`.context/evals/`](../.context/evals/) so every number below is auditable and reproducible.
+
+We report **both wins and limitations/flips transparently**—including where a weaker model hit a single-agent logic ceiling and where single-trial OSS replays flipped.
+
+---
+
+## 1. Headline Multi-Trial Result: DevSim 4-Stage E2E Sprint (`N = 5` Paired Trials per Model)
+
+**Setup (`evals/devsim/run.mjs`):** Three parallel agents (`data`, `service`, `api`) build partial refunds, idempotency, webhooks, and tenant refund summaries inside a TypeScript service (`LedgerFlow`), with a **mid-flight PM spec change** delivered only to the `data` owner (`integer refundCents`, `RefundConflictError` HTTP 409, `getRefundSummary`). Stage 2 merges their branches and runs `tsc` + hidden E2E tests. Stage 3 spawns a **cold next-day handoff agent** with zero chat history. Stage 4 scores all 5 hidden end-to-end tests + baseline regression tests.
+
+### Claude Opus 5.5 (`devsim-dowel-opus-5trials`, 5 paired trials, total spend `$11.15`)
+
+| Metric | Isolated (`N=5`) | **`dowel` (`N=5`)** | Delta |
+| :--- | :---: | :---: | :---: |
+| **Stage 2 Merge Typecheck** *(parallel merge)* | `2/5` (`40%`) | **`5/5` (`100%`)** | **`+60 pts`** |
+| **Stage 2 Hidden E2E** *(25 tests, pre-handoff)* | `0/25` (`0%`) | **`25/25` (`100%`)** | **`+100 pts`** |
+| **Final Hidden E2E** *(25 tests, post-handoff)* | `17/25` (`68%`) | **`25/25` (`100%`)** | **`+32 pts`** |
+| **Full Sprint Pass Rate** *(clean merge + 5/5 E2E + 0 reg)* | `1/5` (`20%`) | **`5/5` (`100%`)** | **`+80 pts`** |
+| **Baseline Regressions** | `0` | **`0`** | `0` |
+| **Cold Handoff Wall-Clock** *(Stage 3 mean)* | `77.2s` | **`47.6s`** | **`-38.3%`** |
+| **Stage 1 Parallel Wall-Clock** *(mean)* | `80.4s` | `96.2s` | `+19.7%` |
+| **Mean Cost per Sprint** | `$1.06` | `$1.17` | `+$0.10` (`+9.7%`) |
+
+Per-trial breakdown (`t1`–`t5`):
+- **Isolated:** Stage 2 `tsc` = `✓ ✗ ✗ ✓ ✗`, Stage 2 E2E = `0/5, 0/5, 0/5, 0/5, 0/5`, Final E2E = `5/5, 5/5, 1/5, 1/5, 5/5`
+- **`dowel`:** Stage 2 `tsc` = `✓ ✓ ✓ ✓ ✓`, Stage 2 E2E = `5/5, 5/5, 5/5, 5/5, 5/5`, Final E2E = `5/5, 5/5, 5/5, 5/5, 5/5` (`3, 5, 3, 3, 3` notes posted)
+
+---
+
+### Claude Sonnet (`devsim-dowel-sonnet-5trials`, 5 paired trials, total spend `$4.01`)
+
+| Metric | Isolated (`N=5`) | **`dowel` (`N=5`)** | Delta |
+| :--- | :---: | :---: | :---: |
+| **Stage 2 Merge Typecheck** *(parallel merge)* | `2/5` (`40%`) | **`5/5` (`100%`)** | **`+60 pts`** |
+| **Stage 2 Hidden E2E** *(25 tests, pre-handoff)* | `0/25` (`0%`) | **`5/25` (`20%`)** | **`+20 pts`** |
+| **Final Hidden E2E** *(25 tests, post-handoff)* | `5/25` (`20%`) | `5/25` (`20%`) | `0 pts` |
+| **Full Sprint Pass Rate** | `0/5` (`0%`) | `0/5` (`0%`) | `0 pts` |
+| **Mean Cost per Sprint** | `$0.36` | `$0.44` | `+$0.08` (`+21.4%`) |
+
+Per-trial breakdown (`t1`–`t5`):
+- **Isolated:** Stage 2 `tsc` = `✓ ✓ ✗ ✗ ✗`, Stage 2 E2E = `0/5` all 5 trials, Final E2E = `1/5` all 5 trials
+- **`dowel`:** Stage 2 `tsc` = `✓ ✓ ✓ ✓ ✓`, Stage 2 E2E = `1/5` all 5 trials, Final E2E = `1/5` all 5 trials (`3, 4, 4, 4, 4` notes posted)
+
+> **Honest failure analysis (Sonnet):** `dowel` delivered the exact same **`40% → 100%`** cross-agent merge-typecheck win on Sonnet as on Opus, and ensured `RefundConflictError` was cleanly exported from `src/index.ts` on 5/5 trials before handoff (`0/25 → 5/25` Stage 2 E2E). However, Sonnet's `api`/`service` agents failed the remaining 4 hidden E2E assertions on **both** arms due to single-agent endpoint logic bugs (missing response fields, HTTP `200` returned instead of `400` on invalid floats, mismatched refund totals). We also observed higher Stage 1 wall-clock on Sonnet (`321.4s` vs `30.0s`) when one agent hit the `seam_wait_seconds: 300` hold barrier. **Takeaway:** `dowel` eliminates cross-agent interface drift, not single-agent business-logic errors—and works best when paired with a model capable of solving the underlying task.
+
+---
+
+## 2. Real Open-Source PR Replays & Python Greenfield Evaluation
+
+Full history in [`.context/evals/scorecard.json`](../.context/evals/scorecard.json) and [`.context/evals/greenfield-scorecard.json`](../.context/evals/greenfield-scorecard.json):
+
+| Benchmark & Model | Arm Comparison | Post-Merge Build / Typecheck | Hidden Tests / E2E | Cost Delta | Notes & Disclosures |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`sindresorhus/ky` Real PRs** *(Haiku 5.5, 15 runs/arm)* | Isolated vs Shared vs **`Notes + Seam`** | `15/15 → 10/15 →` **`15/15`** | **`44.6% → 76.2% → 76.3%`** (`+31.7 pts`) | `+44%` vs Haiku (`5.3×` cheaper than Sonnet) | Seam check fixed Haiku's `-33.3 pt` typecheck regression caused by prose notes alone. |
+| **`sindresorhus/ky #830`** *(Sonnet 5.5, clean runs)* | Isolated (`N=7`) vs **`Notes + Seam` (`N=5`)** | `3/7 → 4/5` | **`55.4% → 95.3%`** | `+33%` | Eliminated catastrophic `0/73` merge failures (`3/7 → 0/5`). |
+| **`honojs/hono #5512`** *(Sonnet 5.5, 3 pairs; Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs, CI `[8.0, 60.0]`)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** (`$1.32 → $1.24`) | Second-repo confirmation across both Sonnet and Opus. |
+| **`roadside-english #4`** *(Next.js + TS, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | **`0/1 → 1/1`** | `2/8 → 0/8` *(single-trial flip)* | **`-4.9%`** (`$0.82 → $0.78`) | Fixed 3 broken App Router pages (`Crumb.path` / `FaqItem[]`), but hidden unit test asserted unspoken internal names. |
+| **`CacheLane-Rajan #34`** *(TS monorepo, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken new helper names)* | **`-16.4%`** (`$1.52 → $1.27`), **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 notes. |
+| **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`dowel`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
+| **Frontier single pair (`Fable`, `ky #830`)** | Isolated vs `Seam` | `1/1 → 1/1` | `73/73 → 72/73` | `+8.2%` | **Disclosed:** Frontier-model lift on 1 pair is unproven. |
+
+---
+
+## 3. What We Killed (Negative Results That Shaped `dowel`)
+
+- **Always-on / proactive prose lesson injection:** Across **18 real `sindresorhus/ky` PRs**, injecting prose lessons before tool calls added **`+15.8%` token cost** with **`0%` hidden-test lift** and **`0/9` review comments prevented**. We deleted proactive prose injection completely and replaced it with zero-idle-cost contract notes + deterministic `Stop`/CI enforcement.
+- **LLM-rewritten memory extraction by default:** Replaced with **verbatim redacted storage** (preserving exact error lines, file paths, and user rules) because lossy LLM summarization discards the exact identifiers agents need.
+
+---
+
+## 4. Reproducing These Benchmarks
+
+```bash
+npm run build && npm test
+
+# 5-trial Opus 5.5 DevSim benchmark
+node evals/devsim/run.mjs --model opus --trials 5 --max-spend 20 --label devsim-dowel-opus-5trials
+
+# 5-trial Sonnet DevSim benchmark
+node evals/devsim/run.mjs --model sonnet --trials 5 --max-spend 15 --label devsim-dowel-sonnet-5trials
+
+# Real OSS PR replays (ky, hono, cachelane, roadside-english)
+node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam
+```

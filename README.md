@@ -20,17 +20,18 @@ Built and pruned via held-out PR replays and multi-agent benchmarks (full audit 
 
 ## Honest Empirical Scorecard
 
-We publish both wins and single-trial flips/caveats transparently (raw metrics in [scorecard.json](.context/evals/scorecard.json), [devsim-scorecard.json](.context/evals/devsim-scorecard.json), [greenfield-scorecard.json](.context/evals/greenfield-scorecard.json)):
+We publish both wins and limitations/single-trial flips transparently (full report in [docs/BENCHMARKS.md](docs/BENCHMARKS.md); raw JSON logs in [devsim-scorecard.json](.context/evals/devsim-scorecard.json), [scorecard.json](.context/evals/scorecard.json), [greenfield-scorecard.json](.context/evals/greenfield-scorecard.json)):
 
 | Benchmark & Model | Arm Comparison | Post-Merge Build / Typecheck | Hidden Tests / E2E | Cost Delta | Notes & Caveats |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **DevSim 4-Stage E2E Sprint** *(Opus 5.5, **3 paired trials**)* | Isolated vs **`ctx`** | **`33.3% → 100.0%`** (`1/3 → 3/3`) | Stage 2 E2E: **`0.0% → 93.3%`** (`0/15 → 14/15`)<br>Final E2E: **`73.3% → 93.3%`** (`11/15 → 14/15`) | `+25.8%` (`$0.94 → $1.19`) | **Strongest multi-trial result (`RATCHET_KEEP`).** Exact `5, 5, 5` notes/trial; `0` baseline regressions. |
+| **DevSim 4-Stage E2E Sprint** *(Opus 5.5, **5 paired trials**)* | Isolated vs **`dowel`** | **`40% → 100%`** (`2/5 → 5/5`) | Stage 2 E2E: **`0% → 100%`** (`0/25 → 25/25`)<br>Final E2E: **`68% → 100%`** (`17/25 → 25/25`) | `+9.7%` (`$1.06 → $1.17`) | **Headline 5-trial result:** Full sprint pass **`20% → 100%`** (`1/5 → 5/5`), cold handoff **`-38%` faster** (`77s → 48s`), `0` regressions. |
+| **DevSim 4-Stage E2E Sprint** *(Sonnet, **5 paired trials**)* | Isolated vs **`dowel`** | **`40% → 100%`** (`2/5 → 5/5`) | Stage 2 E2E: **`0% → 20%`** (`0/25 → 5/25`)<br>Final E2E: `20% → 20%` (`5/25 → 5/25`) | `+21.4%` (`$0.36 → $0.44`) | **Disclosed ceiling:** Fixed 100% of merge typecheck breaks (`2/5 → 5/5`), but Sonnet hit a `1/5` single-agent endpoint logic ceiling on both arms. |
 | **`sindresorhus/ky` Real PRs** *(Haiku 5.5, **15 runs/arm**)* | Isolated vs Shared vs **`Notes + Seam`** | `15/15 → 10/15 →` **`15/15`** | **`44.6% → 76.2% → 76.3%`** (`+31.7 pts`) | `+44%` vs Haiku (`5.3×` cheaper than Sonnet) | Seam check fixed Haiku's `-33.3 pt` typecheck regression from prose notes alone. |
 | **`sindresorhus/ky #830`** *(Sonnet 5.5, clean runs)* | Isolated (N=7) vs **`Notes + Seam` (N=5)** | `3/7 → 4/5` | **`55.4% → 95.3%`** | `+33%` | Eliminated catastrophic `0/73` merge failures (`3/7 → 0/5`). |
 | **`honojs/hono #5512`** *(Sonnet 5.5, 3 pairs; Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs, CI `[8.0, 60.0]`)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** (`$1.32 → $1.24`) | Second-repo confirmation across both Sonnet and Opus. |
 | **`roadside-english #4`** *(Next.js + TS, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | **`0/1 → 1/1`** | `2/8 → 0/8` *(single-trial flip)* | **`-4.9%`** (`$0.82 → $0.78`) | Fixed 3 broken App Router pages (`Crumb.path` / `FaqItem[]`), but hidden unit test asserted unspoken internal names. |
 | **`CacheLane-Rajan #34`** *(TS monorepo, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken new helper names)* | **`-16.4%`** (`$1.52 → $1.27`), **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 notes. |
-| **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`ctx`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
+| **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`dowel`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
 | **Frontier single pair (`Fable`, `ky #830`)** | Isolated vs `Seam` | `1/1 → 1/1` | `73/73 → 72/73` | `+8.2%` | **Disclosed:** Frontier-model lift on 1 pair is unproven. |
 
 ---

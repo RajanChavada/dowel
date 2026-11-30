@@ -2,10 +2,37 @@
   "name": "dowel",
   "version": "0.1.0",
   "description": "Keep parallel coding agents aligned before they merge: seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
+  "license": "MIT",
+  "author": "Rajan Chavada",
+  "keywords": [
+    "dowel",
+    "claude-code",
+    "codex",
+    "cursor",
+    "hermes",
+    "mcp",
+    "coding-agents",
+    "multi-agent",
+    "seam-check",
+    "agent-memory",
+    "test-guard"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RajanChavada/agent-context-layer.git"
+  },
+  "homepage": "https://github.com/RajanChavada/agent-context-layer#readme",
+  "bugs": {
+    "url": "https://github.com/RajanChavada/agent-context-layer/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist",
     "README.md",
+    "LICENSE",
     ".claude-plugin",
     "hooks",
     "skills",
@@ -23,7 +50,8 @@
     "dev": "tsx src/cli/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build && npm test"
   },
   "engines": {
     "node": ">=22.5.0"
