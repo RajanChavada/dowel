@@ -34,14 +34,14 @@ import { exclusionReason, runOracle } from "../eval/oracle.js";
 import { claudeCliReplayRunner, createArmRunner, loadReplayTasks, ReplayOptions, runHeldOutPrReplay } from "../eval/replay.js";
 import { runContinuousImprovementLoop } from "../eval/improve-loop.js";
 import { ClaudeHookPayload, handleClaudeHook, logHookEvent } from "../runtime/hooks.js";
-import { startMcpStdioServer } from "../runtime/mcp-server.js";
+import { startMcpHttpServer, startMcpStdioServer } from "../runtime/mcp-server.js";
 import { initRepository, joinRepository } from "./onboarding.js";
 
 const program = new Command();
 
 program
-  .name("ctx")
-  .description("Seam verification, Baton test-count guards, and enforced rules for parallel coding agents and teams")
+  .name("dowel")
+  .description("Keep parallel coding agents aligned before they merge — seam checks, Baton test-count guards, enforced rules & shared MCP memory (alias: ctx)")
   .version("0.1.0");
 
 program
@@ -645,10 +645,32 @@ program
 
 program
   .command("mcp")
-  .description("Start the stdio MCP server (context_pull, context_history, context_check)")
+  .description("Start the Dowel MCP server (stdio for Claude Code/Cursor/Codex/Hermes, or --http for cloud Grok Bot)")
   .option("-r, --repo <path>", "Repository path", ".")
+  .option("--http <port>", "Run lightweight HTTP JSON-RPC MCP server on this port (for Grok Bot / remote assistants)")
+  .option("--host <host>", "Bind host for --http mode", "127.0.0.1")
+  .option("--token <bearer>", "Optional Bearer auth token for --http mode (or set DOWEL_MCP_TOKEN)")
   .action(async (opts) => {
-    await startMcpStdioServer(path.resolve(opts.repo));
+    const repoRoot = path.resolve(opts.repo);
+    if (opts.http) {
+      const handle = await startMcpHttpServer({
+        repoRoot,
+        port: Number(opts.http),
+        host: opts.host,
+        token: opts.token,
+      });
+      console.error(`[dowel] MCP HTTP bridge listening at ${handle.url} (health: http://${opts.host}:${handle.port}/health)`);
+      // Keep process alive until SIGINT/SIGTERM
+      await new Promise<void>((resolve) => {
+        const stop = () => {
+          void handle.close().finally(resolve);
+        };
+        process.once("SIGINT", stop);
+        process.once("SIGTERM", stop);
+      });
+      return;
+    }
+    await startMcpStdioServer(repoRoot);
   });
 
 program

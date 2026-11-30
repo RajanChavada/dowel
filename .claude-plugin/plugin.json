@@ -1,0 +1,26 @@
+{
+  "name": "dowel",
+  "version": "0.1.0",
+  "description": "Keep parallel coding agents aligned before they merge: zero-idle-cost seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/RajanChavada/agent-context-layer",
+  "author": {
+    "name": "Rajan Chavada",
+    "url": "https://github.com/RajanChavada"
+  },
+  "keywords": [
+    "seam-check",
+    "parallel-agents",
+    "worktree",
+    "guardrails",
+    "mcp",
+    "test-guard"
+  ],
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": {
+    "dowel": {
+      "command": "dowel",
+      "args": ["mcp", "--repo", "."]
+    }
+  }
+}

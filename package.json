@@ -1,13 +1,18 @@
 {
-  "name": "agent-context-layer",
+  "name": "dowel",
   "version": "0.1.0",
-  "description": "Seam verification, Baton test-count guards, and enforced rules for parallel coding agents and teams.",
+  "description": "Keep parallel coding agents aligned before they merge: seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
   "type": "module",
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    ".claude-plugin",
+    "hooks",
+    "skills",
+    "commands"
   ],
   "bin": {
+    "dowel": "./dist/cli/index.js",
     "ctx": "./dist/cli/index.js"
   },
   "exports": {

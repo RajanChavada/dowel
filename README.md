@@ -1,8 +1,8 @@
-# `ctx` — Seam Verification & Enforced Rules for Coding Agent Swarms
+# `dowel` — Keep Parallel Coding Agents Aligned Before They Merge
 
-*(Package: `agent-context-layer`)*
+*(CLI commands: `dowel` or backwards-compatible alias `ctx`)*
 
-**Enforced, not just remembered.** Coding agents routinely ignore written prose rules and silently break each other's interfaces when editing in parallel. `ctx` skips always-on prompt bloat and middleware vector DBs—instead it gives parallel agents a zero-idle-cost contract blackboard, **shadow-merge seam verification** (TypeScript, Python, monorepos), **Baton-style test-count regression guards** at `Stop`, and deterministic **AST/CI enforcement checks** stored as plain markdown/YAML visible in `git diff`.
+**Enforced, not just remembered.** Coding agents routinely ignore written prose rules and silently break each other's interfaces when editing in parallel. `dowel` skips always-on prompt bloat and middleware vector DBs—instead it gives parallel agents a zero-idle-cost contract blackboard, **shadow-merge seam verification** (TypeScript, Python, monorepos), **Baton-style test-count regression guards** at `Stop`, deterministic **AST/CI enforcement checks** visible in `git diff`, and an **Assistant MCP Bridge** for local Hermes and cloud Grok Bot.
 
 ---
 
@@ -38,9 +38,28 @@ We publish both wins and single-trial flips/caveats transparently (raw metrics i
 ## Quickstart (One-Command Setup)
 
 ```bash
-npm install -g agent-context-layer   # or: npm run build && npm link
-ctx init --ci                        # auto-detects Claude Code, Codex, Cursor + writes CI gate
+npm install -g dowel                 # or: npm run build && npm link (installs both `dowel` and `ctx`)
+dowel init --ci                      # auto-detects Claude Code, Codex, Cursor + writes CI gate
 ```
+
+### Native Claude Code Plugin & Codex CLI
+- **Claude Code Plugin:** Repo includes `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/dowel-swarm/SKILL.md`, and `commands/dowel-team.md` for native `/plugin install`.
+- **Codex CLI:** Register MCP directly via `codex mcp add dowel -- dowel mcp --repo .` and capture sessions with `dowel capture --agent codex`.
+
+### Assistant MCP Bridge (Hermes + Cloud Grok Bot)
+Connect personal assistants to your verified coding memory **without polluting coding prompts**:
+
+```bash
+# Local stdio MCP (Claude Code, Cursor, Codex, local Nous Hermes):
+dowel mcp --repo .
+
+# Lightweight HTTP JSON-RPC MCP (xAI Grok Bot cloud VMs / remote Hermes):
+DOWEL_MCP_TOKEN=secret dowel mcp --repo . --http 4318
+```
+
+Exposed MCP tools:
+- **Read:** `context_pull`, `context_history` (verbatim FTS5 search), `context_check`, `context_team` (enforced rules + scorecard brief)
+- **Controlled Write:** `context_propose_lesson` (writes a redacted `status: candidate` lesson in `.context/lessons/` visible in `git diff`), `context_post_note` (pushes a live spec note onto an active coding swarm blackboard)
 
 ### Parallel Swarm Coordination (Disk-Light Worktrees or Plain Directories)
 
