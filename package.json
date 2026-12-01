@@ -1,5 +1,5 @@
 {
-  "name": "dowel",
+  "name": "@rajanc/dowel",
   "version": "0.1.0",
   "description": "Keep parallel coding agents aligned before they merge: seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
   "license": "MIT",

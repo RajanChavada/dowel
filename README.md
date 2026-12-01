@@ -14,7 +14,7 @@ Like a wooden dowel pin joining two boards, **`dowel`** keeps parallel coding ag
 - **Works across your stack** — Claude Code (native plugin + hooks), Codex CLI, Cursor, Nous Hermes, and cloud Grok Bot over MCP.
 
 ```bash
-npm install -g dowel          # installs `dowel` (and backwards-compatible alias `ctx`)
+npm install -g @rajanc/dowel  # installs `dowel` (and backwards-compatible alias `ctx`)
 dowel init --ci               # wires hooks, MCP config, .context/, and GitHub CI gate
 ```
 
@@ -118,8 +118,8 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 ### 1. Install
 
 ```bash
-# From npm (once published):
-npm install -g dowel
+# From npm:
+npm install -g @rajanc/dowel
 
 # Or directly from GitHub:
 npm install -g github:RajanChavada/agent-context-layer
