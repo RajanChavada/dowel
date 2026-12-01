@@ -33,6 +33,11 @@ export const ContextConfigSchema = z.object({
     test_count_command: z.string().min(1).optional(),
     /** When false (default), Stop/CI fails if passing tests drop or skipped tests increase vs the recorded baseline. */
     allow_test_count_drop: z.boolean().default(false),
+    /** Hooks record every denial in an append-only ledger, label repeats, and block shell writes to a file with an open denial. */
+    denial_memory: z.object({
+      enabled: z.boolean().default(true),
+      block_shell_workarounds: z.boolean().default(true),
+    }).default({}),
   }).default({}),
   redaction: z.object({
     mode: z.enum(["strict_local_before_upload", "standard"]).default("strict_local_before_upload"),

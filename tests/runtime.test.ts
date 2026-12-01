@@ -105,7 +105,7 @@ describe("onboarding, Claude Code hooks, and end-to-end flow", () => {
       tool_input: { file_path: authFile },
     });
     expect(postBad.exitCode).toBe(2);
-    expect(postBad.stderr).toContain("FAIL [no-console-jwt]");
+    expect(postBad.stderr).toContain("DENIED [no-console-jwt]");
 
     // Fix the file -> PostToolUse exits 0
     fs.writeFileSync(authFile, "export function login(jwt: string) { return Boolean(jwt); }\n", "utf8");
