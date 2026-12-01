@@ -7,6 +7,10 @@ We report **both wins and limitations/flips transparently**—including where a 
 
 ![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](assets/dowel-benchmark-results.png)
 
+### How `dowel` Evaluates Parallel Agents &amp; Onboards New Repos
+
+![How dowel benchmarks parallel agents and onboards new repos](assets/dowel-eval-methodology.png)
+
 ### How Benchmark Ratcheting Shaped `dowel`
 
 ![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](assets/dowel-benchmark-journey.png)

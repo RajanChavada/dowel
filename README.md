@@ -73,8 +73,12 @@ Every feature in `dowel` is kept or killed via paired A/B evaluations. We publis
 ![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](docs/assets/dowel-benchmark-results.png)
 
 <details>
-<summary><strong>Visual Guide: How Benchmark Ratcheting Shaped dowel (v0 → Launch)</strong></summary>
+<summary><strong>Visual Guides: Eval Methodology &amp; How Benchmark Ratcheting Shaped dowel</strong></summary>
 
+#### How `dowel` Benchmarks Parallel Agents (and Onboards New Repos)
+![How dowel benchmarks parallel agents and onboards new repos](docs/assets/dowel-eval-methodology.png)
+
+#### How Eval-Driven Ratcheting Shaped `dowel` (v0 → Launch)
 ![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](docs/assets/dowel-benchmark-journey.png)
 
 </details>
