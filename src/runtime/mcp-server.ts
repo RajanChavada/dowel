@@ -4,6 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { loadConfig } from "../core/config.js";
+import { DenialLedger, denialLedgerPath } from "../core/denials.js";
 import { ContextIndexDb } from "../core/index-db.js";
 import { writeLesson } from "../core/lessons.js";
 import { LessonKindSchema } from "../core/schemas.js";
@@ -139,6 +140,49 @@ export function buildContextMcpTools(repoRoot: string): McpToolSpec[] {
         }
         const text = violations
           .map((v) => `FAIL [${v.checkId}] ${v.file}:${v.line} — ${v.message}${v.fixHint ? ` (Fix: ${v.fixHint})` : ""}`)
+          .join("\n");
+        return { content: [{ type: "text", text }] };
+      },
+    },
+    {
+      name: "context_denials",
+      description: "List recorded hook denials and their resolutions from the denial ledger, oldest first.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          limit: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+          path: { type: "string", description: "Repo-relative posix path to filter by." },
+          open_only: { type: "boolean", default: false },
+        },
+      },
+      execute: async (raw) => {
+        const parsed = z
+          .object({
+            limit: z.number().int().min(1).max(100).default(20),
+            path: z.string().optional(),
+            open_only: z.boolean().default(false),
+          })
+          .parse(raw);
+        const ledger = new DenialLedger(denialLedgerPath(absRoot, loadConfig(absRoot)));
+        const records = parsed.open_only
+          ? ledger.openDenials(parsed.path)
+          : ledger.read().filter((r) => !parsed.path || r.path === parsed.path);
+        if (records.length === 0) {
+          return { content: [{ type: "text", text: "No denials recorded." }] };
+        }
+        const text = records
+          .slice(-parsed.limit)
+          .map((r) => {
+            const meta = [["source", r.source], ["tool", r.tool], ["session", r.sessionId], ["agent", r.agent]]
+              .filter(([, v]) => v !== undefined)
+              .map(([k, v]) => `${k}=${v}`)
+              .join(", ");
+            const head =
+              r.kind === "denied"
+                ? `DENIED [${r.ruleId}] ${r.path}${r.attempt ? ` attempt ${r.attempt}` : ""}`
+                : `RESOLVED [${r.ruleId}] ${r.path}`;
+            return `- ${r.at} ${head} (${meta})`;
+          })
           .join("\n");
         return { content: [{ type: "text", text }] };
       },
@@ -344,6 +388,17 @@ export function createContextMcpServer(repoRoot: string): McpServer {
       paths: z.array(z.string()).optional().describe("Specific file paths to check, or omit to check entire repo."),
     },
     (args) => byName.get("context_check")!.execute(args),
+  );
+
+  server.tool(
+    "context_denials",
+    byName.get("context_denials")!.description,
+    {
+      limit: z.number().int().min(1).max(100).default(20).describe("Max records to return (most recent)."),
+      path: z.string().optional().describe("Repo-relative posix path to filter by."),
+      open_only: z.boolean().default(false).describe("Only the latest unresolved denial per rule and path."),
+    },
+    (args) => byName.get("context_denials")!.execute(args),
   );
 
   server.tool(

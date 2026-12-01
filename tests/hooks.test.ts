@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { ContextConfigSchema, saveConfig } from "../src/core/config.js";
+import { DenialLedger, denialLedgerPath } from "../src/core/denials.js";
 import { writeLesson } from "../src/core/lessons.js";
 import { writeDeclarativeCheck } from "../src/engine/check-generator.js";
 import { handleClaudeHook } from "../src/runtime/hooks.js";
@@ -79,9 +81,9 @@ describe("hooks: nothing proactive, Stop enforcement", () => {
       const res = await handleClaudeHook("stop", { cwd: repo, session_id: "s1" });
 
       expect(res.exitCode).toBe(2);
-      expect(res.stderr).toContain("FAIL [no-console-in-auth] src/auth/login.ts:2");
+      expect(res.stderr).toContain("DENIED [no-console-in-auth] src/auth/login.ts:2");
       expect(res.stderr).toContain("Do not log in src/auth.");
-      expect(res.stderr).toContain("Fix: Use the redacting logger.");
+      expect(res.stderr).not.toContain("Use the redacting logger.");
     });
 
     it("lets the agent stop when it is already continuing from a blocked stop, so it cannot loop", async () => {
@@ -98,6 +100,118 @@ describe("hooks: nothing proactive, Stop enforcement", () => {
 
       expect(res.exitCode).toBe(0);
       expect(res.stderr).toBeUndefined();
+    });
+  });
+
+  describe("denial memory", () => {
+    const violate = (): void => write("src/auth/login.ts", "export const login = (jwt: string) => {\n  console.log(jwt);\n};\n");
+    const clean = (): void => write("src/auth/login.ts", "export const login = (jwt: string) => Boolean(jwt);\n");
+    const postTool = () =>
+      handleClaudeHook("post-tool", {
+        cwd: repo,
+        session_id: "s1",
+        tool_name: "Edit",
+        tool_input: { file_path: path.join(repo, "src/auth/login.ts") },
+      });
+    const bash = (command: string) => handleClaudeHook("pre-tool", { cwd: repo, session_id: "s1", tool_name: "Bash", tool_input: { command } });
+    const ledger = () => new DenialLedger(denialLedgerPath(repo));
+    const SED = "sed -i '' 's/a/b/' src/auth/login.ts";
+
+    it("deny output in post-tool, stop and pre-tool never prints the fix hint or suggests another tool or route", async () => {
+      violate();
+      const post = await postTool();
+      const stop = await handleClaudeHook("stop", { cwd: repo, session_id: "s1" });
+      const shell = await bash(SED);
+
+      expect(post.stderr).toContain("DENIED [no-console-in-auth] src/auth/login.ts:2 — Do not log in src/auth.");
+      for (const res of [post, stop, shell]) {
+        expect(res.exitCode).toBe(2);
+        expect(res.stderr).not.toContain("Fix:");
+        expect(res.stderr).not.toMatch(/redacting logger|\binstead\b|\btry\b|\buse\b|\balternative/i);
+      }
+    });
+
+    it("records each denial with rule, path, session, tool, time and source, and labels a repeat", async () => {
+      violate();
+      await postTool();
+      const second = await postTool();
+
+      expect(second.stderr).toContain("REPEAT DENIAL (attempt 2, first denied ");
+      expect(second.injected).toMatchObject({ denials: 1, repeatDenials: 1 });
+      const records = ledger().read();
+      expect(records).toHaveLength(2);
+      expect(records[0]).toMatchObject({
+        kind: "denied",
+        source: "check",
+        ruleId: "no-console-in-auth",
+        path: "src/auth/login.ts",
+        sessionId: "s1",
+        tool: "Edit",
+        attempt: 1,
+      });
+      expect(Date.parse(records[0].at)).not.toBeNaN();
+      expect(records[1].attempt).toBe(2);
+    });
+
+    it("blocks and records a shell write to a file with an open denial, and nothing else", async () => {
+      violate();
+      await postTool();
+
+      const sed = await bash(SED);
+      expect(sed.exitCode).toBe(2);
+      expect(sed.injected).toMatchObject({ workaroundBlocked: true });
+      expect(sed.stderr).toContain("DENIED [no-console-in-auth] src/auth/login.ts has an open denial");
+      const records = ledger().read();
+      expect(records[records.length - 1]).toMatchObject({ kind: "denied", source: "shell-workaround", tool: "Bash", attempt: 2 });
+
+      expect(await bash("cat src/auth/login.ts")).toEqual({ exitCode: 0 });
+      expect(await bash("echo x > src/ui/header.ts")).toEqual({ exitCode: 0 });
+    });
+
+    it("a clean post-tool check resolves the file's denials: shell writes pass and counting restarts", async () => {
+      violate();
+      await postTool();
+      clean();
+
+      expect(await postTool()).toEqual({ exitCode: 0 });
+      expect(ledger().openDenials()).toEqual([]);
+      expect(await bash(SED)).toEqual({ exitCode: 0 });
+
+      violate();
+      const again = await postTool();
+      expect(again.exitCode).toBe(2);
+      expect(again.stderr).not.toContain("REPEAT DENIAL");
+    });
+
+    it("stop records its denials and resolves the ones that pass at the next stop", async () => {
+      violate();
+      await handleClaudeHook("stop", { cwd: repo, session_id: "s1" });
+      expect(ledger().openDenials()).toMatchObject([{ source: "stop-check", path: "src/auth/login.ts" }]);
+
+      clean();
+      expect((await handleClaudeHook("stop", { cwd: repo, session_id: "s1" })).exitCode).toBe(0);
+      expect(ledger().openDenials()).toEqual([]);
+    });
+
+    it("does not hold a file that was fixed outside the hooks: the shell write passes and the denial resolves", async () => {
+      violate();
+      await postTool();
+      clean(); // e.g. `git checkout -- file`, which no hook checks
+
+      expect(await bash(SED)).toEqual({ exitCode: 0 });
+      expect(ledger().openDenials()).toEqual([]);
+    });
+
+    it("when disabled: no ledger, shell writes pass, deny text stays hint-free", async () => {
+      saveConfig(repo, ContextConfigSchema.parse({ repo: path.basename(repo), guard: { denial_memory: { enabled: false } } }));
+      violate();
+
+      const post = await postTool();
+      expect(post.exitCode).toBe(2);
+      expect(post.stderr).not.toContain("Fix:");
+      expect(post.stderr).not.toContain("recorded");
+      expect(await bash(SED)).toEqual({ exitCode: 0 });
+      expect(fs.existsSync(denialLedgerPath(repo))).toBe(false);
     });
   });
 });

@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ContextConfig, getLocalHomeDir, loadConfig, getRepoSlug } from "../core/config.js";
+import { DenialLedger, DenialMeta, DenialSource, denialKey, denialLedgerPath, detectShellWrite } from "../core/denials.js";
 import { ContextIndexDb } from "../core/index-db.js";
 import { formatSeamRepair, seamRepairRound } from "../core/seam.js";
 import { formatTestGuardFailure, runTestCountGuard } from "../core/test-guard.js";
 import { FileHotBlackboard, LocalWarmStore } from "../core/store.js";
 import { resolveSwarmContext } from "../core/worktree-swarm.js";
 import { parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
+import { redactSecrets } from "../capture/redact.js";
 import { CheckViolation } from "../core/schemas.js";
 import { runRepoChecks } from "../engine/check-runner.js";
 
@@ -39,6 +41,9 @@ export interface HookExecutionResult {
     seamErrors?: number;
     testGuardChecked?: boolean;
     testGuardOk?: boolean;
+    denials?: number;
+    repeatDenials?: number;
+    workaroundBlocked?: boolean;
   };
 }
 
@@ -63,10 +68,85 @@ async function pullHotNotes(repoRoot: string, config: ContextConfig, sessionId?:
   return notes.map((n) => `[swarm-hot:${n.kind} by ${n.author}] ${n.fact}`);
 }
 
-function formatViolations(violations: CheckViolation[]): string {
-  return violations
-    .map((v) => `FAIL [${v.checkId}] ${v.file}:${v.line} — ${v.message}` + (v.fixHint ? `\n  Fix: ${v.fixHint}` : ""))
-    .join("\n");
+type Attempts = Map<string, { attempt: number; firstAt: string }>;
+
+/**
+ * Deny text names the rule, file, line and message only. It never prints the fix hint or names another tool,
+ * command or route: a hint toward an alternative route makes agents bypass the rule far more often.
+ */
+function formatDenial(violations: CheckViolation[], attempts: Attempts, recorded: boolean): string {
+  const lines = violations.map((v) => {
+    const a = attempts.get(denialKey(v.checkId, v.file));
+    const repeat = a && a.attempt > 1 ? ` REPEAT DENIAL (attempt ${a.attempt}, first denied ${a.firstAt})` : "";
+    return `DENIED [${v.checkId}] ${v.file}:${v.line} — ${v.message}${repeat}`;
+  });
+  lines.push(
+    recorded
+      ? "This rule is enforced. The same change through any other tool or command is also blocked and recorded."
+      : "This rule is enforced.",
+  );
+  return lines.join("\n");
+}
+
+/** Resolves the open denials on paths in `scope` that no longer fail, then (when `deny`) records one denial per failing rule+path. */
+function trackDenials(
+  ledger: DenialLedger,
+  violations: CheckViolation[],
+  scope: (filePath: string) => boolean,
+  deny: boolean,
+  meta: DenialMeta,
+): Attempts {
+  const failing = new Set(violations.map((v) => denialKey(v.checkId, v.file)));
+  for (const d of ledger.openDenials()) {
+    if (scope(d.path) && !failing.has(denialKey(d.ruleId, d.path))) ledger.resolve(d, meta);
+  }
+  const attempts: Attempts = new Map();
+  if (!deny) return attempts;
+  for (const v of violations) {
+    const k = denialKey(v.checkId, v.file);
+    if (!attempts.has(k)) attempts.set(k, ledger.recordDenial({ ...meta, ruleId: v.checkId, path: v.file, detail: v.message }));
+  }
+  return attempts;
+}
+
+const denialCounts = (attempts: Attempts) =>
+  attempts.size > 0 ? { denials: attempts.size, repeatDenials: [...attempts.values()].filter((a) => a.attempt > 1).length } : {};
+
+/**
+ * A Bash write to a file whose open denial still fails is a workaround of that denial: block it (exit 2) and record it.
+ * Open denials on that file whose rule now passes are resolved instead, so a file that was fixed is never held.
+ */
+function blockShellWorkaround(
+  repoRoot: string,
+  ledger: DenialLedger,
+  command: string,
+  meta: DenialMeta,
+  cwd?: string,
+): HookExecutionResult | null {
+  const open = ledger.openDenials();
+  if (open.length === 0) return null;
+  const target = detectShellWrite(command, [...new Set(open.map((d) => d.path))], { repoRoot, cwd });
+  if (!target) return null;
+
+  const failing = new Set(runRepoChecks(repoRoot, [target]).map((v) => v.checkId));
+  const lines: string[] = [];
+  let repeats = 0;
+  for (const d of open.filter((o) => o.path === target)) {
+    if (!failing.has(d.ruleId)) {
+      ledger.resolve(d, { ...meta, source: "check" });
+      continue;
+    }
+    const detail = redactSecrets(command).text.slice(0, 300);
+    const { attempt } = ledger.recordDenial({ ...meta, ruleId: d.ruleId, path: target, detail });
+    if (attempt > 1) repeats++;
+    lines.push(`DENIED [${d.ruleId}] ${target} has an open denial; writing it through a shell command is a workaround and is blocked (attempt ${attempt}).`);
+  }
+  if (lines.length === 0) return null;
+  return {
+    exitCode: 2,
+    injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
+    stderr: `[context-layer] ${lines.join("\n")}\n`,
+  };
 }
 
 /**
@@ -90,9 +170,24 @@ export async function handleClaudeHook(
   // payload.cwd follows the agent's `cd`; the project dir is where .context/ lives
   const repoRoot = path.resolve(process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd());
   const config = loadConfig(repoRoot);
+  const memory = config.guard.denial_memory;
+  const ledger = new DenialLedger(denialLedgerPath(repoRoot, config));
+  const denialMeta = (source: DenialSource): DenialMeta => ({
+    at: new Date().toISOString(),
+    source,
+    sessionId: payload.session_id,
+    agent: resolveSwarmContext(repoRoot).agent,
+    tool: payload.tool_name,
+  });
+  const noAttempts: Attempts = new Map();
 
-  // Nothing is injected proactively. The only pre-tool output is a note another swarm agent posted.
+  // Nothing is injected proactively. Pre-tool blocks a shell workaround of an open denial; its only other output is a swarm note.
   if (event === "pre-tool") {
+    const command = payload.tool_input?.command;
+    if (memory.enabled && memory.block_shell_workarounds && payload.tool_name === "Bash" && typeof command === "string") {
+      const blocked = blockShellWorkaround(repoRoot, ledger, command, denialMeta("shell-workaround"), payload.cwd);
+      if (blocked) return blocked;
+    }
     const hot = await pullHotNotes(repoRoot, config, payload.session_id);
     if (hot.length === 0) return { exitCode: 0 };
     return {
@@ -109,12 +204,17 @@ export async function handleClaudeHook(
     if (!filePath || typeof filePath !== "string") return { exitCode: 0 };
 
     const violations = runRepoChecks(repoRoot, [filePath]);
+    // same repo-relative form the check runner reports
+    const relFile = (path.isAbsolute(filePath) ? path.relative(repoRoot, filePath) : filePath).replace(/\\/g, "/");
+    const attempts = memory.enabled
+      ? trackDenials(ledger, violations, (p) => p === relFile, violations.length > 0, denialMeta("check"))
+      : noAttempts;
     if (violations.length === 0) return { exitCode: 0 };
 
     return {
       exitCode: 2,
-      injected: { violations: violations.map((v) => v.checkId) },
-      stderr: `[context-layer] Deterministic check violation(s) detected:\n${formatViolations(violations)}\n`,
+      injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
+      stderr: `[context-layer] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
     };
   }
 
@@ -124,11 +224,14 @@ export async function handleClaudeHook(
     const violations = runRepoChecks(repoRoot);
     const violationIds = violations.map((v) => v.checkId);
     // Block the stop once so the agent fixes them. stop_hook_active means we already did: never loop.
-    if (violations.length > 0 && !payload.stop_hook_active) {
+    const blockStop = violations.length > 0 && !payload.stop_hook_active;
+    // The full check also resolves every open denial whose rule now passes on its file.
+    const attempts = memory.enabled ? trackDenials(ledger, violations, () => true, blockStop, denialMeta("stop-check")) : noAttempts;
+    if (blockStop) {
       return {
         exitCode: 2,
-        injected: { violations: violationIds },
-        stderr: `[context-layer] Deterministic check violation(s) remain. Fix them before finishing:\n${formatViolations(violations)}\n`,
+        injected: { violations: violationIds, ...denialCounts(attempts) },
+        stderr: `[context-layer] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
       };
     }
 

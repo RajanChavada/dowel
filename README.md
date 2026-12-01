@@ -97,6 +97,22 @@ storage:
   warm_path: "git@github.com:org/team-ctx-warm.git"
 ```
 
+### Denial memory
+
+- Hook deny messages name the rule, file, line and the rule's message only. No fix hint and no other tool or command to try, because a hint that points at another route measurably raises bypass rates.
+- Every denial is appended to `denials.jsonl` with rule, path, session, agent, tool, time and source. In a swarm it sits next to the blackboard; otherwise in the local per-repo home.
+- A repeat of the same rule and path before it is resolved is labeled `REPEAT DENIAL (attempt N, ...)`.
+- A Bash write (redirect, `tee`, `sed -i`, `cp`/`mv`, inline script) to a file with an open, still-failing denial is blocked by the PreToolUse hook and recorded as `shell-workaround`.
+- A clean post-tool or Stop check resolves the denial.
+- The `context_denials` MCP tool lists the ledger.
+
+```yaml
+guard:
+  denial_memory:
+    enabled: true
+    block_shell_workarounds: true
+```
+
 ### Standalone & Team Commands
 
 ```bash
