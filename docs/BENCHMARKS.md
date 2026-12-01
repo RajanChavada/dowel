@@ -5,6 +5,12 @@
 
 We report **both wins and limitations/flips transparently**—including where a weaker model hit a single-agent logic ceiling and where single-trial OSS replays flipped.
 
+![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](assets/dowel-benchmark-results.png)
+
+### How Benchmark Ratcheting Shaped `dowel`
+
+![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](assets/dowel-benchmark-journey.png)
+
 ---
 
 ## 1. Headline Multi-Trial Result: DevSim 4-Stage E2E Sprint (`N = 5` Paired Trials per Model)

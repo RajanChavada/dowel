@@ -70,6 +70,15 @@ Running multiple coding agents in parallel fails in four predictable ways:
 
 Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips transparently—full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
 
+![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](docs/assets/dowel-benchmark-results.png)
+
+<details>
+<summary><strong>Visual Guide: How Benchmark Ratcheting Shaped dowel (v0 → Launch)</strong></summary>
+
+![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](docs/assets/dowel-benchmark-journey.png)
+
+</details>
+
 ### Headline: 4-Stage Multi-Agent Sprint (`DevSim`, `N = 5` Paired Trials)
 
 Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flight PM spec change, merge, and hand off to a cold next-day agent scored on 5 hidden E2E tests.
