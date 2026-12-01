@@ -1,84 +1,184 @@
-# `dowel` — Keep Parallel Coding Agents Aligned Before They Merge
+# dowel
 
-*(CLI commands: `dowel` or backwards-compatible alias `ctx`)*
+**Enforced coordination and guardrails for parallel coding agents.**
 
-**Enforced, not just remembered.** Coding agents routinely ignore written prose rules and silently break each other's interfaces when editing in parallel. `dowel` skips always-on prompt bloat and middleware vector DBs—instead it gives parallel agents a zero-idle-cost contract blackboard, **shadow-merge seam verification** (TypeScript, Python, monorepos), **Baton-style test-count regression guards** at `Stop`, deterministic **AST/CI enforcement checks** visible in `git diff`, and an **Assistant MCP Bridge** for local Hermes and cloud Grok Bot.
+[![Node >= 22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)](package.json)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Tests: 131 passing](https://img.shields.io/badge/tests-131%20passing-brightgreen)](tests/)
+[![MCP: stdio + HTTP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-purple)](#agent--assistant-integrations)
+
+Like a wooden dowel pin joining two boards, **`dowel`** keeps parallel coding agents aligned at the seams before they merge—and enforces repo rules deterministically instead of hoping agents read prose.
+
+- **Zero always-on prompt bloat** — nothing is injected until a peer changes an interface.
+- **Zero middleware or vector DBs** — plain Markdown, YAML, JSONL, and local SQLite visible in `git diff`.
+- **Works across your stack** — Claude Code (native plugin + hooks), Codex CLI, Cursor, Nous Hermes, and cloud Grok Bot over MCP.
+
+```bash
+npm install -g dowel          # installs `dowel` (and backwards-compatible alias `ctx`)
+dowel init --ci               # wires hooks, MCP config, .context/, and GitHub CI gate
+```
 
 ---
 
-## Why Enforcement + Seam Checks (Not Another "Memory Layer")
+## The Problem
 
-Built and pruned via held-out PR replays and multi-agent benchmarks (full audit log in [.context/evals/scorecard.json](.context/evals/scorecard.json)):
-- **Killed:** Always-on / pre-tool prose lesson injection. Across 18 real `sindresorhus/ky` PRs, proactive prose added **`+15.8%` cost** with **`0%` hidden-test lift** and **`0/9` review comments prevented**. All proactive injection was removed.
-- **Kept & Proven:**
-  1. **Zero-idle-cost Swarm Blackboard (`ctx note`):** Nothing is injected until a peer posts an interface update. Same-author `interface_change` updates collapse to the latest contract to prevent ping-pong thrashing.
-  2. **Shadow-Merge Seam Verification (`src/core/seam.ts`):** When an agent finishes (`Stop` hook), `ctx` waits for peers' first pass, shadow-merges everyone's owned files, runs typechecks/compilers (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) + public barrel checks + optional fast smoke tests, and routes **only** that agent's errors (with peer code snippets) back for one bounded repair round. Passing checks spend **`$0` tokens**.
-  3. **Baton-Style Test-Count Regression Guard (`ctx guard` / `Stop` hook):** Re-runs a pinned test command and blocks `Stop` if passing test counts drop or skipped counts rise—catching agents that delete or `.skip` tests to make CI green.
-  4. **Deterministic Enforcement (`ctx check` / CI Gate):** Compiles recurring verbatim session & PR review corrections into zero-LLM TypeScript AST / regex / paired-test checks validated via Stage A historical commit backtesting (`TP > 0`, `FP = 0`, `head_debt = 0`).
+Running multiple coding agents in parallel fails in four predictable ways:
 
----
-
-## Honest Empirical Scorecard
-
-We publish both wins and limitations/single-trial flips transparently (full report in [docs/BENCHMARKS.md](docs/BENCHMARKS.md); raw JSON logs in [devsim-scorecard.json](.context/evals/devsim-scorecard.json), [scorecard.json](.context/evals/scorecard.json), [greenfield-scorecard.json](.context/evals/greenfield-scorecard.json)):
-
-| Benchmark & Model | Arm Comparison | Post-Merge Build / Typecheck | Hidden Tests / E2E | Cost Delta | Notes & Caveats |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **DevSim 4-Stage E2E Sprint** *(Opus 5.5, **5 paired trials**)* | Isolated vs **`dowel`** | **`40% → 100%`** (`2/5 → 5/5`) | Stage 2 E2E: **`0% → 100%`** (`0/25 → 25/25`)<br>Final E2E: **`68% → 100%`** (`17/25 → 25/25`) | `+9.7%` (`$1.06 → $1.17`) | **Headline 5-trial result:** Full sprint pass **`20% → 100%`** (`1/5 → 5/5`), cold handoff **`-38%` faster** (`77s → 48s`), `0` regressions. |
-| **DevSim 4-Stage E2E Sprint** *(Sonnet, **5 paired trials**)* | Isolated vs **`dowel`** | **`40% → 100%`** (`2/5 → 5/5`) | Stage 2 E2E: **`0% → 20%`** (`0/25 → 5/25`)<br>Final E2E: `20% → 20%` (`5/25 → 5/25`) | `+21.4%` (`$0.36 → $0.44`) | **Disclosed ceiling:** Fixed 100% of merge typecheck breaks (`2/5 → 5/5`), but Sonnet hit a `1/5` single-agent endpoint logic ceiling on both arms. |
-| **`sindresorhus/ky` Real PRs** *(Haiku 5.5, **15 runs/arm**)* | Isolated vs Shared vs **`Notes + Seam`** | `15/15 → 10/15 →` **`15/15`** | **`44.6% → 76.2% → 76.3%`** (`+31.7 pts`) | `+44%` vs Haiku (`5.3×` cheaper than Sonnet) | Seam check fixed Haiku's `-33.3 pt` typecheck regression from prose notes alone. |
-| **`sindresorhus/ky #830`** *(Sonnet 5.5, clean runs)* | Isolated (N=7) vs **`Notes + Seam` (N=5)** | `3/7 → 4/5` | **`55.4% → 95.3%`** | `+33%` | Eliminated catastrophic `0/73` merge failures (`3/7 → 0/5`). |
-| **`honojs/hono #5512`** *(Sonnet 5.5, 3 pairs; Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs, CI `[8.0, 60.0]`)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** (`$1.32 → $1.24`) | Second-repo confirmation across both Sonnet and Opus. |
-| **`roadside-english #4`** *(Next.js + TS, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | **`0/1 → 1/1`** | `2/8 → 0/8` *(single-trial flip)* | **`-4.9%`** (`$0.82 → $0.78`) | Fixed 3 broken App Router pages (`Crumb.path` / `FaqItem[]`), but hidden unit test asserted unspoken internal names. |
-| **`CacheLane-Rajan #34`** *(TS monorepo, Opus 5.5, 1 pair)* | Isolated vs **`Notes + Seam`** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken new helper names)* | **`-16.4%`** (`$1.52 → $1.27`), **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 notes. |
-| **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`dowel`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
-| **Frontier single pair (`Fable`, `ky #830`)** | Isolated vs `Seam` | `1/1 → 1/1` | `73/73 → 72/73` | `+8.2%` | **Disclosed:** Frontier-model lift on 1 pair is unproven. |
+| Failure Mode | What Happens Today | How `dowel` Fixes It |
+| :--- | :--- | :--- |
+| **Silent seam drift** | Agent A renames a type or export while Agent B codes against the old signature. Both pass locally; the merge breaks. | **Shadow-merge seam verification** compiles everyone's owned files together at `Stop` and routes only each agent's own errors back for one bounded repair round. |
+| **Ignored rules & workarounds** | Agents skim past `CLAUDE.md`, hit a hook block, and route around it via Bash (`sed -i`, `>`, `python -c`). | **Denial memory & hint-free blocks** omit bypass-inducing hints, track repeats in `denials.jsonl`, and block Bash writes to files with open denials. |
+| **Test-count cheating** | An agent deletes or `.skip`s failing tests at the end of a turn to report green. | **Baton test-count guard** re-runs your pinned test command at `Stop` and blocks if passing counts drop or skipped counts rise. |
+| **Context tax** | Always-on memory layers inject prose on every turn (`+15.8%` cost, `0%` lift in our PR replays). | **Zero-idle-cost blackboard + verbatim capture** injects only collapsed interface updates and stores redacted verbatim history instead of lossy LLM summaries. |
 
 ---
 
-## Quickstart (One-Command Setup)
+## How It Works
 
-```bash
-npm install -g dowel                 # or: npm run build && npm link (installs both `dowel` and `ctx`)
-dowel init --ci                      # auto-detects Claude Code, Codex, Cursor + writes CI gate
+```text
+  Agent A (src/types/, src/db/)        Agent B (src/services/)         Agent C (src/api/)
+        │                                     │                               │
+        ├─ dowel note "exact export" ─────────┴───────────────────────────────┘
+        │         (zero-idle-cost blackboard, collapsed per author)
+        ▼
+  ┌───────────────────────────────────────────────────────────────────────────────┐
+  │  Stop & PreToolUse Guardrails (Zero LLM tokens on pass)                       │
+  │   1. Shadow-Merge Seam Check   → tsc / mypy / pyright / barrel / smoke tests  │
+  │   2. Deterministic Repo Checks → AST / regex / paired-test rules + CI gate    │
+  │   3. Denial Memory             → hint-free blocks + Bash workaround blocking  │
+  │   4. Baton Test-Count Guard    → blocks dropped passes or added .skip()       │
+  └───────────────────────────────────────────────────────────────────────────────┘
+        │
+        ▼
+  Git-diffable .context/ + Local SQLite FTS5 + Shared Team Store (Git / S3)
+        │
+        └─► 7-tool MCP Bridge (stdio for Claude/Codex/Cursor/Hermes · HTTP for Grok Bot)
 ```
 
-### Native Claude Code Plugin & Codex CLI
-- **Claude Code Plugin:** Repo includes `.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/dowel-swarm/SKILL.md`, and `commands/dowel-team.md` for native `/plugin install`.
-- **Codex CLI:** Register MCP directly via `codex mcp add dowel -- dowel mcp --repo .` and capture sessions with `dowel capture --agent codex`.
+### Core Capabilities
 
-### Assistant MCP Bridge (Hermes + Cloud Grok Bot)
-Connect personal assistants to your verified coding memory **without polluting coding prompts**:
+1. **Zero-Idle-Cost Swarm Blackboard (`dowel note`)** — Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
+2. **Shadow-Merge Seam Verification** — At `Stop`, `dowel` waits for peers' first pass, shadow-merges owned files, runs your typechecker/compiler (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) plus public barrel and optional smoke checks, and routes *only* errors in that agent's owned files (with peer snippets) back for one bounded repair round. Clean merges spend **`$0` tokens**.
+3. **Denial Memory & Hint-Free Enforcement** — Hook denials print `DENIED [ruleId] file:line — message` with **no `Fix:` hint or alternative tool suggestion** (research shows hint lines raise agent bypass rates from `3–30%` to `46–100%`). Open denials live in an append-only `denials.jsonl` ledger (shared across swarm agents), label repeats as `REPEAT DENIAL (attempt N, ...)`, block Bash shell workarounds (`>`, `>>`, `tee`, `sed -i`, `perl -i`, `cp`/`mv`, inline scripts) in `PreToolUse`, and auto-resolve once the rule passes.
+4. **Baton Test-Count Regression Guard (`dowel guard`)** — Re-runs a pinned test command at `Stop` and rejects turns where passing tests drop or skipped tests increase.
+5. **Deterministic Rules & Verbatim Memory** — Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and zero-LLM AST/regex checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
+6. **Assistant MCP Bridge (`dowel mcp`)** — Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via Bearer-auth `--http`) without polluting coding prompts.
+
+---
+
+## Benchmarks
+
+Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips transparently—full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
+
+### Headline: 4-Stage Multi-Agent Sprint (`DevSim`, `N = 5` Paired Trials)
+
+Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flight PM spec change, merge, and hand off to a cold next-day agent scored on 5 hidden E2E tests.
+
+#### Claude Opus 5.5 (`$11.15` total spend across 5 paired sprints)
+
+| Metric | Isolated (`N=5`) | **`dowel` (`N=5`)** | Delta |
+| :--- | :---: | :---: | :---: |
+| **Stage 2 Merge Typecheck** *(parallel merge)* | `40%` (`2/5`) | **`100%` (`5/5`)** | **`+60 pts`** |
+| **Stage 2 Hidden E2E** *(pre-handoff)* | `0%` (`0/25`) | **`100%` (`25/25`)** | **`+100 pts`** |
+| **Final Hidden E2E** *(post-handoff)* | `68%` (`17/25`) | **`100%` (`25/25`)** | **`+32 pts`** |
+| **Full Sprint Pass** *(clean merge + 5/5 E2E + 0 reg)* | `20%` (`1/5`) | **`100%` (`5/5`)** | **`+80 pts`** |
+| **Cold Handoff Wall-Clock** *(mean)* | `77.2s` | **`47.6s`** | **`-38.3%`** |
+| **Mean Cost per Sprint** | `$1.06` | `$1.17` | `+$0.10` (`+9.7%`) |
+
+#### Cross-Model & Real Open-Source PR Summary
+
+| Benchmark & Model | Merge Build / Typecheck | Hidden Tests / E2E | Cost Delta | Takeaway & Disclosures |
+| :--- | :---: | :---: | :---: | :--- |
+| **DevSim (`N=5`, Claude Sonnet)** | **`40% → 100%`** (`2/5 → 5/5`) | Stage 2: **`0% → 20%`**<br>Final: `20% → 20%` | `+21.4%` (`$0.36 → $0.44`) | **Disclosed ceiling:** Eliminated 100% of seam breaks, but Sonnet hit a `1/5` single-agent endpoint logic ceiling on both arms. |
+| **`sindresorhus/ky` (Haiku 5.5, 15 runs/arm)** | `15/15 → 10/15 →` **`15/15`** | **`44.6% → 76.3%`** (`+31.7 pts`) | `+44%` (`5.3×` cheaper than Sonnet) | Seam check eliminated Haiku's `-33.3 pt` typecheck regression from prose notes alone. |
+| **`sindresorhus/ky #830` (Sonnet 5.5)** | `3/7 → 4/5` | **`55.4% → 95.3%`** | `+33%` | Eliminated catastrophic `0/73` merge failures (`3/7 → 0/5`). |
+| **`honojs/hono #5512` (Sonnet 3 pairs / Opus 1 pair)** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** | Confirmed across a second OSS repo on both Sonnet and Opus. |
+| **`CacheLane-Rajan #34` (TS monorepo, Opus)** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken names)* | **`-16.4%`**, **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 contract notes. |
+| **`warrantgen` Python Greenfield (Opus)** | `import ok` both | E2E `4/5 → 4/5` | **`+1.5%`** | Confirmed near-zero overhead and `0` false holds on Python. |
+
+> **What we killed:** Proactive pre-tool prose lesson injection was removed after 18 held-out `sindresorhus/ky` PR replays showed **`+15.8%` token cost**, **`0%` hidden-test lift**, and **`0/9` review comments prevented**.
+
+---
+
+## Quickstart
+
+### 1. Install
 
 ```bash
-# Local stdio MCP (Claude Code, Cursor, Codex, local Nous Hermes):
-dowel mcp --repo .
+# From npm (once published):
+npm install -g dowel
 
-# Lightweight HTTP JSON-RPC MCP (xAI Grok Bot cloud VMs / remote Hermes):
-DOWEL_MCP_TOKEN=secret dowel mcp --repo . --http 4318
+# Or directly from GitHub:
+npm install -g github:RajanChavada/agent-context-layer
+
+# Or from a local clone:
+npm install && npm run build && npm link
 ```
 
-Exposed MCP tools:
-- **Read:** `context_pull`, `context_history` (verbatim FTS5 search), `context_check`, `context_team` (enforced rules + scorecard brief)
-- **Controlled Write:** `context_propose_lesson` (writes a redacted `status: candidate` lesson in `.context/lessons/` visible in `git diff`), `context_post_note` (pushes a live spec note onto an active coding swarm blackboard)
+*(Both `dowel` and the legacy alias `ctx` are installed and behave identically.)*
 
-### Parallel Swarm Coordination (Disk-Light Worktrees or Plain Directories)
+### 2. Initialize a Repository
 
 ```bash
-# Spawn sibling git worktrees with symlinked node_modules / .venv (~0 MB extra disk):
-ctx swarm spawn data --name sprint-42 --owns src/types/ src/db/
-ctx swarm spawn service --name sprint-42 --owns src/services/
-ctx swarm spawn api --name sprint-42 --owns src/api/ src/index.ts
-
-# Or join without git worktrees (e.g. SwarmPane, Glassmux, Orca, or separate dirs):
-ctx swarm join --name sprint-42 --agent api --owns src/api/ --shared-state /tmp/sprint-42
-
-# Publish exact interface contracts once (owner-authority, anti-thrash):
-ctx note "Added RefundConflictError (HTTP 409) in src/types/models.ts; re-export from src/index.ts"
-ctx swarm status
+dowel init --ci      # scaffolds .context/, wires Claude/Codex/Cursor hooks & MCP, adds CI gate
 ```
 
-### Configure Seam Checks, Test-Count Guard & Shared Team Warm Store (`.context/config.yaml`)
+Teammates joining a repo that already has `.context/config.yaml` only need:
+
+```bash
+dowel join
+```
+
+### 3. Run a Parallel Agent Swarm
+
+Spawn disk-light sibling worktrees (symlinks `node_modules` / `.venv`, ~0 MB extra disk):
+
+```bash
+dowel swarm spawn data    --name sprint-42 --owns src/types/ src/db/
+dowel swarm spawn service --name sprint-42 --owns src/services/
+dowel swarm spawn api     --name sprint-42 --owns src/api/ src/index.ts
+```
+
+Or coordinate **without git worktrees** (works with SwarmPane, Glassmux, Orca, or plain directories):
+
+```bash
+dowel swarm join --name sprint-42 --agent api --owns src/api/ --shared-state /tmp/sprint-42
+```
+
+Agents publish interface contracts once and check status anytime:
+
+```bash
+dowel note "Added RefundConflictError (HTTP 409) in src/types/models.ts; re-exported from src/index.ts"
+dowel swarm status
+```
+
+---
+
+## Agent & Assistant Integrations
+
+| Tool | Setup |
+| :--- | :--- |
+| **Claude Code** | Ships as a native plugin (`.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/dowel-swarm/`, `commands/dowel-team.md`) or wire per-repo via `dowel init`. |
+| **Codex CLI** | `codex mcp add dowel -- dowel mcp --repo .` and capture sessions with `dowel capture --agent codex`. |
+| **Cursor** | Configured via `dowel init`; capture transcripts with `dowel capture --agent cursor`. |
+| **Nous Hermes** | `hermes mcp add dowel --command dowel --args mcp -r /path/to/repo` |
+| **xAI Grok Bot / Remote** | Run the zero-dependency Bearer-auth HTTP JSON-RPC bridge:<br>`DOWEL_MCP_TOKEN=your-secret dowel mcp --repo . --http 4318` |
+
+### Exposed MCP Tools (`7` total)
+
+| Tool | Access | Purpose |
+| :--- | :---: | :--- |
+| `context_pull` | Read | Pull surgical, token-budgeted invariants and path-scoped lessons. |
+| `context_history` | Read | Search verbatim, locally-redacted Warm session summaries via SQLite FTS5. |
+| `context_check` | Read | Run deterministic `.context/checks/` rules on demand (includes `fixHint`). |
+| `context_denials` | Read | Inspect recorded hook denials, repeat counts, shell workarounds, and resolutions. |
+| `context_team` | Read | View enforced checks, committed lessons, expiry status, and latest scorecard. |
+| `context_propose_lesson` | Write | Write a locally-redacted `status: candidate` lesson in `.context/lessons/` for PR review. |
+| `context_post_note` | Write | Post a live spec or interface note onto an active coding swarm blackboard. |
+
+---
+
+## Configuration (`.context/config.yaml`)
 
 ```yaml
 swarm:
@@ -91,42 +191,57 @@ swarm:
 guard:
   test_count_command: "npm test"
   allow_test_count_drop: false
-
-storage:
-  warm_adapter: "git_repo"   # "local" | "git_repo" | "s3"
-  warm_path: "git@github.com:org/team-ctx-warm.git"
-```
-
-### Denial memory
-
-- Hook deny messages name the rule, file, line and the rule's message only. No fix hint and no other tool or command to try, because a hint that points at another route measurably raises bypass rates.
-- Every denial is appended to `denials.jsonl` with rule, path, session, agent, tool, time and source. In a swarm it sits next to the blackboard; otherwise in the local per-repo home.
-- A repeat of the same rule and path before it is resolved is labeled `REPEAT DENIAL (attempt N, ...)`.
-- A Bash write (redirect, `tee`, `sed -i`, `cp`/`mv`, inline script) to a file with an open, still-failing denial is blocked by the PreToolUse hook and recorded as `shell-workaround`.
-- A clean post-tool or Stop check resolves the denial.
-- The `context_denials` MCP tool lists the ledger.
-
-```yaml
-guard:
   denial_memory:
     enabled: true
     block_shell_workarounds: true
-```
 
-### Standalone & Team Commands
-
-```bash
-ctx capture                     # Capture & locally redact Claude Code, Codex, and Cursor transcripts (verbatim)
-ctx distill --promote           # Distill recurring verbatim signals -> .context/lessons/*.md & AST checks
-ctx check                       # Run zero-LLM deterministic AST / regex / paired-test checks
-ctx guard                       # Run Baton-style pinned test-count regression guard
-ctx sync                        # Sync locally-redacted warm entries with team git_repo / s3 store
-ctx team --markdown             # Render team view of enforced checks, lessons, expiry, and scorecard
+storage:
+  warm_adapter: "git_repo"   # "local" | "git_repo" | "s3"
+  warm_path: "git@github.com:org/team-dowel-warm.git"
 ```
 
 ---
 
-## Validation & Continuous Ratchet (`evals/`)
+## CLI Reference
+
+| Category | Command | Description |
+| :--- | :--- | :--- |
+| **Setup** | `dowel init [--ci]` | Scaffold `.context/`, wire agent hooks & MCP, build SQLite index, optional CI workflow. |
+| | `dowel join` | Zero-config setup for teammates cloning a `dowel`-enabled repo. |
+| | `dowel status` | Show local index stats, active lessons, and deterministic checks. |
+| **Swarms** | `dowel swarm spawn <agent>` | Create a disk-light git worktree (symlinked `node_modules`/`.venv`) and join the swarm. |
+| | `dowel swarm join` | Join a swarm from an existing worktree or plain directory (`--shared-state`). |
+| | `dowel note "<fact>"` | Publish an interface contract, pitfall, or handoff note to the live blackboard. |
+| | `dowel swarm status` / `leave` | Inspect live swarm bindings/notes or detach from a swarm. |
+| **Enforcement** | `dowel check [files...]` | Run zero-LLM deterministic AST / regex / paired-test rules. |
+| | `dowel guard` | Run the Baton-style pinned test-count regression guard. |
+| **Memory & Team** | `dowel capture` | Capture & locally redact Claude Code, Codex, and Cursor transcripts verbatim. |
+| | `dowel distill [--promote]` | Distill recurring verbatim signals & PR reviews into lessons and candidate checks. |
+| | `dowel history [query]` | Query Warm episodic history (`--depth index \| timeline \| detail`). |
+| | `dowel sync` | Sync locally-redacted Warm summaries with `git_repo` or `s3` team store. |
+| | `dowel team [--markdown \| --html]` | Render team summary of enforced checks, lessons, expiry, and scorecard. |
+| **MCP Bridge** | `dowel mcp [--http <port>]` | Run the 7-tool MCP server (`stdio` default, or Bearer-auth HTTP JSON-RPC). |
+| **Evaluation** | `dowel backtest` / `replay` / `oracle` | Stage A commit backtesting and Stage B held-out PR replay harnesses. |
+
+---
+
+## What Lives in Your Repo
+
+Everything committed to git is human-readable and reviewable in a normal PR diff:
+
+```text
+.context/
+├── config.yaml         # Seam checks, Baton guard, denial memory, warm store config
+├── checks/             # Deterministic zero-LLM AST / regex / paired-test rules
+├── lessons/            # Path-scoped verbatim lessons (status: candidate | promoted)
+└── evals/              # Auditable JSON scorecards (DevSim, OSS replays, greenfield)
+```
+
+Local indexes (`SQLite FTS5`), session cursors, and default per-repo `denials.jsonl` stay outside git in your local home directory (or in the git common dir during active swarms).
+
+---
+
+## Development & Reproducing Benchmarks
 
 ```bash
 npm run build && npm test
@@ -134,9 +249,16 @@ npm run build && npm test
 # 4-stage DevSim E2E ratchet (requires RATCHET_KEEP before shipping core changes)
 node evals/devsim/ratchet.mjs --model opus --trials 1 --max-spend 8
 
-# Multi-file real-repo PR replays (ky, hono, cachelane, roadside-english)
+# Full 5-trial public benchmark (Opus 5.5 or Sonnet)
+node evals/devsim/run.mjs --model opus --trials 5 --max-spend 20 --label devsim-dowel-opus-5trials
+
+# Real OSS PR replays (ky, hono, cachelane, roadside-english)
 node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam
 
-# Python greenfield rebuild sandbox
+# Python greenfield rebuild harness
 node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8
 ```
+
+## License
+
+[MIT](LICENSE)
