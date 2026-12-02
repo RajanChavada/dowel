@@ -4,7 +4,7 @@
 
 [![Node >= 22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests: 131 passing](https://img.shields.io/badge/tests-131%20passing-brightgreen)](tests/)
+[![Tests: 132 passing](https://img.shields.io/badge/tests-132%20passing-brightgreen)](tests/)
 [![MCP: stdio + HTTP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-purple)](#agent--assistant-integrations)
 
 Like a wooden dowel pin joining two boards, **`dowel`** keeps parallel coding agents aligned at the seams before they merge—and enforces repo rules deterministically instead of hoping agents read prose.
@@ -14,9 +14,15 @@ Like a wooden dowel pin joining two boards, **`dowel`** keeps parallel coding ag
 - **Works across your stack** — Claude Code (native plugin + hooks), Codex CLI, Cursor, Nous Hermes, and cloud Grok Bot over MCP.
 
 ```bash
-npm install -g @rajanc/dowel  # installs `dowel` (and backwards-compatible alias `ctx`)
-dowel init --ci               # wires hooks, MCP config, .context/, and GitHub CI gate
+npm install -g github:RajanChavada/dowel   # or: npm install -g @rajanc/dowel
+dowel init --ci                            # wires hooks, MCP config, .context/, and GitHub CI gate
 ```
+
+### 30-Second Demo
+
+[![Watch the 30-second dowel launch demo](docs/assets/dowel-demo-poster.png)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)
+
+> **[Watch / download the full 30s 60fps demo (`docs/assets/dowel-launch.mp4`)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)** — Two Claude Code agents pass `tsc` separately, the merge breaks, then `dowel` catches the exact error with the peer's new type attached before the agent can say done.
 
 ---
 
@@ -70,16 +76,19 @@ Running multiple coding agents in parallel fails in four predictable ways:
 
 Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips transparently—full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
 
-![Parallel merges that compiled, without dowel and with dowel: merge typecheck 2/5 to 5/5, hidden E2E at merge 0/25 to 25/25, full sprint pass 1/5 to 5/5. Claude Opus 5.5, 5 paired runs.](docs/assets/dowel-benchmark-results.png)
+![Same sprint, 5 runs each way across Claude Opus 5.5 and Claude Sonnet](docs/assets/dowel-benchmark-results.png)
 
 <details>
-<summary><strong>Visual Guides: Guardrails &amp; How Benchmark Ratcheting Shaped dowel</strong></summary>
+<summary><strong>More Visuals: Real Open-Source PRs, How It Works &amp; Baton Test Guard</strong></summary>
 
-#### "Agents Can't Say Done Until It's True"
-![A terminal where dowel blocks an agent from finishing after it changed a test to it.skip: passing tests dropped 42 to 41, skipped rose 0 to 1](docs/assets/dowel-guardrails-overview.png)
+#### Tested on Real Open-Source PRs (Including What We Deleted)
+![dowel real open-source PR replays on sindresorhus/ky and honojs/hono #5512, plus deleted always-on prose memory and unproven Fable run](docs/assets/dowel-real-prs.png)
 
-#### How Eval-Driven Ratcheting Shaped `dowel` (v0 → Launch)
-![Four dowel features and the measured result that kept or killed each: always-on prose memory was killed; shared notes, the seam check and warm handoff were kept](docs/assets/dowel-benchmark-journey.png)
+#### How `dowel` Works (Before Any Agent Says Done)
+![How dowel coordinates parallel agents with dowel note and scratch-copy seam checks](docs/assets/dowel-how-it-works.png)
+
+#### Baton Test-Count Guard
+![A terminal where dowel blocks an agent from finishing after changing a test to it.skip: passing tests dropped 42 to 41, skipped rose 0 to 1](docs/assets/dowel-test-guard.png)
 
 </details>
 
