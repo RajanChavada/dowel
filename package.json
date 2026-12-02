@@ -1,6 +1,6 @@
 {
   "name": "@rajanc/dowel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Keep parallel coding agents aligned before they merge: seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
   "license": "MIT",
   "author": "Rajan Chavada",
@@ -39,8 +39,8 @@
     "commands"
   ],
   "bin": {
-    "dowel": "./dist/cli/index.js",
-    "ctx": "./dist/cli/index.js"
+    "dowel": "dist/cli/index.js",
+    "ctx": "dist/cli/index.js"
   },
   "exports": {
     ".": "./dist/index.js"
