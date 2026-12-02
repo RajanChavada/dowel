@@ -61,6 +61,22 @@ describe("seam errors: parsing and routing", () => {
     expect(message).toContain("4 | export const create = () => new Ky();");
   });
 
+  it("shows how the other agent now declares a type when a property on it is missing", () => {
+    const renameRoster: SwarmRoster = { agents: { data: { owns: ["src/types/"] }, api: { owns: ["src/api/"] } } };
+    const renameFiles: Record<string, string> = {
+      "src/types/order.ts": "export interface Order {\n  id: string;\n  amountCents: number;\n}\n",
+      "src/api/refund.ts": 'import type { Order } from "../types/order";\n\nexport function refundTotal(order: Order) {\n  return order.amount;\n}\n',
+    };
+    const tsc = "src/api/refund.ts(4,16): error TS2339: Property 'amount' does not exist on type 'Order'.";
+    const routed = routeSeamErrors(parseTypecheckErrors(tsc), renameRoster, "api", (f) => renameFiles[f] ?? null);
+    expect(routed[0].snippets).toEqual([
+      { file: "src/types/order.ts", owner: "data", lines: [1, 2, 3, 4].map((n) => ({ n, text: renameFiles["src/types/order.ts"].split("\n")[n - 1] })) },
+    ]);
+    expect(formatSeamRepair(routed)).toContain(
+      "  src/types/order.ts (owned by the data agent) currently reads:\n    1 | export interface Order {\n    2 |   id: string;\n    3 |   amountCents: number;\n    4 | }",
+    );
+  });
+
   it("routes nothing to an agent whose files compile", () => {
     const errors = parseTypecheckErrors("source/core/Ky.ts(1,1): error TS1: x");
     expect(routeSeamErrors(errors, roster, "api", readFile)).toEqual([]);

@@ -78,6 +78,9 @@ Every feature in `dowel` is kept or killed via paired A/B evaluations. We publis
 #### How `dowel` Benchmarks Parallel Agents (and Onboards New Repos)
 ![How dowel benchmarks parallel agents and onboards new repos](docs/assets/dowel-eval-methodology.png)
 
+#### All 3 Enforcement Pillars ("Agents Can't Say Done Until It's True")
+![dowel three enforcement pillars: seam checks, hint-free denial memory, and Baton test-count guard](docs/assets/dowel-guardrails-overview.png)
+
 #### How Eval-Driven Ratcheting Shaped `dowel` (v0 → Launch)
 ![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](docs/assets/dowel-benchmark-journey.png)
 
@@ -122,7 +125,7 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 npm install -g @rajanc/dowel
 
 # Or directly from GitHub:
-npm install -g github:RajanChavada/agent-context-layer
+npm install -g github:RajanChavada/dowel
 
 # Or from a local clone:
 npm install && npm run build && npm link

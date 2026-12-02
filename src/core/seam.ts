@@ -146,6 +146,45 @@ const SOURCE_REF = /([\w@./-]+\.[cm]?[jt]sx?)[(:](\d+)[,:]\d+/g; // a JS/TS file
 const PY_SOURCE_REF = /([\w./-]+\.py)[(:](\d+)/g; // a Python file position inside a follow-up line
 const MODULE_REF = /['"](\.{1,2}\/[^'"]+)['"]/g; // a relative JS/TS import the message names
 const PY_MODULE_REF = /(?:from|module(?: named)?)\s+['"]([a-zA-Z_][\w.]*)['"]/g; // e.g. from 'warrantgen.infer'
+const TYPE_REF = /(?:does not exist (?:on|in) type|required in type) '([A-Za-z_$][\w$]*)'/g; // the named type a property error is about
+const NAMED_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+const MAX_DECLARATION_LINES = 12;
+
+/** The relative module that `source` imports `name` from, read off its named imports. */
+function importSourceOf(source: string, name: string): string | null {
+  for (const m of source.matchAll(NAMED_IMPORT)) {
+    const names = m[1].split(",").map((part) => part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]);
+    if (names.includes(name)) return m[2];
+  }
+  return null;
+}
+
+/**
+ * The 1-based lines of `name`'s declaration, from its first line to its closing brace. A long
+ * declaration is cut to its first line plus the members that mention `hint` (the property the error names).
+ */
+function declarationLines(lines: string[], name: string, hint?: string): number[] {
+  const decl = new RegExp(`^\\s*(?:export\\s+)?(?:declare\\s+)?(?:interface|type|class|enum)\\s+${name.replace(/\$/g, "\\$")}\\b`);
+  const start = lines.findIndex((l) => decl.test(l));
+  if (start < 0) return [];
+  let depth = 0;
+  let opened = false;
+  let end = start;
+  for (let i = start; i < lines.length && i < start + 200; i++) {
+    for (const ch of lines[i]) {
+      if (ch === "{") {
+        depth++;
+        opened = true;
+      } else if (ch === "}") depth--;
+    }
+    end = i;
+    if (opened ? depth <= 0 : /;\s*$/.test(lines[i])) break;
+  }
+  const all = Array.from({ length: end - start + 1 }, (_, k) => start + 1 + k);
+  if (all.length <= MAX_DECLARATION_LINES) return all;
+  const related = hint ? all.slice(1).filter((n) => lines[n - 1].toLowerCase().includes(hint.toLowerCase())) : [];
+  return related.length > 0 ? [all[0], ...related].slice(0, MAX_DECLARATION_LINES) : all.slice(0, MAX_DECLARATION_LINES);
+}
 
 /** Up to two places in another agent's files that an error points at, showing peer signatures/exports. */
 function peerSnippets(error: SeamError, roster: SwarmRoster, agent: string, readFile: (file: string) => string | null): SeamSnippet[] {
@@ -174,6 +213,19 @@ function peerSnippets(error: SeamError, roster: SwarmRoster, agent: string, read
     const file = [base, `${stem}.ts`, `${stem}.tsx`, `${stem}/index.ts`].find((f) => readFile(f) !== null);
     // a module with a missing or renamed export: show what it does export
     if (file) add(file, (lines) => lines.flatMap((l, i) => (/^\s*export\b/.test(l) ? [i + 1] : [])).slice(0, 5));
+  }
+  // a property missing from (or required by) a type this file imports from a peer: show how the peer declares that type now
+  const ownSource = readFile(error.file);
+  if (ownSource !== null) {
+    const missing = /Property '([^']+)'/.exec(error.message)?.[1];
+    for (const m of error.message.matchAll(TYPE_REF)) {
+      const spec = importSourceOf(ownSource, m[1]);
+      if (!spec) continue;
+      const base = path.posix.join(path.posix.dirname(error.file), spec);
+      const stem = base.replace(/\.[cm]?js$/, "");
+      const file = [base, `${stem}.ts`, `${stem}.tsx`, `${stem}/index.ts`].find((f) => readFile(f) !== null);
+      if (file) add(file, (lines) => declarationLines(lines, m[1], missing));
+    }
   }
   for (const m of text.matchAll(PY_MODULE_REF)) {
     const dotted = m[1].replace(/\./g, "/");

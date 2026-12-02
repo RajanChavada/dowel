@@ -19,11 +19,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RajanChavada/agent-context-layer.git"
+    "url": "git+https://github.com/RajanChavada/dowel.git"
   },
-  "homepage": "https://github.com/RajanChavada/agent-context-layer#readme",
+  "homepage": "https://github.com/RajanChavada/dowel#readme",
   "bugs": {
-    "url": "https://github.com/RajanChavada/agent-context-layer/issues"
+    "url": "https://github.com/RajanChavada/dowel/issues"
   },
   "publishConfig": {
     "access": "public"
