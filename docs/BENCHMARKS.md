@@ -5,7 +5,7 @@
 
 We report **both wins and limitations/flips transparently**—including where a weaker model hit a single-agent logic ceiling and where single-trial OSS replays flipped.
 
-![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](assets/dowel-benchmark-results.png)
+![Parallel merges that compiled, without dowel and with dowel: merge typecheck 2/5 to 5/5, hidden E2E at merge 0/25 to 25/25, full sprint pass 1/5 to 5/5. Claude Opus 5.5, 5 paired runs.](assets/dowel-benchmark-results.png)
 
 ### How `dowel` Evaluates Parallel Agents &amp; Onboards New Repos
 
@@ -13,7 +13,7 @@ We report **both wins and limitations/flips transparently**—including where a 
 
 ### How Benchmark Ratcheting Shaped `dowel`
 
-![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](assets/dowel-benchmark-journey.png)
+![Four dowel features and the measured result that kept or killed each: always-on prose memory was killed; shared notes, the seam check and warm handoff were kept](assets/dowel-benchmark-journey.png)
 
 ---
 
