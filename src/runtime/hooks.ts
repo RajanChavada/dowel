@@ -145,7 +145,7 @@ function blockShellWorkaround(
   return {
     exitCode: 2,
     injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
-    stderr: `[context-layer] ${lines.join("\n")}\n`,
+    stderr: `[dowel] ${lines.join("\n")}\n`,
   };
 }
 
@@ -214,7 +214,7 @@ export async function handleClaudeHook(
     return {
       exitCode: 2,
       injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
-      stderr: `[context-layer] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
+      stderr: `[dowel] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
     };
   }
 
@@ -231,7 +231,7 @@ export async function handleClaudeHook(
       return {
         exitCode: 2,
         injected: { violations: violationIds, ...denialCounts(attempts) },
-        stderr: `[context-layer] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
+        stderr: `[dowel] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
       };
     }
 
@@ -241,7 +241,7 @@ export async function handleClaudeHook(
       return {
         exitCode: 2,
         injected: { hotNotes: hot.length },
-        stderr: `[context-layer] Other agents posted notes you have not seen. Check your work against them before finishing:\n${hot.join("\n")}\n`,
+        stderr: `[dowel] Other agents posted notes you have not seen. Check your work against them before finishing:\n${hot.join("\n")}\n`,
       };
     }
 

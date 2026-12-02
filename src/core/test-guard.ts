@@ -243,7 +243,7 @@ export function formatTestGuardFailure(result: TestGuardResult): string {
     ? `Baseline counts (${result.baseline.branch}): passed=${result.baseline.passed}, skipped=${result.baseline.skipped}`
     : "No prior baseline recorded.";
   return (
-    `[context-layer] Pinned test-count guard failed for \`${result.command}\`:\n` +
+    `[dowel] Pinned test-count guard failed for \`${result.command}\`:\n` +
     result.reasons.map((r) => `  - ${r}`).join("\n") +
     `\n  ${countLine}\n  ${baseLine}\n` +
     (result.outputTail ? `\nRecent output:\n${result.outputTail}\n` : "")

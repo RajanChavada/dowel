@@ -241,7 +241,7 @@ export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
   );
   const more = errors.length > max ? `\n(${errors.length - max} more error(s) not shown.)` : "";
   return (
-    "[context-layer] The work of all agents was merged and typechecked, and it does not compile in your files. " +
+    "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. " +
     "Fix only the errors below, in your own files, so they match what the other agents actually wrote " +
     "(shown under each error). Change nothing else. This is your one repair round.\n\n" +
     blocks.join("\n\n") +
