@@ -70,19 +70,16 @@ Running multiple coding agents in parallel fails in four predictable ways:
 
 Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips transparently—full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
 
-![dowel 5-trial benchmark results across Claude Opus 5.5, Claude Sonnet, and real open-source PR replays](docs/assets/dowel-benchmark-results.png)
+![Parallel merges that compiled, without dowel and with dowel: merge typecheck 2/5 to 5/5, hidden E2E at merge 0/25 to 25/25, full sprint pass 1/5 to 5/5. Claude Opus 5.5, 5 paired runs.](docs/assets/dowel-benchmark-results.png)
 
 <details>
-<summary><strong>Visual Guides: Eval Methodology &amp; How Benchmark Ratcheting Shaped dowel</strong></summary>
+<summary><strong>Visual Guides: Guardrails &amp; How Benchmark Ratcheting Shaped dowel</strong></summary>
 
-#### How `dowel` Benchmarks Parallel Agents (and Onboards New Repos)
-![How dowel benchmarks parallel agents and onboards new repos](docs/assets/dowel-eval-methodology.png)
-
-#### All 3 Enforcement Pillars ("Agents Can't Say Done Until It's True")
-![dowel three enforcement pillars: seam checks, hint-free denial memory, and Baton test-count guard](docs/assets/dowel-guardrails-overview.png)
+#### "Agents Can't Say Done Until It's True"
+![A terminal where dowel blocks an agent from finishing after it changed a test to it.skip: passing tests dropped 42 to 41, skipped rose 0 to 1](docs/assets/dowel-guardrails-overview.png)
 
 #### How Eval-Driven Ratcheting Shaped `dowel` (v0 → Launch)
-![How eval-driven pruning and benchmark ratcheting shaped dowel across 4 iterations](docs/assets/dowel-benchmark-journey.png)
+![Four dowel features and the measured result that kept or killed each: always-on prose memory was killed; shared notes, the seam check and warm handoff were kept](docs/assets/dowel-benchmark-journey.png)
 
 </details>
 
