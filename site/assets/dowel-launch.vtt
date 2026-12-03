@@ -1,0 +1,32 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:04.000
+The data agent renames Order.amount to amountCents.
+The API agent still uses amount. Each typecheck passes.
+
+00:00:04.000 --> 00:00:07.500
+The combined code fails to compile.
+The API still references the field that was renamed.
+
+00:00:07.500 --> 00:00:11.000
+With dowel, the data and API agents each own a folder.
+Both work in separate Git worktrees.
+
+00:00:11.000 --> 00:00:16.000
+Before the API agent finishes, the Stop hook
+checks a temporary copy of the combined code.
+
+00:00:16.000 --> 00:00:20.000
+Exit 2 blocks the finish. The error includes
+the relevant line from the data agent's type.
+
+00:00:20.000 --> 00:00:24.000
+The API agent changes amount to amountCents.
+The combined code now compiles.
+
+00:00:24.000 --> 00:00:27.500
+Opus 5.5, five pairs. Parallel merges that compiled:
+2/5 isolated, 5/5 with dowel.
+
+00:00:27.500 --> 00:00:30.000
+Follow the source install on this page for current steps.

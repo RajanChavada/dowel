@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guardrails | dowel</title>
+  <meta name="description" content="See how shadow-merge checks, test counts, denial memory, and local storage work.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./index.html">dowel</a>
+      <nav aria-label="Main navigation">
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./agents.html">Agent Guides</a>
+        <a href="./guardrails.html" aria-current="page">Guardrails</a>
+        <a href="./benchmarks.html">Benchmarks</a>
+      </nav>
+      <a class="source-link" href="https://github.com/RajanChavada/dowel">GitHub ↗</a>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <header class="page-head">
+      <p class="kicker">Guardrails</p>
+      <h1>What runs before an agent finishes</h1>
+      <p class="lede">dowel checks the handoff between agents, enforces repo rules, and watches for changes in how many tests pass or skip.</p>
+    </header>
+    <div class="docs">
+      <nav class="local-nav" aria-label="Guardrails on this page">
+        <strong>On this page</strong>
+        <a href="#seam-check">Seam check</a>
+        <a href="#test-guard">Baton test guard</a>
+        <a href="#denials">Denial memory</a>
+        <a href="#configuration">Configuration</a>
+        <a href="#privacy">Local data</a>
+      </nav>
+      <article class="content">
+        <section id="seam-check">
+          <h2>Shadow-merge seam check</h2>
+          <p>A seam is the interface between work owned by different agents. A type can change in one worktree while a caller still uses the old type in another.</p>
+          <ol>
+            <li><strong>Assign ownership.</strong> Give each agent file or folder prefixes with <code>--owns</code>. Use distinct prefixes and a trailing slash for folders.</li>
+            <li><strong>Post changed contracts.</strong> Use <code>dowel note "Order now exports amountCents in integer cents."</code> The blackboard is a shared note log. If an author posts several interface changes before a peer reads them, the peer receives only that author’s latest change.</li>
+            <li><strong>Wait for the first pass.</strong> On Claude Code’s <code>Stop</code> hook, dowel publishes a snapshot of that agent’s owned files and waits for peer snapshots. If the wait reaches <code>seam_wait_seconds</code>, the agent can stop without a seam check.</li>
+            <li><strong>Check a scratch copy.</strong> dowel overlays peer snapshots onto a temporary copy and runs the configured check there. The agents’ worktrees stay available for their own edits.</li>
+            <li><strong>Send each error to its owner.</strong> The agent receives errors in its own files, with a peer’s code snippet when dowel can locate a relevant declaration. A marker bounds the check to one repair round per agent in that swarm. A clean check spends $0 on model tokens.</li>
+          </ol>
+          <p>Supported diagnostics include TypeScript <code>tsc</code>, Python <code>mypy</code>, <code>pyright</code>, <code>ruff</code> error lines, and Python tracebacks. For monorepo commands such as <code>cd packages/api &amp;&amp; tsc --noEmit</code>, dowel looks up checkout-relative paths to route errors.</p>
+          <p>A public barrel is the module where consumers import a package’s exports. You can point dowel at a barrel like <code>src/index.ts</code> to catch newly added peer error classes missing a re-export. Extra commands can run smoke tests after the primary command passes.</p>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/src/core/seam.ts">Seam implementation</a> · <a href="./agents.html#claude-code">Set up a swarm</a></p>
+        </section>
+
+        <section id="test-guard">
+          <h2>Baton test-count guard</h2>
+          <p>Pin a test command and run <code>dowel guard</code> on a healthy suite. The first clean run with readable counts saves a local baseline for that branch and command. Later clean runs can raise the baseline. The guard rejects a failing command, a reported test failure, fewer passes, or more skips.</p>
+          <p>The guard reads summaries from <code>vitest</code>, <code>jest</code>, <code>pytest</code>, <code>ava</code>, and <code>node:test</code>. Make sure your reporter prints a count summary the guard recognizes. A command that exits zero without readable counts can pass, but it cannot establish or compare counts.</p>
+          <p>Run <code>dowel guard</code> in any terminal. Claude Code’s first <code>Stop</code> attempt also runs the guard when <code>guard.test_count_command</code> is set. The CLI returns <code>1</code> on a guard failure. The hook returns <code>2</code> to block the finish.</p>
+          <p class="refs"><a href="./quickstart.html">Try the guard</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/src/core/test-guard.ts">Test guard implementation</a></p>
+        </section>
+
+        <section id="denials">
+          <h2>Hint-free denial memory</h2>
+          <p><code>dowel check</code> runs rules from <code>.context/checks/</code>. Claude Code can enforce these rules during edits and at <code>Stop</code>. A hook’s <code>DENIED</code> line names the rule, file, line, and violation. Hooks omit the <code>Fix:</code> suggestion that can appear in a direct check.</p>
+          <p>In a swarm, agents share an append-only <code>denials.jsonl</code>. A second block for the same file and rule includes <code>REPEAT DENIAL</code> and the attempt count. dowel marks the entry resolved once it sees the rule pass on that file.</p>
+          <p><code>PreToolUse</code> looks for Bash writes to files with open denials. It recognizes <code>&gt;</code>, <code>&gt;&gt;</code>, <code>tee</code>, <code>sed -i</code>, <code>perl -i</code>, <code>cp</code> and <code>mv</code> destinations, and common writes in inline scripts. The scan covers recognizable paths and commands. The finish check still runs repo rules after edits made with other tools.</p>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/src/core/denials.ts">Denial ledger and shell scan</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/src/runtime/hooks.ts">Hook rules</a></p>
+        </section>
+
+        <section id="configuration">
+          <h2>Configuration</h2>
+          <p>Set the checks your repo needs in <code>.context/config.yaml</code>. Replace the example commands with ones that already work in your checkout.</p>
+          <pre><code>swarm:
+  seam_check_command: "npx --no-install tsc --noEmit --pretty false"
+  seam_extra_commands:
+    - "npm test -- tests/baseline.test.ts"
+  seam_check_barrel: "src/index.ts"
+  seam_wait_seconds: 300
+
+guard:
+  test_count_command: "npm test"
+  allow_test_count_drop: false
+  denial_memory:
+    enabled: true
+    block_shell_workarounds: true</code></pre>
+          <dl>
+            <dt><code>swarm.seam_check_command</code></dt><dd>Primary command in the scratch copy. Leave it unset to skip seam verification.</dd>
+            <dt><code>swarm.seam_extra_commands</code></dt><dd>Extra commands to run after the primary command passes. Defaults to an empty list.</dd>
+            <dt><code>swarm.seam_check_barrel</code></dt><dd>Optional path to the public entry point.</dd>
+            <dt><code>swarm.seam_wait_seconds</code></dt><dd>Maximum wait for peer snapshots. Defaults to 300 seconds.</dd>
+            <dt><code>guard.test_count_command</code></dt><dd>Optional pinned test command. Setting it enables the guard at <code>Stop</code>. The manual command can also use the repo’s <code>eval.test_command</code>.</dd>
+            <dt><code>guard.allow_test_count_drop</code></dt><dd>Allows changes in pass and skip counts. Defaults to <code>false</code>.</dd>
+            <dt><code>guard.denial_memory</code></dt><dd>Denial logging and shell-write detection both default to enabled.</dd>
+          </dl>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/src/core/config.ts">Config schema and defaults</a></p>
+        </section>
+
+        <section id="privacy">
+          <h2>What is stored where?</h2>
+          <dl>
+            <dt>In Git</dt><dd>Review and commit project config, invariants, checks, lessons, and shareable scorecards under <code>.context/</code>. Keep live swarm bindings and scratch data out of commits.</dd>
+            <dt>On your machine</dt><dd>The local full-text SQLite index (FTS5), redacted transcript records, cursors, and test baselines live under <code>~/.context/</code> by default. <code>denials.jsonl</code> lives there too, or in the swarm’s shared state. For linked worktrees, shared state lives in the common Git directory.</dd>
+            <dt>Before storage</dt><dd>Capture stores verbatim session text and runs secret redaction locally. Review any extracted material before sharing it.</dd>
+            <dt>Across the network</dt><dd>Default checks, capture, and local storage make zero cloud calls themselves. The test commands you configure can make their own calls. Remote MCP clients, explicit sync to Git or S3, and optional model providers can move data outside your machine.</dd>
+          </dl>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/src/capture/redact.ts">Local redaction patterns</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/src/core/store.ts">Storage adapters</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>dowel · Open source</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/RajanChavada/dowel/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/RajanChavada/dowel/issues">Issues</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

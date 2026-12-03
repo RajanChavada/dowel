@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent guides | dowel</title>
+  <meta name="description" content="Set up dowel in Claude Code, Codex CLI, Cursor, or Nous Hermes.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./index.html">dowel</a>
+      <nav aria-label="Main navigation">
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./agents.html" aria-current="page">Agent Guides</a>
+        <a href="./guardrails.html">Guardrails</a>
+        <a href="./benchmarks.html">Benchmarks</a>
+      </nav>
+      <a class="source-link" href="https://github.com/RajanChavada/dowel">GitHub ↗</a>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <header class="page-head">
+      <p class="kicker">Agent guides</p>
+      <h1>Connect your agent</h1>
+      <p class="lede">Give your agent access to dowel’s repo tools through the Model Context Protocol (MCP). Claude Code can also run dowel automatically when it edits or finishes.</p>
+    </header>
+    <div class="docs">
+      <nav class="local-nav" aria-label="Agent guides on this page">
+        <strong>On this page</strong>
+        <a href="#claude-code">Claude Code</a>
+        <a href="#codex-cli">Codex CLI</a>
+        <a href="#cursor">Cursor</a>
+        <a href="#nous-hermes">Nous Hermes</a>
+        <a href="#http">HTTP bridge</a>
+        <a href="#matrix">Capabilities</a>
+        <a href="#mcp-tools">MCP tools</a>
+      </nav>
+      <article class="content">
+        <section id="claude-code">
+          <h2>Claude Code</h2>
+          <p><a href="./index.html#install">Install dowel from source</a>, then choose one setup for Claude Code.</p>
+          <h3>Load the native plugin</h3>
+          <p>Run this from the project where your agent will work. Replace <code>/path/to/dowel</code> with the local source checkout. The plugin supplies hooks, the <code>dowel</code> MCP server, and the swarm skill. If the repo already has generated dowel hooks, use the repository setup below to avoid running both sets.</p>
+          <pre><code>claude --plugin-dir /path/to/dowel</code></pre>
+          <h3>Wire hooks into the repository</h3>
+          <p>Use this setup to put hooks in <code>.claude/settings.json</code>, the MCP server in <code>.mcp.json</code>, and project settings in <code>.context/</code>.</p>
+          <pre><code>dowel init --ci</code></pre>
+          <p class="notice"><strong>Check the generated workflow before enabling it.</strong> <code>--ci</code> writes <code>.github/workflows/context-gate.yml</code> with the older command <code>npx agent-context-layer check</code>. Point the workflow at the source-built <code>dowel</code> binary, and add <code>dowel guard</code> if you pin a test command. Run plain <code>dowel init</code> to skip the workflow.</p>
+          <p>Use one set of hooks per session to avoid duplicate checks. <code>ctx</code> and <code>dowel</code> are aliases for the same CLI. <code>dowel init</code> uses <code>ctx</code> in the generated files and names the MCP entry <code>context-layer</code>.</p>
+          <ul>
+            <li><code>PreToolUse</code> delivers new swarm notes and blocks recognized shell writes to open denials.</li>
+            <li><code>PostToolUse</code> checks the file changed by <code>Edit</code>, <code>Write</code>, or <code>MultiEdit</code>.</li>
+            <li><code>Stop</code> checks repo rules and runs configured seam and test checks. It can also capture the Claude Code transcript.</li>
+          </ul>
+          <p>Run <code>dowel capture --agent claude</code> to index transcripts from earlier sessions.</p>
+          <h3>Run agents together</h3>
+          <p>From a committed Git checkout, create linked worktrees and assign distinct ownership prefixes.</p>
+          <pre><code>dowel swarm spawn data --name sprint --owns src/types/
+dowel swarm spawn api --name sprint --owns src/api/</code></pre>
+          <p>If you already have separate working directories, run <code>join</code> in each. Use the same swarm name and absolute shared-state directory, and give each agent its own role and paths.</p>
+          <pre><code># In the data directory:
+dowel swarm join --name sprint --agent data --owns src/types/ --shared-state /tmp/dowel-sprint
+
+# In the API directory:
+dowel swarm join --name sprint --agent api --owns src/api/ --shared-state /tmp/dowel-sprint</code></pre>
+          <p>Start Claude Code in each directory with hooks enabled. Set <code>swarm.seam_check_command</code> in each repo config to enable the finish check. <a href="./guardrails.html#configuration">See the settings</a> or <a href="#mcp-tools">browse the seven MCP tools</a>.</p>
+        </section>
+
+        <section id="codex-cli">
+          <h2>Codex CLI</h2>
+          <p>Run these commands from your repo, then start or restart Codex CLI there. Use an absolute repo path if you start Codex from multiple projects.</p>
+          <pre><code>dowel init
+codex mcp add dowel -- dowel mcp --repo .
+dowel capture --agent codex</code></pre>
+          <p>Run <code>capture</code> after Codex has recorded a session. Ask Codex to use <code>context_pull</code> for relevant rules and <code>context_check</code> for a file check.</p>
+          <p>Put these commands in your workflow before completion. Pin a test command to make the guard consistent. Post a note only when the agent belongs to an active swarm.</p>
+          <pre><code>dowel check
+dowel guard
+dowel note "Order.amountCents is an integer in cents."</code></pre>
+          <p><code>dowel init</code> leaves Codex’s lifecycle hooks unconfigured. Run these checks explicitly in your workflow. Registering MCP gives Codex tools it can choose to call.</p>
+        </section>
+
+        <section id="cursor">
+          <h2>Cursor</h2>
+          <p>Run these commands from the folder you’ll open in Cursor. Creating <code>.cursor/</code> makes <code>dowel init</code> write the MCP config even on a machine where Cursor is new.</p>
+          <pre><code>mkdir -p .cursor
+dowel init</code></pre>
+          <p>Check for this entry in <code>.cursor/mcp.json</code>. Reload the workspace and enable the server in Cursor’s MCP settings. The <code>ctx</code> alias must be on Cursor’s executable path.</p>
+          <pre><code>{
+  "mcpServers": {
+    "context-layer": {
+      "command": "ctx",
+      "args": ["mcp", "--repo", "."]
+    }
+  }
+}</code></pre>
+          <p>After a session, capture the transcript. Add <code>dowel check</code> and <code>dowel guard</code> to your handoff checklist. The generated Cursor config connects MCP over standard input and output. It leaves automatic Stop blocking unconfigured.</p>
+          <pre><code>dowel capture --agent cursor
+dowel check
+dowel guard</code></pre>
+        </section>
+
+        <section id="nous-hermes">
+          <h2>Nous Hermes</h2>
+          <p>Initialize the repo first. Replace <code>/path/to/repo</code> with its absolute path and make sure Hermes can find <code>dowel</code> on its executable path.</p>
+          <pre><code>hermes mcp add dowel --command dowel --args mcp -r /path/to/repo
+hermes mcp test dowel</code></pre>
+          <p>Hermes connects over standard input and output. The setup above discovered and enabled all 7 tools in a local Hermes test. Ask Hermes to read repo rules or search captured history. It can post into a swarm already active in the target workspace. <a href="#mcp-tools">See all seven tools</a>.</p>
+        </section>
+
+        <section id="http">
+          <h2>HTTP bridge for remote assistants</h2>
+          <p>Run the bridge from the repo. Replace <code>&lt;token&gt;</code> with a strong, private token.</p>
+          <pre><code>DOWEL_MCP_TOKEN='&lt;token&gt;' dowel mcp --repo . --http 4318</code></pre>
+          <p>The bridge listens on <code>127.0.0.1</code> by default. Give your remote assistant a reachable HTTPS <code>/mcp</code> URL through a trusted proxy or tunnel and send <code>Authorization: Bearer &lt;token&gt;</code>. The bridge handles JSON-RPC requests with HTTP POST. Use it only with clients you trust to read your repo history and write candidate lessons or swarm notes.</p>
+        </section>
+
+        <section id="matrix">
+          <h2>Capabilities by agent</h2>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Agent capability comparison">
+            <table class="matrix">
+              <thead><tr><th scope="col">Agent</th><th scope="col">Automatic dowel hooks</th><th scope="col">MCP</th><th scope="col">Transcript capture</th><th scope="col">Worktrees / shared state</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Claude Code</th><td>Pre, Post, Stop</td><td>stdio</td><td>Stop or CLI</td><td>CLI setup, hooks run seam check</td></tr>
+                <tr><th scope="row">Codex CLI</th><td>No</td><td>stdio</td><td><code>--agent codex</code></td><td>CLI setup, manual checks</td></tr>
+                <tr><th scope="row">Cursor</th><td>No</td><td>stdio</td><td><code>--agent cursor</code></td><td>CLI setup, manual checks</td></tr>
+                <tr><th scope="row">Nous Hermes</th><td>No</td><td>stdio</td><td>No importer</td><td>Notes in an active swarm</td></tr>
+                <tr><th scope="row">HTTP bridge</th><td>No</td><td>HTTP</td><td>No importer</td><td>Notes in an active swarm</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small">Manual checks here mean <code>dowel check</code> and <code>dowel guard</code>. Seam verification runs from the Claude-compatible <code>Stop</code> hook.</p>
+        </section>
+
+        <section id="mcp-tools">
+          <h2>The seven MCP tools</h2>
+          <dl>
+            <dt><code>context_pull</code></dt><dd>Read repo invariants and path-specific lessons within a token limit.</dd>
+            <dt><code>context_history</code></dt><dd>Search locally redacted session history.</dd>
+            <dt><code>context_check</code></dt><dd>Run deterministic repo checks on demand.</dd>
+            <dt><code>context_denials</code></dt><dd>Read denials, repeats, and resolutions.</dd>
+            <dt><code>context_team</code></dt><dd>Read enforced checks, lessons, and the latest scorecard.</dd>
+            <dt><code>context_propose_lesson</code></dt><dd>Write a redacted candidate lesson for review.</dd>
+            <dt><code>context_post_note</code></dt><dd>Write a note to an active swarm.</dd>
+          </dl>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/src/runtime/mcp-server.ts">MCP tool definitions</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/src/cli/onboarding.ts">Generated setup</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>dowel · Open source</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/RajanChavada/dowel/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/RajanChavada/dowel/issues">Issues</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
