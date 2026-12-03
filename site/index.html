@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dowel | Local guardrails for coding agents</title>
+  <meta name="description" content="Catch broken interfaces, ignored rules, and skipped tests before coding agents finish.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./index.html" aria-current="page">dowel</a>
+      <nav aria-label="Main navigation">
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./agents.html">Agent Guides</a>
+        <a href="./guardrails.html">Guardrails</a>
+        <a href="./benchmarks.html">Benchmarks</a>
+      </nav>
+      <a class="source-link" href="https://github.com/RajanChavada/dowel">GitHub ↗</a>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <div>
+        <p class="kicker">Local guardrails for coding agents</p>
+        <h1 id="hero-title">Catch the break <em>before the merge.</em></h1>
+        <p class="lede">dowel runs local checks that catch broken interfaces, ignored rules, and skipped tests before coding agents finish.</p>
+        <div class="buttons">
+          <a class="button primary" href="./quickstart.html">Start the quickstart&nbsp; →</a>
+          <a class="button" href="#install">Install dowel</a>
+        </div>
+      </div>
+      <figure class="film">
+        <div class="film-player">
+          <div class="film-label"><span>Demo · Shadow-merge check</span><span>00:30</span></div>
+          <video controls playsinline preload="metadata" poster="./assets/dowel-demo-poster.png" aria-label="30-second dowel demo">
+            <source src="./assets/dowel-launch.mp4" type="video/mp4">
+            <track kind="captions" src="./assets/dowel-launch.vtt" srclang="en" label="English">
+            <a href="./assets/dowel-launch.mp4">Download the 30-second demo</a>.
+          </video>
+        </div>
+        <figcaption>Two agents pass their own typechecks. The combined code fails until the API agent uses the new field.</figcaption>
+        <details class="demo-captions">
+          <summary>Read the demo transcript</summary>
+          <p>The data agent renames <code>Order.amount</code> to <code>amountCents</code>. The API agent still calls <code>order.amount</code>. Both typechecks pass separately. The merge fails with <code>TS2339</code>.</p>
+          <p>dowel checks the combined files in a scratch copy at <code>Stop</code>. It blocks the API agent with exit code <code>2</code> and shows the new type. The API agent updates its own file. The merge now compiles.</p>
+          <p>The end card shows an older npm install step. Use the release install below.</p>
+        </details>
+      </figure>
+    </section>
+
+    <div class="home-lower">
+      <section class="panel install-panel" id="install">
+        <h2>Install dowel</h2>
+        <p class="small">Requires npm and Node.js 22.5.0 or newer.</p>
+        <pre><code>npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz</code></pre>
+        <p class="small"><code>npm install -g @rajanc/dowel</code> will work once npm finishes its review.</p>
+        <details>
+          <summary>Install from source</summary>
+          <pre><code>git clone https://github.com/RajanChavada/dowel.git &amp;&amp; cd dowel
+npm install &amp;&amp; npm run build &amp;&amp; npm link</code></pre>
+        </details>
+        <p><a href="./quickstart.html">Catch your first test regression →</a></p>
+      </section>
+
+      <section class="panel">
+        <h2>What dowel catches</h2>
+        <dl class="problem-grid">
+          <div><dt>Interface drift</dt><dd>Check both agents’ files together before the merge.</dd></div>
+          <div><dt>Ignored rules</dt><dd>Report rule violations and block common Bash writes to denied files.</dd></div>
+          <div><dt>Hidden test skips</dt><dd>Catch lost passing tests or new skips even when the suite exits cleanly.</dd></div>
+          <div><dt>Prompt overhead</dt><dd>Share changed contracts when peers need them. Clean passes use zero model tokens.</dd></div>
+        </dl>
+        <p>Working with one agent? Run <code>dowel guard</code> for test counts and <code>dowel check</code> for repo rules. <a href="./guardrails.html">See the guardrails</a>.</p>
+      </section>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>dowel · Open source</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/RajanChavada/dowel/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/RajanChavada/dowel/issues">Issues</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

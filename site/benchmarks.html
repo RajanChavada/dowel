@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmarks | dowel</title>
+  <meta name="description" content="Explore DevSim, open-source PR replay, and Python greenfield benchmark results.">
+  <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./benchmarks.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./index.html">dowel</a>
+      <nav aria-label="Main navigation">
+        <a href="./quickstart.html">Quickstart</a>
+        <a href="./agents.html">Agent Guides</a>
+        <a href="./guardrails.html">Guardrails</a>
+        <a href="./benchmarks.html" aria-current="page">Benchmarks</a>
+      </nav>
+      <a class="source-link" href="https://github.com/RajanChavada/dowel">GitHub ↗</a>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <header class="page-head">
+      <p class="kicker">Benchmarks</p>
+      <h1>What changed with dowel?</h1>
+      <p class="lede">Compare isolated agents with teams using shared notes and seam checks. See the raw runs and how to reproduce them.</p>
+    </header>
+    <div class="docs">
+      <nav class="local-nav" aria-label="Benchmarks on this page">
+        <strong>On this page</strong>
+        <a href="#devsim">DevSim results</a>
+        <a href="#replays">PR replays and Python</a>
+        <a href="#removed">Always-on prose</a>
+        <a href="#reproduce">Reproduce the runs</a>
+      </nav>
+      <article class="content">
+        <section id="devsim">
+          <h2>DevSim parallel sprint</h2>
+          <p>Three agents build a TypeScript feature. One receives a spec change mid-sprint. The harness merges the work, runs hidden end-to-end tests, and scores a handoff to a fresh agent.</p>
+          <div class="switch" role="group" aria-label="DevSim model" hidden>
+            <button type="button" aria-pressed="true" aria-controls="opus">Opus 5.5</button>
+            <button type="button" aria-pressed="false" aria-controls="sonnet">Sonnet</button>
+          </div>
+          <div class="score-panel" id="opus">
+            <h3>Claude Opus 5.5</h3>
+            <p data-report="24" class="small"><strong>5 paired trials</strong> · $11.15 total spend</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Opus DevSim results">
+              <table class="scoreboard">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Isolated</th><th scope="col">dowel</th><th scope="col">Change</th></tr></thead>
+                <tbody>
+                  <tr data-report="28"><th scope="row">Merge typecheck</th><td>2/5</td><td class="improved">5/5</td><td>+60 pts</td></tr>
+                  <tr data-report="29"><th scope="row">Hidden tests at merge</th><td>0/25</td><td class="improved">25/25</td><td>+100 pts</td></tr>
+                  <tr data-report="30"><th scope="row">Hidden tests after handoff</th><td>17/25</td><td class="improved">25/25</td><td>+32 pts</td></tr>
+                  <tr data-report="31"><th scope="row">Full sprint pass</th><td>1/5</td><td class="improved">5/5</td><td>+80 pts</td></tr>
+                  <tr data-report="32"><th scope="row">Baseline regressions</th><td>0</td><td>0</td><td>0</td></tr>
+                  <tr data-report="33"><th scope="row">Handoff time</th><td>77.2s</td><td class="improved">47.6s</td><td>-38.3%</td></tr>
+                  <tr data-report="34"><th scope="row">Parallel build time</th><td>80.4s</td><td>96.2s</td><td>+19.7%</td></tr>
+                  <tr data-report="35"><th scope="row">Mean cost per sprint</th><td>$1.06</td><td>$1.17</td><td>+$0.10</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L24-L39">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/devsim-scorecard.json">Raw DevSim scorecard</a></p>
+          </div>
+          <div class="score-panel" id="sonnet">
+            <h3>Claude Sonnet</h3>
+            <p data-report="43" class="small"><strong>5 paired trials</strong> · $4.01 total spend</p>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Sonnet DevSim results">
+              <table class="scoreboard">
+                <thead><tr><th scope="col">Metric</th><th scope="col">Isolated</th><th scope="col">dowel</th><th scope="col">Change</th></tr></thead>
+                <tbody>
+                  <tr data-report="47"><th scope="row">Merge typecheck</th><td>2/5</td><td class="improved">5/5</td><td>+60 pts</td></tr>
+                  <tr data-report="48"><th scope="row">Hidden tests at merge</th><td>0/25</td><td class="improved">5/25</td><td>+20 pts</td></tr>
+                  <tr data-report="49"><th scope="row">Hidden tests after handoff</th><td>5/25</td><td>5/25</td><td>0 pts</td></tr>
+                  <tr data-report="50"><th scope="row">Full sprint pass</th><td>0/5</td><td>0/5</td><td>0 pts</td></tr>
+                  <tr data-report="51"><th scope="row">Mean cost per sprint</th><td>$0.36</td><td>$0.44</td><td>+$0.08</td></tr>
+                  <tr data-report="57"><th scope="row">Parallel build time</th><td>30.0s</td><td>321.4s</td><td>See below</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="notice">Sonnet’s merges compiled with dowel, but endpoint logic bugs kept the final test count the same. The wait for peer snapshots also slowed the parallel stage.</p>
+            <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L43-L57">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/devsim-scorecard.json">Raw DevSim scorecard</a></p>
+          </div>
+        </section>
+
+        <section id="replays">
+          <h2>PR replays and Python rebuild</h2>
+          <p>Most replays compare isolated agents with agents using notes and a seam check. The Haiku replay also tests notes alone. Single pairs show what happened on that run.</p>
+          <div class="replays">
+            <article class="panel replay" data-report="67">
+              <h3>ky · Haiku 5.5</h3>
+              <p class="small">15 runs/arm</p>
+              <p>Typecheck went from <strong>15/15 → 10/15 → 15/15</strong>. Hidden tests went from <strong>44.6% → 76.2% → 76.3%</strong> (+31.7 pts with notes and the seam check).</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L67">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L655-L972">Raw scorecard</a></p>
+            </article>
+            <article class="panel replay" data-report="68">
+              <h3>ky #830 · Sonnet 5.5</h3>
+              <p>Merge typecheck went from <strong>3/7 → 4/5</strong>. Hidden tests went from <strong>55.4% → 95.3%</strong>. Merges that scored zero fell from <strong>3/7 → 0/5</strong>.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L68">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L1101-L1180">Raw scorecard</a></p>
+            </article>
+            <article class="panel replay" data-report="69">
+              <h3>hono #5512 · Sonnet and Opus</h3>
+              <p>Sonnet gained <strong>+33.3 pts</strong> on hidden tests, improving in <strong>3/3</strong> pairs. In one Opus pair, merge typecheck went from <strong>0/1 → 1/1</strong> and hidden tests went from <strong>10/25 → 13/25</strong>.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L69">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L1197-L1267">Sonnet scorecard</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/swarm-bench/results/real-hono/results-opus-goal-opus-v1.json">Opus raw runs</a></p>
+            </article>
+            <article class="panel replay" data-report="70">
+              <h3>Next.js App Router PR #4 · Opus</h3>
+              <p>One pair. The build went from <strong>0/1 → 1/1</strong> while hidden tests went from <strong>2/8 → 0/8</strong>. The test relied on internal names the agents never shared.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L70">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L1505-L1512">Raw scorecard</a></p>
+            </article>
+            <article class="panel replay" data-report="71">
+              <h3>CacheLane-Rajan #34 · Opus</h3>
+              <p>The TypeScript monorepo run was <strong>2.1× faster</strong> (<strong>294s → 140s</strong>) and cost <strong>-16.4%</strong>. Hidden tests stayed at <strong>0/4 → 0/4</strong>.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L71">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L1514-L1521">Raw scorecard</a></p>
+            </article>
+            <article class="panel replay" data-report="72">
+              <h3>warrantgen · Python rebuild</h3>
+              <p>The fixed API spec led to <strong>0 false holds</strong>. Cost rose <strong>+1.5%</strong>. End-to-end checks stayed at <strong>4/5 → 4/5</strong> and pytest moved from <strong>12/39 → 11/39</strong>.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L72">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/greenfield-scorecard.json">Raw Python scorecard</a></p>
+            </article>
+            <article class="panel replay" data-report="73">
+              <h3>ky #830 · Fable</h3>
+              <p>One pair. Hidden tests went from <strong>73/73 → 72/73</strong>. That result leaves a benefit for Fable unproven.</p>
+              <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L73">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L1402-L1476">Raw scorecard</a></p>
+            </article>
+          </div>
+        </section>
+
+        <section id="removed">
+          <h2>Why always-on prose was removed</h2>
+          <p data-report="79">The report summarizes <strong>18</strong> ky PR replays, with <strong>+15.8%</strong> token cost, <strong>0%</strong> hidden-test lift, and <strong>0/9</strong> review comments prevented. The raw scorecard records the cost and lift for measured subsets. dowel removed the prose injection and now delivers relevant contract notes.</p>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#L77-L80">Report</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json#L191-L255">Raw scorecard</a></p>
+        </section>
+
+        <section id="reproduce">
+          <h2>Reproduce the runs</h2>
+          <p>Run from the dowel source checkout with dependencies installed and Claude Code available. The listed model runs use paid calls. The spend limits below are inputs to the harness.</p>
+          <pre><code>npm run build &amp;&amp; npm test
+
+# Opus 5.5 DevSim
+node evals/devsim/run.mjs --model opus --trials 5 --max-spend 20 --label devsim-dowel-opus-5trials
+
+# Sonnet DevSim
+node evals/devsim/run.mjs --model sonnet --trials 5 --max-spend 15 --label devsim-dowel-sonnet-5trials
+
+# Published ky replay example
+node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam
+
+# Python rebuild
+node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8</code></pre>
+          <p>Before a PR replay, point the JSON config’s <code>repo</code>, <code>tmpDir</code>, <code>outDir</code>, and dependency paths at your own checkout and scratch directories. Keep its matching <code>.oracle.json</code> alongside the config. For the Python result, use the warrantgen source revision from the published experiment.</p>
+          <details>
+            <summary>Run the individual PR comparisons</summary>
+            <pre><code># ky, Haiku: five trials per PR in each arm
+node swarm-bench/real.mjs swarm-bench/real/ky.json run haiku 20 829,830,842 5 compare-haiku isolated,shared,seam
+
+# ky #830, Sonnet: the published comparison uses clean runs
+node swarm-bench/real.mjs swarm-bench/real/ky.json run sonnet 12 830 5 compare-sonnet isolated,seam
+
+# hono #5512, Sonnet and Opus
+node swarm-bench/real.mjs swarm-bench/real/hono.json run sonnet 10 5512 3 compare-sonnet isolated,seam
+node swarm-bench/real.mjs swarm-bench/real/hono.json run opus 8 5512 1 compare-opus isolated,seam
+
+# TypeScript monorepo
+node swarm-bench/real.mjs swarm-bench/real/cachelane.json run opus 8 34 1 compare-opus isolated,seam
+
+# Fable single pair
+node swarm-bench/real.mjs swarm-bench/real/ky.json run fable 8 830 1 compare-fable isolated,seam</code></pre>
+            <p>These commands run new comparisons. The Next.js result used a separate source checkout and the always-on prose experiment used a feature removed from this version. Use their linked scorecards to inspect those historical runs.</p>
+          </details>
+          <p class="refs"><a href="https://github.com/RajanChavada/dowel/blob/main/docs/BENCHMARKS.md#4-reproducing-these-benchmarks">Published commands</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/devsim-scorecard.json">DevSim JSON</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/scorecard.json">PR replay JSON</a> · <a href="https://github.com/RajanChavada/dowel/blob/main/.context/evals/greenfield-scorecard.json">Python JSON</a></p>
+        </section>
+      </article>
+    </div>
+  </main>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>dowel · Open source</span>
+      <nav aria-label="Project links">
+        <a href="https://github.com/RajanChavada/dowel/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/RajanChavada/dowel/issues">Issues</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
