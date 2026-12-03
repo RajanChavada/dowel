@@ -65,6 +65,7 @@ figcaption { margin-top: .8rem; color: var(--muted); font-size: .87rem; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: .72rem; padding: clamp(1.15rem, 2.7vw, 2rem); min-width: 0; }
 .panel h2 { margin-bottom: .65rem; }
 .install-panel { border-top: 3px solid var(--walnut); }
+.install-panel details { margin-bottom: 1rem; }
 .small, .refs { color: var(--muted); font-size: .9rem; }
 .problem-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 1rem 0 0; gap: 0 1rem; }
 .problem-grid div { border-top: 1px solid var(--border); padding-block: .85rem; }

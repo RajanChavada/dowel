@@ -188,9 +188,10 @@ function smokeQuickstart() {
   const draft = text('site/quickstart.html');
   const commands = [...draft.matchAll(/<code data-run>([\s\S]*?)<\/code>/g)].map(match => decodeCode(match[1]));
   const expected = name => decodeCode(draft.match(new RegExp(`<code id="${name}-output">([\\s\\S]*?)<\\/code>`))[1]);
+  const cli = resolve(process.env.DOWEL_BIN ?? join(root, 'dist/cli/index.js'));
   const scratch = mkdtempSync('/tmp/dowel-site-verify-');
   try {
-    symlinkSync(join(root, 'dist/cli/index.js'), join(scratch, 'dowel'));
+    symlinkSync(cli, join(scratch, 'dowel'));
     const started = performance.now();
     const result = spawnSync('bash', ['-c', commands.join('\n\n')], {
       cwd: scratch,
@@ -202,7 +203,7 @@ function smokeQuickstart() {
     assert.ifError(result.error);
     assert.equal(result.status, 0);
     const [initialization, agents, created, hooks, indexed, pass, exit, end] = result.stdout.split('\n');
-    assert.match(initialization, /^Initialized Agent Context Layer in \/(?:private\/)?tmp\/dowel-quickstart\.\w+$/);
+    assert.match(initialization, /^Initialized dowel in \/(?:private\/)?tmp\/dowel-quickstart\.\w+$/);
     assert.match(agents, /^  Detected agents : .+$/);
     assert.equal(created, '  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json');
     assert.equal(hooks, '  Hooks & MCP     : hooks=true, mcp=true');
@@ -212,7 +213,7 @@ function smokeQuickstart() {
     assert.equal(end, '');
     const repo = initialization.split(' in ')[1];
     try {
-      const manual = spawnSync(process.execPath, [join(root, 'dist/cli/index.js'), 'guard'], {
+      const manual = spawnSync(cli, ['guard'], {
         cwd: repo, env: { ...process.env, CTX_HOME: scratch, NODE_NO_WARNINGS: '1' }, encoding: 'utf8',
       });
       assert.equal(manual.status, 1);
@@ -221,7 +222,7 @@ function smokeQuickstart() {
       console.log([initialization, agents, created, hooks, indexed, pass].join('\n'));
       console.log(result.stderr + exit);
       console.log('Direct dowel guard: exit 1, same diagnosis');
-      console.log(`Quickstart with dowel already built: ${seconds.toFixed(2)}s`);
+      console.log(`Quickstart with dowel already installed: ${seconds.toFixed(2)}s`);
     } finally {
       rmSync(repo, { recursive: true });
     }

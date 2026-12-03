@@ -40,10 +40,14 @@
       <article class="content">
         <section id="install">
           <h2>1. Install dowel</h2>
-          <p>Use Node.js 22.5.0 or newer and run these commands in Bash or Zsh. If you already installed dowel, start at step 2.</p>
-          <pre><code>git clone https://github.com/RajanChavada/dowel.git &amp;&amp; cd dowel
+          <p>Use Node.js 22.5.0 or newer and run these commands in Bash or Zsh. If you already have dowel v0.1.2, start at step 2.</p>
+          <pre><code>npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz</code></pre>
+          <p class="small"><code>npm install -g @rajanc/dowel</code> will work once npm finishes its review.</p>
+          <details>
+            <summary>Install from source</summary>
+            <pre><code>git clone https://github.com/RajanChavada/dowel.git &amp;&amp; cd dowel
 npm install &amp;&amp; npm run build &amp;&amp; npm link</code></pre>
-          <p class="small">The npm scan is holding <code>@rajanc/dowel</code>. Installation time depends on your network.</p>
+          </details>
         </section>
 
         <section id="baseline">

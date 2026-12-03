@@ -15,18 +15,27 @@ Both throwaway prototypes ran in Chromium at 1440 × 900 and 390 × 844. They us
 
 The single-page sidebar wrapped into a sticky 85 px navigation strip on mobile. After a direct Cursor link, the next sections were Guardrails and Benchmarks. The multi-page version put Cursor on the agent guides page, next to the other agent guides. Its 85 px mobile header scrolled away. I shipped B because the landing route loads less HTML and a shared link keeps readers in the relevant guide.
 
-## Local checks
+## Local checks for v0.1.2
 
-`npm install && npm run build` succeeded. `npm run typecheck && npm test` passed with 132 tests in 21 files. The root package manifest and lockfile have no committed changes.
+The branch was rebased onto `cb1b96d`. `npm run build` and `npm run typecheck && npm test` passed with 133 tests in 21 files. The site commits change no root dependencies.
 
-I ran the quickstart’s tutorial blocks in a fresh temporary Git repo, with `dowel` on a temporary path pointing to the built CLI. The timer covers the tutorial after dowel was built. The source install is documented, and the coordinator’s restrictions kept the verification run from doing a global link.
+I installed the published tarball into a temporary npm prefix and confirmed that `dowel --version` printed `0.1.2`. The first download failed certificate validation. Using Node's system certificate store for the install command resolved it.
+
+```bash
+prefix=$(mktemp -d /tmp/dowel-site-release.XXXXXX)
+NODE_USE_SYSTEM_CA=1 npm install --prefix "$prefix" --global=false https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz
+"$prefix/node_modules/.bin/dowel" --version
+DOWEL_BIN="$prefix/node_modules/.bin/dowel" node site-preview/verify.mjs
+```
+
+I ran the tutorial blocks in a fresh temporary Git repo. The timer covers the tutorial after installation. This is the verifier's output.
 
 ```text
 /: HTTP 200 for entry + 12 files; 77 internal links checked, 0 broken links or anchors
 /dowel/: HTTP 200 for entry + 12 files; 77 internal links checked, 0 broken links or anchors
 Text checks: 9 files, 0 em dashes, 0 local paths, 0 private repo names
 Benchmark parity: PASS (24 report rows, all 3 scorecards; prose review denominator from report)
-Initialized Agent Context Layer in /private/tmp/dowel-quickstart.tZIiIR
+Initialized dowel in /private/tmp/dowel-quickstart.We4GGH
   Detected agents : claude-code, cursor, codex
   Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json
   Hooks & MCP     : hooks=true, mcp=true
@@ -44,10 +53,12 @@ Recent output:
 # skipped 1
 Exit code: 2
 Direct dowel guard: exit 1, same diagnosis
-Quickstart with dowel already built: 1.34s
+Quickstart with dowel already installed: 1.35s
 ```
 
-Run the validator again after a local build with `node site-preview/verify.mjs`. It serves both mount points, verifies all internal paths and anchors, checks the page’s benchmark numbers against the report and JSON, and executes the tutorial blocks from the HTML. The always-on prose summary’s review denominator comes from the report. The raw scorecard records the cost and hidden-test lift for measured subsets.
+The verifier serves both mount points, checks internal paths and anchors, compares the benchmark numbers with the report and scorecards, and runs the commands from the quickstart HTML. It uses the local build if you leave `DOWEL_BIN` unset. The always-on prose summary's review denominator comes from the report. The raw scorecard records the cost and lift for measured subsets.
+
+I also ran `dowel init --ci` in a separate throwaway repo. The release generated `dowel` hooks, the `dowel` MCP key in `.mcp.json` and `.cursor/mcp.json`, and `.github/workflows/dowel-gate.yml`. The generated workflow contains the release install command and `dowel check`. It includes `dowel guard` because the repo had a pinned test command.
 
 ## Browser proof
 

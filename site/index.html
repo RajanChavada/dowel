@@ -30,7 +30,7 @@
         <p class="lede">dowel runs local checks that catch broken interfaces, ignored rules, and skipped tests before coding agents finish.</p>
         <div class="buttons">
           <a class="button primary" href="./quickstart.html">Start the quickstart&nbsp; →</a>
-          <a class="button" href="#install">Install from source</a>
+          <a class="button" href="#install">Install dowel</a>
         </div>
       </div>
       <figure class="film">
@@ -47,18 +47,22 @@
           <summary>Read the demo transcript</summary>
           <p>The data agent renames <code>Order.amount</code> to <code>amountCents</code>. The API agent still calls <code>order.amount</code>. Both typechecks pass separately. The merge fails with <code>TS2339</code>.</p>
           <p>dowel checks the combined files in a scratch copy at <code>Stop</code>. It blocks the API agent with exit code <code>2</code> and shows the new type. The API agent updates its own file. The merge now compiles.</p>
-          <p>The end card shows an older npm install step. Use the source install below.</p>
+          <p>The end card shows an older npm install step. Use the release install below.</p>
         </details>
       </figure>
     </section>
 
     <div class="home-lower">
       <section class="panel install-panel" id="install">
-        <h2>Install from source</h2>
-        <p class="small">Requires Git, npm, and Node.js 22.5.0 or newer.</p>
-        <pre><code>git clone https://github.com/RajanChavada/dowel.git &amp;&amp; cd dowel
+        <h2>Install dowel</h2>
+        <p class="small">Requires npm and Node.js 22.5.0 or newer.</p>
+        <pre><code>npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz</code></pre>
+        <p class="small"><code>npm install -g @rajanc/dowel</code> will work once npm finishes its review.</p>
+        <details>
+          <summary>Install from source</summary>
+          <pre><code>git clone https://github.com/RajanChavada/dowel.git &amp;&amp; cd dowel
 npm install &amp;&amp; npm run build &amp;&amp; npm link</code></pre>
-        <p class="small">As of December 3, 2026, npm’s automated scan is holding <code>@rajanc/dowel</code>. There is no installable npm version or GitHub Release. The direct global install from GitHub fails on npm 11.</p>
+        </details>
         <p><a href="./quickstart.html">Catch your first test regression →</a></p>
       </section>
 
