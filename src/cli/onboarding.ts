@@ -14,6 +14,10 @@ import { ContextIndexDb } from "../core/index-db.js";
 import { getAlwaysPath, getLessonsDir } from "../core/lessons.js";
 import { getChecksDir } from "../engine/check-generator.js";
 import { getScorecardPath } from "../eval/replay.js";
+import { VERSION } from "../version.js";
+
+// Written by releases before the rename; still honoured so re-running init adds no duplicates.
+const LEGACY_MCP_KEY = "context-layer";
 
 export interface OnboardingReport {
   repoRoot: string;
@@ -80,7 +84,8 @@ function mergeClaudeHooks(repoRoot: string, ctxBin: string): boolean {
   const hooks = (existing.hooks as Record<string, unknown[]>) ?? {};
   const ensureHook = (event: string, matcher: string | undefined, command: string): void => {
     const arr = Array.isArray(hooks[event]) ? [...hooks[event]] : [];
-    const already = JSON.stringify(arr).includes(command);
+    const existingHooks = JSON.stringify(arr);
+    const already = existingHooks.includes(command) || existingHooks.includes(command.replace(`${ctxBin} `, "ctx "));
     if (!already) {
       const entry: Record<string, unknown> = {
         hooks: [{ type: "command", command }],
@@ -111,8 +116,8 @@ function mergeMcpJson(repoRoot: string, ctxBin: string): boolean {
     }
   }
   const servers = (existing.mcpServers as Record<string, unknown>) ?? {};
-  if (!servers["context-layer"]) {
-    servers["context-layer"] = {
+  if (!servers["dowel"] && !servers[LEGACY_MCP_KEY]) {
+    servers["dowel"] = {
       command: ctxBin,
       args: ["mcp", "--repo", "."],
     };
@@ -127,7 +132,7 @@ export async function initRepository(
   options: { withCi?: boolean; ctxBin?: string; provider?: ContextConfig["llm"]["provider"] } = {},
 ): Promise<OnboardingReport> {
   const absRoot = path.resolve(repoRoot);
-  const ctxBin = options.ctxBin ?? "ctx";
+  const ctxBin = options.ctxBin ?? "dowel";
   const filesCreated: string[] = [];
 
   const ctxDir = getContextDir(absRoot);
@@ -174,7 +179,7 @@ export async function initRepository(
   }
 
   if (options.withCi) {
-    const wfPath = path.join(absRoot, ".github", "workflows", "context-gate.yml");
+    const wfPath = path.join(absRoot, ".github", "workflows", "dowel-gate.yml");
     if (!fs.existsSync(wfPath)) {
       fs.mkdirSync(path.dirname(wfPath), { recursive: true });
       const steps = [
@@ -182,15 +187,16 @@ export async function initRepository(
         "      - uses: actions/setup-node@v4",
         "        with:",
         "          node-version: '24'",
-        "      - run: npx agent-context-layer check",
+        `      - run: npm install -g https://github.com/RajanChavada/dowel/releases/download/v${VERSION}/rajanc-dowel-${VERSION}.tgz`,
+        "      - run: dowel check",
       ];
       if (config.guard.test_count_command) {
-        steps.push("      - run: npx agent-context-layer guard");
+        steps.push("      - run: dowel guard");
       }
       fs.writeFileSync(
         wfPath,
         [
-          "name: Context Enforcement Gate",
+          "name: dowel gate",
           "on: [pull_request]",
           "jobs:",
           "  checks:",
@@ -222,8 +228,8 @@ export async function initRepository(
       }
     }
     const servers = (existing.mcpServers as Record<string, unknown>) ?? {};
-    if (!servers["context-layer"]) {
-      servers["context-layer"] = { command: ctxBin, args: ["mcp", "--repo", "."] };
+    if (!servers["dowel"] && !servers[LEGACY_MCP_KEY]) {
+      servers["dowel"] = { command: ctxBin, args: ["mcp", "--repo", "."] };
       existing.mcpServers = servers;
       fs.writeFileSync(cursorMcpPath, JSON.stringify(existing, null, 2) + "\n", "utf8");
     }
@@ -255,10 +261,10 @@ export async function joinRepository(
   const absRoot = path.resolve(repoRoot);
   const configPath = getConfigPath(absRoot);
   if (!fs.existsSync(configPath)) {
-    throw new Error(`No ${configPath} found. Run "ctx init" first to onboard this repository.`);
+    throw new Error(`No ${configPath} found. Run "dowel init" first to onboard this repository.`);
   }
   const config = loadConfig(absRoot);
-  const ctxBin = options.ctxBin ?? "ctx";
+  const ctxBin = options.ctxBin ?? "dowel";
   const hooksConfigured = mergeClaudeHooks(absRoot, ctxBin);
   const mcpConfigured = mergeMcpJson(absRoot, ctxBin);
 

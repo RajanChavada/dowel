@@ -14,6 +14,7 @@ import { resolveSwarmContext } from "../core/worktree-swarm.js";
 import { redactSecrets } from "../capture/redact.js";
 import { runRepoChecks } from "../engine/check-runner.js";
 import { assembleJitContext } from "./router.js";
+import { VERSION } from "../version.js";
 
 export interface McpToolSpec {
   name: string;
@@ -353,7 +354,7 @@ export function buildContextMcpTools(repoRoot: string): McpToolSpec[] {
 export function createContextMcpServer(repoRoot: string): McpServer {
   const server = new McpServer({
     name: "dowel",
-    version: "0.1.0",
+    version: VERSION,
   });
 
   const tools = buildContextMcpTools(repoRoot);
@@ -506,7 +507,7 @@ export async function startMcpHttpServer(options: {
       sendJson(res, 200, {
         ok: true,
         name: "dowel",
-        version: "0.1.0",
+        version: VERSION,
         repo: cfg.repo,
         tools: tools.map((t) => t.name),
       });
@@ -534,7 +535,7 @@ export async function startMcpHttpServer(options: {
             result: {
               protocolVersion: "2024-11-05",
               capabilities: { tools: {} },
-              serverInfo: { name: "dowel", version: "0.1.0" },
+              serverInfo: { name: "dowel", version: VERSION },
             },
           });
           return;

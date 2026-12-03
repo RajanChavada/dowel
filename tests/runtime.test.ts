@@ -28,6 +28,32 @@ describe("onboarding, Claude Code hooks, and end-to-end flow", () => {
     fs.rmSync(tmpHome, { recursive: true, force: true });
   });
 
+  it("writes dowel hooks and MCP key, and adds no duplicates to a repo set up before the rename", async () => {
+    await initRepository(tmpRepo);
+    const fresh = JSON.parse(fs.readFileSync(path.join(tmpRepo, ".claude", "settings.json"), "utf8"));
+    expect(JSON.stringify(fresh.hooks.Stop)).toContain("dowel hook stop");
+    expect(Object.keys(JSON.parse(fs.readFileSync(path.join(tmpRepo, ".mcp.json"), "utf8")).mcpServers)).toEqual(["dowel"]);
+
+    const legacyRepo = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-e2e-legacy-"));
+    try {
+      fs.mkdirSync(path.join(legacyRepo, ".claude"), { recursive: true });
+      const stop = [{ hooks: [{ type: "command", command: "ctx hook stop" }] }];
+      fs.writeFileSync(path.join(legacyRepo, ".claude", "settings.json"), JSON.stringify({ hooks: { Stop: stop } }), "utf8");
+      fs.writeFileSync(
+        path.join(legacyRepo, ".mcp.json"),
+        JSON.stringify({ mcpServers: { "context-layer": { command: "ctx", args: ["mcp", "--repo", "."] } } }),
+        "utf8",
+      );
+
+      await initRepository(legacyRepo);
+      const settings = JSON.parse(fs.readFileSync(path.join(legacyRepo, ".claude", "settings.json"), "utf8"));
+      expect(settings.hooks.Stop).toEqual(stop);
+      expect(Object.keys(JSON.parse(fs.readFileSync(path.join(legacyRepo, ".mcp.json"), "utf8")).mcpServers)).toEqual(["context-layer"]);
+    } finally {
+      fs.rmSync(legacyRepo, { recursive: true, force: true });
+    }
+  });
+
   it("initializes repo, preserves existing .claude settings, injects nothing before a tool call, and catches PostToolUse violations", async () => {
     // Existing custom setting should be preserved by ctx init
     fs.mkdirSync(path.join(tmpRepo, ".claude"), { recursive: true });
@@ -40,7 +66,7 @@ describe("onboarding, Claude Code hooks, and end-to-end flow", () => {
     const initRep = await initRepository(tmpRepo, { withCi: true });
     expect(initRep.hooksConfigured).toBe(true);
     expect(initRep.mcpConfigured).toBe(true);
-    expect(fs.existsSync(path.join(tmpRepo, ".github", "workflows", "context-gate.yml"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpRepo, ".github", "workflows", "dowel-gate.yml"))).toBe(true);
 
     const settings = JSON.parse(fs.readFileSync(path.join(tmpRepo, ".claude", "settings.json"), "utf8"));
     expect(settings.customKey).toBe("keep-me");

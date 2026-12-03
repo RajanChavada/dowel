@@ -197,8 +197,10 @@ describe("Company Track: GitRepoWarmStore, S3WarmStore, Team View, and upgraded 
     expect(renderTeamReportMarkdown(report)).toContain("| `no-raw-console` |");
     expect(renderTeamReportHtml(report)).toContain("<!doctype html>");
 
-    const ciYaml = fs.readFileSync(path.join(repo, ".github", "workflows", "context-gate.yml"), "utf8");
-    expect(ciYaml).toContain("npx agent-context-layer check");
-    expect(ciYaml).toContain("npx agent-context-layer guard");
+    const ciYaml = fs.readFileSync(path.join(repo, ".github", "workflows", "dowel-gate.yml"), "utf8");
+    expect(ciYaml).toMatch(/npm install -g https:\/\/github\.com\/RajanChavada\/dowel\/releases\/download\/v\d+\.\d+\.\d+\/rajanc-dowel-\d+\.\d+\.\d+\.tgz/);
+    expect(ciYaml).toContain("- run: dowel check");
+    expect(ciYaml).toContain("- run: dowel guard");
+    expect(ciYaml).not.toContain("npx");
   });
 });

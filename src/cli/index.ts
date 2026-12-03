@@ -36,23 +36,24 @@ import { runContinuousImprovementLoop } from "../eval/improve-loop.js";
 import { ClaudeHookPayload, handleClaudeHook, logHookEvent } from "../runtime/hooks.js";
 import { startMcpHttpServer, startMcpStdioServer } from "../runtime/mcp-server.js";
 import { initRepository, joinRepository } from "./onboarding.js";
+import { VERSION } from "../version.js";
 
 const program = new Command();
 
 program
   .name("dowel")
   .description("Keep parallel coding agents aligned before they merge — seam checks, Baton test-count guards, enforced rules & shared MCP memory (alias: ctx)")
-  .version("0.1.0");
+  .version(VERSION);
 
 program
   .command("init")
   .description("Onboard a repository: scaffold .context/, wire agent hooks & MCP, build local SQLite index")
   .option("-r, --repo <path>", "Repository path", ".")
-  .option("--ci", "Also create .github/workflows/context-gate.yml", false)
+  .option("--ci", "Also create .github/workflows/dowel-gate.yml", false)
   .option("--provider <provider>", "LLM provider: none | api | claude-cli | codex-cli", "none")
   .action(async (opts) => {
     const rep = await initRepository(opts.repo, { withCi: opts.ci, provider: opts.provider });
-    console.log(`Initialized Agent Context Layer in ${rep.repoRoot}`);
+    console.log(`Initialized dowel in ${rep.repoRoot}`);
     console.log(`  Detected agents : ${rep.detectedAgents.join(", ") || "none"}`);
     console.log(`  Files created   : ${rep.filesCreated.join(", ") || "(existing)"}`);
     console.log(`  Hooks & MCP     : hooks=${rep.hooksConfigured}, mcp=${rep.mcpConfigured}`);
@@ -65,7 +66,7 @@ program
   .option("-r, --repo <path>", "Repository path", ".")
   .action(async (opts) => {
     const rep = await joinRepository(opts.repo);
-    console.log(`Joined Agent Context Layer for ${rep.repoRoot}`);
+    console.log(`Joined dowel for ${rep.repoRoot}`);
     console.log(`  Hooks & MCP wired; indexed ${rep.indexedLessons} lessons and ${rep.indexedSummaries} summaries.`);
   });
 
@@ -482,7 +483,7 @@ program
     const repoRoot = path.resolve(opts.repo);
     const swarmCtx = resolveSwarmContext(repoRoot);
     const file = swarmCtx.blackboardPath;
-    if (!file) throw new Error("No active swarm found (set CTX_BLACKBOARD or run `ctx swarm join`).");
+    if (!file) throw new Error("No active swarm found (set CTX_BLACKBOARD or run `dowel swarm join`).");
     if (!["claim", "interface_change", "pitfall", "handoff"].includes(opts.kind)) throw new Error(`Unknown kind: ${opts.kind}`);
     const ttlMs = loadConfig(repoRoot).storage.hot_blackboard.default_ttl_minutes * 60_000;
     const note = await new FileHotBlackboard(file).publish({
@@ -556,7 +557,7 @@ swarmCmd
     console.log(`Git Worktrees (${worktrees.length}):`);
     for (const wt of worktrees) console.log(`  - ${wt.path} (${wt.branch ?? "detached"})`);
     if (!binding) {
-      console.log("Active Swarm: none (run `ctx swarm join --name <id> --agent <role> --owns <paths...>`).");
+      console.log("Active Swarm: none (run `dowel swarm join --name <id> --agent <role> --owns <paths...>`).");
       return;
     }
     const notes = fs.existsSync(binding.blackboardPath)
@@ -685,7 +686,7 @@ program
       await db.syncFromDisk(repoRoot, config);
       const stats = db.getStats();
       const checks = loadAllChecks(repoRoot);
-      console.log(`Agent Context Layer Status (${config.repo})`);
+      console.log(`dowel Status (${config.repo})`);
       console.log(`  Lessons   : ${stats.lessons} total (${stats.activeLessons} active, ${stats.promotedLessons} promoted)`);
       console.log(`  Checks    : ${checks.length} deterministic checks`);
       console.log(`  Summaries : ${stats.summaries} Warm episodic summaries indexed`);
@@ -696,6 +697,6 @@ program
   });
 
 program.parseAsync(process.argv).catch((err) => {
-  console.error(`[ctx] Error: ${err instanceof Error ? err.message : String(err)}`);
+  console.error(`[dowel] Error: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
 });

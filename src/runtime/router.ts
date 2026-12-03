@@ -88,7 +88,7 @@ export async function assembleJitContext(options: {
   }
 
   const formattedText = lines.length > 0
-    ? `[context-layer: matched ${matchedLessons.length} lesson(s) for ${relPaths.join(", ")}]\n${lines.join("\n")}`
+    ? `[dowel: matched ${matchedLessons.length} lesson(s) for ${relPaths.join(", ")}]\n${lines.join("\n")}`
     : "";
 
   return {

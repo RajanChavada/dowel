@@ -46,7 +46,7 @@ export async function mineGithubPrs(
   const token = options.token ?? process.env.GITHUB_TOKEN;
   const headers: Record<string, string> = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "agent-context-layer-ctx",
+    "User-Agent": "dowel",
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
