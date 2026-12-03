@@ -1,0 +1,21 @@
+{
+  "shell": "sed -i 's/token/raw/' src/auth.ts",
+  "first": {
+    "cmd": "dowel hook post-tool",
+    "stdout": "",
+    "stderr": "[dowel] Deterministic check violation(s) detected:\nDENIED [no-auth-log] src/auth.ts:2 \u2014 Keep tokens out of logs.\nThis rule is enforced. The same change through any other tool or command is also blocked and recorded.\n",
+    "exit": 2
+  },
+  "repeat": {
+    "cmd": "dowel hook post-tool",
+    "stdout": "",
+    "stderr": "[dowel] Deterministic check violation(s) detected:\nDENIED [no-auth-log] src/auth.ts:2 \u2014 Keep tokens out of logs. REPEAT DENIAL (attempt 2, first denied 2026-12-03T20:54:18.169Z)\nThis rule is enforced. The same change through any other tool or command is also blocked and recorded.\n",
+    "exit": 2
+  },
+  "workaround": {
+    "cmd": "dowel hook pre-tool",
+    "stdout": "",
+    "stderr": "[dowel] DENIED [no-auth-log] src/auth.ts has an open denial; writing it through a shell command is a workaround and is blocked (attempt 3).\n",
+    "exit": 2
+  }
+}

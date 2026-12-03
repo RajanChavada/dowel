@@ -1,0 +1,43 @@
+{
+  "name": "dowel-launch-video",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Remotion source for the dowel launch film and social cards. Not part of the published npm package.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts DowelLaunch out/dowel-launch.mp4",
+    "stills": "bash scripts/stills.sh",
+    "qa": "node scripts/qa-stills.mjs",
+    "sfx": "node scripts/make-sfx.mjs",
+    "typecheck": "tsc --noEmit",
+    "render:chunks": "bash scripts/render-chunks.sh",
+    "social": "bash scripts/social.sh",
+    "render:typewriter": "remotion render src/index.ts DowelLaunchTypewriter out/dowel-launch-typewriter.mp4",
+    "render:typewriter-moving": "remotion render src/index.ts DowelLaunchTypewriterMoving out/dowel-launch-typewriter-moving.mp4",
+    "render:long": "remotion render src/index.ts DowelLaunchLong out/dowel-launch-long.mp4",
+    "render:typewriter-long": "remotion render src/index.ts DowelLaunchTypewriterLong out/dowel-launch-typewriter-long.mp4",
+    "render:typewriter-moving-long": "remotion render src/index.ts DowelLaunchTypewriterMovingLong out/dowel-launch-typewriter-moving-long.mp4"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.548",
+    "@remotion/cli": "4.0.548",
+    "@remotion/fonts": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "@remotion/media": "4.0.548",
+    "@remotion/motion-blur": "4.0.548",
+    "@remotion/noise": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "node-releases": "2.0.65",
+    "electron-to-chromium": "1.5.493"
+  }
+}

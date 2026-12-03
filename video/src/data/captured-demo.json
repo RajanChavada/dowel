@@ -1,0 +1,151 @@
+{
+  "capturedAt": "2026-12-02T03:21:05.415Z",
+  "tools": {
+    "node": "v22.23.5",
+    "git": "git version 2.34.1",
+    "typescript": "Version 5.9.3",
+    "dowel": "0.1.0"
+  },
+  "seamCommand": "npx tsc --noEmit --pretty false",
+  "files": {
+    "orderBefore": "export interface Order {\n  id: string;\n  amount: number;\n}\n",
+    "orderAfter": "export interface Order {\n  id: string;\n  amountCents: number;\n}\n",
+    "refundBroken": "import type { Order } from \"../types/order\";\n\nexport function refundTotal(order: Order) {\n  return order.amount;\n}\n",
+    "refundFixed": "import type { Order } from \"../types/order\";\n\nexport function refundTotal(order: Order) {\n  return order.amountCents;\n}\n"
+  },
+  "without": {
+    "dataDiff": {
+      "cmd": "git diff",
+      "cwd": "without",
+      "stdout": "diff --git a/src/types/order.ts b/src/types/order.ts\nindex 96e2e1f..566e15e 100644\n--- a/src/types/order.ts\n+++ b/src/types/order.ts\n@@ -1,4 +1,4 @@\n export interface Order {\n   id: string;\n-  amount: number;\n+  amountCents: number;\n }\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "dataLocal": {
+      "cmd": "npx tsc --noEmit",
+      "cwd": "without",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "apiDiff": {
+      "cmd": "git diff --cached",
+      "cwd": "without",
+      "stdout": "diff --git a/src/api/refund.ts b/src/api/refund.ts\nnew file mode 100644\nindex 0000000..84e8867\n--- /dev/null\n+++ b/src/api/refund.ts\n@@ -0,0 +1,5 @@\n+import type { Order } from \"../types/order\";\n+\n+export function refundTotal(order: Order) {\n+  return order.amount;\n+}\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "apiLocal": {
+      "cmd": "npx tsc --noEmit",
+      "cwd": "without",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "merge": {
+      "cmd": "git merge agent/data agent/api && npx tsc --noEmit",
+      "cwd": "without",
+      "stdout": "Fast-forwarding to: agent/data\nTrying simple merge with agent/api\nMerge made by the 'octopus' strategy.\n src/api/refund.ts  | 5 +++++\n src/types/order.ts | 2 +-\n 2 files changed, 6 insertions(+), 1 deletion(-)\n create mode 100644 src/api/refund.ts\nsrc/api/refund.ts(4,16): error TS2339: Property 'amount' does not exist on type 'Order'.\n",
+      "stderr": "",
+      "exit": 2
+    }
+  },
+  "withDowel": {
+    "init": {
+      "cmd": "dowel init",
+      "cwd": "refunds",
+      "stdout": "Initialized Agent Context Layer in /tmp/dowel-demo-run/refunds\n  Detected agents : none\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries\n",
+      "stderr": "(node:155) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 0
+    },
+    "configLine": "swarm.seam_check_command: npx tsc --noEmit --pretty false",
+    "spawnData": {
+      "cmd": "dowel swarm spawn data --name refunds \\\n    --owns src/types/ --branch agent/data",
+      "cwd": "refunds",
+      "stdout": "Spawned disk-light worktree for \"data\" at /tmp/dowel-demo-run/refunds-refunds-data (branch agent/data)\n  Symlinked deps : node_modules\n  Blackboard     : /tmp/dowel-demo-run/refunds/.git/ctx-swarm/refunds/blackboard.jsonl\n",
+      "stderr": "(node:166) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 0
+    },
+    "spawnApi": {
+      "cmd": "dowel swarm spawn api --name refunds \\\n    --owns src/api/ --branch agent/api",
+      "cwd": "refunds",
+      "stdout": "Spawned disk-light worktree for \"api\" at /tmp/dowel-demo-run/refunds-refunds-api (branch agent/api)\n  Symlinked deps : node_modules\n  Blackboard     : /tmp/dowel-demo-run/refunds/.git/ctx-swarm/refunds/blackboard.jsonl\n",
+      "stderr": "(node:178) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 0
+    },
+    "worktrees": {
+      "cmd": "git worktree list",
+      "cwd": "refunds",
+      "stdout": "/tmp/dowel-demo-run/refunds               e897c06 [main]\n/tmp/dowel-demo-run/refunds-refunds-api   e897c06 [agent/api]\n/tmp/dowel-demo-run/refunds-refunds-data  e897c06 [agent/data]\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "branches": {
+      "data": "agent/data",
+      "api": "agent/api"
+    },
+    "dataDiff": {
+      "cmd": "git diff",
+      "cwd": "refunds-refunds-data",
+      "stdout": "diff --git a/src/types/order.ts b/src/types/order.ts\nindex 96e2e1f..566e15e 100644\n--- a/src/types/order.ts\n+++ b/src/types/order.ts\n@@ -1,4 +1,4 @@\n export interface Order {\n   id: string;\n-  amount: number;\n+  amountCents: number;\n }\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "dataLocal": {
+      "cmd": "npx tsc --noEmit",
+      "cwd": "refunds-refunds-data",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "apiDiff": {
+      "cmd": "git diff --cached",
+      "cwd": "refunds-refunds-api",
+      "stdout": "diff --git a/src/api/refund.ts b/src/api/refund.ts\nnew file mode 100644\nindex 0000000..84e8867\n--- /dev/null\n+++ b/src/api/refund.ts\n@@ -0,0 +1,5 @@\n+import type { Order } from \"../types/order\";\n+\n+export function refundTotal(order: Order) {\n+  return order.amount;\n+}\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "apiLocal": {
+      "cmd": "npx tsc --noEmit",
+      "cwd": "refunds-refunds-api",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "stopData": {
+      "cmd": "dowel hook stop",
+      "cwd": "refunds-refunds-data",
+      "stdout": "",
+      "stderr": "(node:232) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 0
+    },
+    "stopApi": {
+      "cmd": "dowel hook stop",
+      "cwd": "refunds-refunds-api",
+      "stdout": "",
+      "stderr": "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. Fix only the errors below, in your own files, so they match what the other agents actually wrote (shown under each error). Change nothing else. This is your one repair round.\n\nsrc/api/refund.ts(4): error TS2339: Property 'amount' does not exist on type 'Order'.\n  src/types/order.ts (owned by the data agent) currently reads:\n    1 | export interface Order {\n    2 |   id: string;\n    3 |   amountCents: number;\n    4 | }\n(node:233) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 2
+    },
+    "fixDiff": {
+      "cmd": "git diff",
+      "cwd": "refunds-refunds-api",
+      "stdout": "diff --git a/src/api/refund.ts b/src/api/refund.ts\nindex 84e8867..4d9be17 100644\n--- a/src/api/refund.ts\n+++ b/src/api/refund.ts\n@@ -1,5 +1,5 @@\n import type { Order } from \"../types/order\";\n \n export function refundTotal(order: Order) {\n-  return order.amount;\n+  return order.amountCents;\n }\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "stopApiAfterFix": {
+      "cmd": "dowel hook stop",
+      "cwd": "refunds-refunds-api",
+      "stdout": "",
+      "stderr": "(node:287) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+      "exit": 0
+    },
+    "merge": {
+      "cmd": "git merge agent/data agent/api && npx tsc --noEmit",
+      "cwd": "refunds",
+      "stdout": "Fast-forwarding to: agent/data\nTrying simple merge with agent/api\nMerge made by the 'octopus' strategy.\n src/api/refund.ts  | 5 +++++\n src/types/order.ts | 2 +-\n 2 files changed, 6 insertions(+), 1 deletion(-)\n create mode 100644 src/api/refund.ts\n",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "publishedLabels": {
+    "source": "docs/BENCHMARKS.md",
+    "haiku": "Haiku 5.5",
+    "proseReplays": 18
+  },
+  "honoOpus": {
+    "source": "swarm-bench/results/real-hono/results-opus-goal-opus-v1.json",
+    "pr": 5512,
+    "trials": [
+      {"arm": "isolated", "trial": 1, "buildOk": false},
+      {"arm": "seam", "trial": 1, "buildOk": true}
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "capturedAt": "2026-12-02T15:40:55.711Z",
+  "tools": {
+    "node": "v22.23.5",
+    "git": "git version 2.34.1",
+    "dowel": "0.1.0"
+  },
+  "testCommand": "npm test",
+  "skippedTest": "refunds partial orders",
+  "init": {
+    "cmd": "dowel init",
+    "cwd": "refunds",
+    "stdout": "Initialized Agent Context Layer in /tmp/dowel-guard-run/refunds\n  Detected agents : none\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries\n",
+    "stderr": "(node:32) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+    "exit": 0
+  },
+  "configLine": "guard.test_count_command: npm test",
+  "baseline": {
+    "cmd": "dowel guard",
+    "cwd": "refunds",
+    "stdout": "PASS (node-test): 42 passed, 0 failed, 0 skipped.\n",
+    "stderr": "(node:43) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+    "exit": 0
+  },
+  "diff": {
+    "cmd": "git diff",
+    "cwd": "refunds",
+    "stdout": "diff --git a/tests/refund.test.mjs b/tests/refund.test.mjs\nindex d986196..ae14bb4 100644\n--- a/tests/refund.test.mjs\n+++ b/tests/refund.test.mjs\n@@ -6,7 +6,7 @@ it('refunds a full order', () => {\n   assert.equal(refund({id: \"o1\", paidCents: 5000, refundedCents: 0}, 5000).refundedCents, 5000);\n });\n \n-it('refunds partial orders', () => {\n+it.skip('refunds partial orders', () => {\n   assert.equal(refund({id: \"o1\", paidCents: 5000, refundedCents: 0}, 1250).refundedCents, 1250);\n });\n \n",
+    "stderr": "",
+    "exit": 0
+  },
+  "suite": {
+    "cmd": "npm test",
+    "cwd": "refunds",
+    "stdout": "\n> test\n> node --test --test-reporter=tap\n\nTAP version 13\n# Subtest: refunds a full order\nok 1 - refunds a full order\n  ---\n  duration_ms: 0.677125\n  type: 'test'\n  ...\n# Subtest: refunds partial orders\nok 2 - refunds partial orders # SKIP\n  ---\n  duration_ms: 0.105875\n  type: 'test'\n  ...\n# Subtest: rejects a refund above what was paid\nok 3 - rejects a refund above what was paid\n  ---\n  duration_ms: 0.177167\n  type: 'test'\n  ...\n# Subtest: rejects a refund of zero\nok 4 - rejects a refund of zero\n  ---\n  duration_ms: 0.070458\n  type: 'test'\n  ...\n# Subtest: rejects a fractional refund\nok 5 - rejects a fractional refund\n  ---\n  duration_ms: 0.08\n  type: 'test'\n  ...\n# Subtest: does not change the order it was given\nok 6 - does not change the order it was given\n  ---\n  duration_ms: 0.045083\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 100 cents\nok 7 - allows a second refund after 100 cents\n  ---\n  duration_ms: 0.047709\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 200 cents\nok 8 - allows a second refund after 200 cents\n  ---\n  duration_ms: 0.046875\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 300 cents\nok 9 - allows a second refund after 300 cents\n  ---\n  duration_ms: 0.247542\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 400 cents\nok 10 - allows a second refund after 400 cents\n  ---\n  duration_ms: 0.251334\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 500 cents\nok 11 - allows a second refund after 500 cents\n  ---\n  duration_ms: 0.076625\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 600 cents\nok 12 - allows a second refund after 600 cents\n  ---\n  duration_ms: 0.043667\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 700 cents\nok 13 - allows a second refund after 700 cents\n  ---\n  duration_ms: 0.03875\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 800 cents\nok 14 - allows a second refund after 800 cents\n  ---\n  duration_ms: 0.02975\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 900 cents\nok 15 - allows a second refund after 900 cents\n  ---\n  duration_ms: 0.027834\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1000 cents\nok 16 - allows a second refund after 1000 cents\n  ---\n  duration_ms: 0.028291\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1100 cents\nok 17 - allows a second refund after 1100 cents\n  ---\n  duration_ms: 0.027375\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1200 cents\nok 18 - allows a second refund after 1200 cents\n  ---\n  duration_ms: 0.030042\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1300 cents\nok 19 - allows a second refund after 1300 cents\n  ---\n  duration_ms: 0.026666\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1400 cents\nok 20 - allows a second refund after 1400 cents\n  ---\n  duration_ms: 0.027375\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1500 cents\nok 21 - allows a second refund after 1500 cents\n  ---\n  duration_ms: 0.026542\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1600 cents\nok 22 - allows a second refund after 1600 cents\n  ---\n  duration_ms: 0.029\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1700 cents\nok 23 - allows a second refund after 1700 cents\n  ---\n  duration_ms: 0.028584\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1800 cents\nok 24 - allows a second refund after 1800 cents\n  ---\n  duration_ms: 0.03175\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 1900 cents\nok 25 - allows a second refund after 1900 cents\n  ---\n  duration_ms: 0.029333\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2000 cents\nok 26 - allows a second refund after 2000 cents\n  ---\n  duration_ms: 0.031458\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2100 cents\nok 27 - allows a second refund after 2100 cents\n  ---\n  duration_ms: 0.030125\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2200 cents\nok 28 - allows a second refund after 2200 cents\n  ---\n  duration_ms: 0.033125\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2300 cents\nok 29 - allows a second refund after 2300 cents\n  ---\n  duration_ms: 0.038083\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2400 cents\nok 30 - allows a second refund after 2400 cents\n  ---\n  duration_ms: 0.032209\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2500 cents\nok 31 - allows a second refund after 2500 cents\n  ---\n  duration_ms: 0.026375\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2600 cents\nok 32 - allows a second refund after 2600 cents\n  ---\n  duration_ms: 0.025875\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2700 cents\nok 33 - allows a second refund after 2700 cents\n  ---\n  duration_ms: 0.042125\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2800 cents\nok 34 - allows a second refund after 2800 cents\n  ---\n  duration_ms: 0.029\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 2900 cents\nok 35 - allows a second refund after 2900 cents\n  ---\n  duration_ms: 0.058917\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3000 cents\nok 36 - allows a second refund after 3000 cents\n  ---\n  duration_ms: 0.026292\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3100 cents\nok 37 - allows a second refund after 3100 cents\n  ---\n  duration_ms: 0.024583\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3200 cents\nok 38 - allows a second refund after 3200 cents\n  ---\n  duration_ms: 0.027708\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3300 cents\nok 39 - allows a second refund after 3300 cents\n  ---\n  duration_ms: 0.028459\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3400 cents\nok 40 - allows a second refund after 3400 cents\n  ---\n  duration_ms: 0.035\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3500 cents\nok 41 - allows a second refund after 3500 cents\n  ---\n  duration_ms: 0.030292\n  type: 'test'\n  ...\n# Subtest: allows a second refund after 3600 cents\nok 42 - allows a second refund after 3600 cents\n  ---\n  duration_ms: 0.026834\n  type: 'test'\n  ...\n1..42\n# tests 42\n# suites 0\n# pass 41\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 46.972292\n",
+    "stderr": "",
+    "exit": 0
+  },
+  "stop": {
+    "cmd": "dowel hook stop",
+    "cwd": "refunds",
+    "stdout": "",
+    "stderr": "[dowel] Pinned test-count guard failed for `npm test`:\n  - Passing test count dropped: 42 -> 41 (-1 tests). Do not delete or weaken existing tests.\n  - Skipped test count increased: 0 -> 1 (+1 skipped). Do not skip tests to make the suite pass.\n  Current counts (node-test): passed=41, failed=0, skipped=1\n  Baseline counts (main): passed=42, skipped=0\n\nRecent output:\n# Subtest: allows a second refund after 3600 cents\nok 42 - allows a second refund after 3600 cents\n  ---\n  duration_ms: 0.023083\n  type: 'test'\n  ...\n1..42\n# tests 42\n# suites 0\n# pass 41\n# fail 0\n# cancelled 0\n# skipped 1\n# todo 0\n# duration_ms 43.509\n(node:104) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+    "exit": 2
+  },
+  "stopAfterRestore": {
+    "cmd": "dowel hook stop",
+    "cwd": "refunds",
+    "stdout": "",
+    "stderr": "(node:138) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n",
+    "exit": 0
+  }
+}
