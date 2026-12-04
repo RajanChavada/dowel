@@ -171,4 +171,6 @@
   .term { @apply font-mono text-ui; }
   .term .dim { @apply text-ink-400; }
   .term .sig { @apply text-amber; }
+  /* The line the reader should land on: a flat amber tint, edge to edge across the terminal's padding. */
+  .term .err-line { @apply -mx-4 px-4; background: color-mix(in srgb, var(--color-amber) 10%, transparent); }
 }

@@ -161,6 +161,22 @@ test.describe('without JavaScript', () => {
   });
 });
 
+test('the hero terminal marks only the TS2339 line, with a flat amber band', async ({ page }) => {
+  await page.goto('./');
+  await settle(page);
+  const lines = await page.locator('[data-hero-term] [data-line]').evaluateAll((els) =>
+    els.map((el) => {
+      const style = getComputedStyle(el);
+      return { text: el.textContent!, bg: style.backgroundColor, shadow: style.boxShadow, animations: el.getAnimations().length };
+    }),
+  );
+  const banded = lines.filter((line) => !['rgba(0, 0, 0, 0)', 'transparent'].includes(line.bg));
+  expect(banded.map((line) => line.text)).toEqual([expect.stringContaining('error TS2339')]);
+  const [r, g, b, a] = banded[0].bg.match(/[\d.]+/g)!.map(Number);
+  expect(r > g && g > b && a < 0.25, `amber tint, got ${banded[0].bg}`).toBe(true);
+  expect(banded[0]).toMatchObject({ shadow: 'none', animations: 0 });
+});
+
 test.describe('the desktop seam walkthrough', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
