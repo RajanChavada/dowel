@@ -28,7 +28,7 @@ const installs = [
         When an agent tries to finish, dowel merges every agent's files in a scratch copy, runs your typecheck, and sends
         each agent only the errors in files it owns.
       </p>
-      <div class="mt-8">
+      <div id="install" class="mt-8 scroll-mt-24">
         <TabSet client:load label="Ways to install dowel" items={installs} stack class="rounded-surface border border-ink-800 bg-ink-900" listClass="border-b border-ink-800 px-1">
           <Code slot="npm" code={INSTALL} prompt wrap bare />
           <Code slot="agent" code={AGENT_PROMPT} wrap bare />

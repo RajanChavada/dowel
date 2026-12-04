@@ -2,7 +2,7 @@
 title: "Why we deleted always-on prose memory"
 description: "dowel used to inject written lessons into every coding agent session. Across 18 real pull requests it added 15.8% to token cost and made no difference to hidden tests, so we removed it."
 date: 2026-12-02
-imageAlt: "Four dowel features and the measured result that kept or killed each. Always-on prose memory was killed."
+imageAlt: "Always-on prose memory across 18 real pull requests: +15.8% token cost, 0% hidden-test lift, 0 of 9 review comments prevented"
 ---
 
 An early version of dowel was a memory layer. It collected lessons from past agent sessions, for example "use the redacting logger in `src/auth`", and injected the relevant ones into the agent's context before each tool call. The agent would always have the team's knowledge in front of it.

@@ -2,7 +2,7 @@
 title: "How to use dowel with Claude Code, Codex, and Cursor"
 description: "Set up dowel's hooks, MCP tools, and checks for Claude Code, Codex CLI, and Cursor, and see exactly which guardrails each agent gets automatically."
 date: 2026-12-03
-imageAlt: "A table of what dowel gives Claude Code, Codex CLI, Cursor and Nous Hermes"
+imageAlt: "Which agents dowel can block from finishing: Claude Code through hooks. With Codex CLI and Cursor you run dowel check yourself. Nous Hermes gets MCP tools only."
 ---
 
 dowel works with any coding agent that can run a shell command, but not every agent gets the same protection. Claude Code has lifecycle hooks, so dowel can block it from finishing. Codex CLI and Cursor connect through MCP tools, and you run dowel's checks yourself or in CI. This guide sets up each one and says plainly what you get.

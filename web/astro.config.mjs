@@ -19,6 +19,8 @@ export default defineConfig({
   trailingSlash: 'always',
   // Compression drops the space between a sentence and a link that starts on the next line.
   compressHTML: false,
+  // Shiki's themes bring their own palette (purple included); code blocks use the site's ink tones instead.
+  markdown: { syntaxHighlight: false },
   // Preact's compat layer runs Base UI (written for React) at a fraction of React's size.
   integrations: [preact({ compat: true }), sitemap()],
   vite: {

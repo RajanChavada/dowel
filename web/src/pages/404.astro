@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import { href } from '../lib/site';
+
+const links = [
+  ['/', 'Overview'],
+  ['/quickstart/', 'Quickstart'],
+  ['/use-cases/', 'Use cases'],
+  ['/benchmarks/', 'Benchmarks'],
+  ['/blog/', 'Blog'],
+];
+---
+<Base title="Page not found" description="This page does not exist on the dowel site." noindex>
+  <div class="wrap pt-14 md:pt-20">
+    <h1>Page not found</h1>
+    <p class="mt-5 max-w-[56ch] text-body text-ink-400 sm:text-lead">
+      Nothing lives at this address. The site was rebuilt, so an old link may point to a page that moved.
+    </p>
+    <ul class="mt-10 grid max-w-md border-t border-ink-800 text-body">
+      {links.map(([path, label]) => (
+        <li class="border-b border-ink-800"><a class="flex h-12 items-center hover:text-amber" href={href(path)}>{label}</a></li>
+      ))}
+    </ul>
+  </div>
+</Base>

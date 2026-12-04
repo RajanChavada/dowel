@@ -27,7 +27,7 @@ export function start(port = Number(process.env.PORT ?? 4400)) {
     }
     const found = isFile(file);
     const body = readFileSync(found ? file : join(root, '404.html'));
-    res.writeHead(found ? 200 : 404, { 'Content-Type': types[extname(found ? file : '.html')] ?? 'application/octet-stream' }).end(body);
+    res.writeHead(found ? 200 : 404, { 'Content-Type': types[found ? extname(file) : '.html'] ?? 'application/octet-stream' }).end(body);
   });
   return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
 }

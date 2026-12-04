@@ -1,0 +1,17 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostList from '../../components/PostList.astro';
+import { href } from '../../lib/site';
+
+const description = 'Notes from building dowel: what breaks when coding agents work in parallel, what we measured, and what we removed.';
+---
+<Base title="Blog" description={description} active="blog">
+  <div class="wrap pt-14 md:pt-20">
+    <header class="max-w-[62ch]">
+      <h1>Blog</h1>
+      <p class="mt-5 text-body text-ink-400 sm:text-lead">{description}</p>
+      <p class="mt-5 text-ui"><a class="link" href={href('/rss.xml')}>Subscribe with RSS</a></p>
+    </header>
+    <div class="mt-12"><PostList as="h2" /></div>
+  </div>
+</Base>

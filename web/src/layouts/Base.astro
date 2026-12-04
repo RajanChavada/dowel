@@ -14,8 +14,9 @@ interface Props {
   type?: 'website' | 'article';
   jsonLd?: object;
   published?: Date;
+  noindex?: boolean;
 }
-const { title, description, active, exact, type = 'website', jsonLd, published } = Astro.props;
+const { title, description, active, exact, type = 'website', jsonLd, published, noindex } = Astro.props;
 const image = Astro.props.image ?? { path: '/og/default.png', alt: 'dowel blocks an agent from finishing when the merged code does not compile, exit code 2', width: 1200, height: 630 };
 const url = canonical(Astro.url.pathname);
 const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
@@ -28,8 +29,8 @@ const imageUrl = CANONICAL_ROOT + image.path;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={url} />
-    <meta name="robots" content="max-image-preview:large" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={url} />}
+    {!noindex && <meta name="robots" content="max-image-preview:large" />}
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:title" content={fullTitle} />
