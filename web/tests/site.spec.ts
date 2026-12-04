@@ -429,5 +429,5 @@ test('the home page stays within its layout shift and JavaScript budgets', async
   const css = gz('.css');
   console.log(`home: JS ${(js / 1000).toFixed(1)} KB gzipped, CSS ${(css / 1000).toFixed(1)} KB gzipped, layout shift ${shift.toFixed(3)}`);
   expect(shift).toBeLessThanOrEqual(0.1);
-  expect(js).toBeLessThanOrEqual(90_000);
+  expect(js).toBeLessThanOrEqual(45_000);
 });

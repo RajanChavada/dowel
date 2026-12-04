@@ -39,13 +39,14 @@ test('every internal link and anchor resolves', () => {
   expect(checked).toBeGreaterThan(100);
 });
 
-test('no em dashes, local paths, email addresses or private repo names', () => {
+test('no em dashes, hype words, local paths, email addresses or private repo names', () => {
   const { files, read } = build();
   const dogfood = json('.context/evals/scorecard.json').iterations.find((run: any) => run.iteration === 8).opusDogfood;
   const privateName = (Object.values(dogfood) as any[]).find((run) => run.pr === '4').detail.split('/')[2].slice('real-'.length);
   for (const file of files.filter((f) => /\.(html|css|js|xml|svg|txt|json)$/.test(f))) {
     const body = read(file);
     expect(body, `${file}: em dash`).not.toMatch(/\u2014|&mdash;|&#(?:8212|x2014);/i);
+    expect(body, `${file}: hype word`).not.toMatch(/supercharg|revolutioni[sz]|next-gen|game.chang|cutting.edge|blazing|unleash|seamless|effortless|world.class/i);
     expect(body, `${file}: local path`).not.toMatch(/\/(?:Users|home)\/[\w.-]+\//);
     expect(body, `${file}: email address`).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
     expect(body.toLowerCase(), `${file}: private repo name`).not.toContain(privateName);
