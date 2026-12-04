@@ -405,7 +405,11 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
 test('the home page stays within its layout shift and JavaScript budgets', async ({ page }) => {
   const { base, dir } = build();
   const assets: string[] = [];
-  page.on('response', (r) => ['script', 'stylesheet'].includes(r.request().resourceType()) && assets.push(new URL(r.url()).pathname));
+  // Our own files only; the GoatCounter script (about 3.3 KB gzipped) is served by GoatCounter.
+  page.on('response', (r) => {
+    const url = new URL(r.url());
+    if (['script', 'stylesheet'].includes(r.request().resourceType()) && url.origin === new URL(page.url()).origin) assets.push(url.pathname);
+  });
   await page.goto('./');
   await scrollThrough(page);
   await page.waitForLoadState('networkidle');
