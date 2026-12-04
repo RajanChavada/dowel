@@ -3,7 +3,7 @@ import preact from '@astrojs/preact';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { satteri } from '@astrojs/markdown-satteri';
-import { copyButtons } from './src/lib/copy-buttons.mjs';
+import { blogMarkup } from './src/lib/blog-markup.mjs';
 
 const font = (name, cssVariable, file, weight, fallbacks) => ({
   provider: fontProviders.local(),
@@ -22,7 +22,7 @@ export default defineConfig({
   // Compression drops the space between a sentence and a link that starts on the next line.
   compressHTML: false,
   // Shiki's themes bring their own palette (purple included); code blocks use the site's ink tones instead.
-  markdown: { syntaxHighlight: false, processor: satteri({ hastPlugins: [copyButtons] }) },
+  markdown: { syntaxHighlight: false, processor: satteri({ hastPlugins: [blogMarkup] }) },
   // Preact's compat layer runs Base UI (written for React) at a fraction of React's size.
   integrations: [preact({ compat: true }), sitemap()],
   vite: {

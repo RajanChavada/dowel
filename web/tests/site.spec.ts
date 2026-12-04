@@ -349,18 +349,24 @@ test.describe('on a 390x844 phone', () => {
     const line = page.locator('[data-hero-term] [data-line]', { hasText: 'error TS2339' });
     expect((await line.boundingBox())!.y).toBeLessThan(1000);
   });
-
-  for (const url of pages()) {
-    test(`/${url} does not scroll sideways, and its tables fit`, async ({ page }) => {
-      await page.goto(url);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-      const clipped = await page.locator('[role="region"]:visible').evaluateAll((regions) =>
-        regions.filter((r) => r.scrollWidth > r.clientWidth).map((r) => r.getAttribute('aria-label')),
-      );
-      expect(clipped).toEqual([]);
-    });
-  }
 });
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 780 }, { width: 320, height: 700 }]) {
+  test.describe(`at ${viewport.width}px wide`, () => {
+    test.use({ viewport, hasTouch: true });
+
+    for (const url of [...pages(), MISSING]) {
+      test(`/${url} does not scroll sideways, and its tables fit`, async ({ page }) => {
+        await page.goto(url);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+        const clipped = await page.locator('[role="region"]:visible').evaluateAll((regions) =>
+          regions.filter((r) => r.scrollWidth > r.clientWidth).map((r) => r.getAttribute('aria-label')),
+        );
+        expect(clipped).toEqual([]);
+      });
+    }
+  });
+}
 
 for (const url of [...pages(), MISSING]) {
   test(`/${url} logs no console errors`, async ({ page }) => {
@@ -371,13 +377,21 @@ for (const url of [...pages(), MISSING]) {
     // The browser reports the 404 status of the missing page itself; nothing else may fail.
     expect(errors.filter((e) => !(url === MISSING && /status of 404/.test(e)))).toEqual([]);
   });
+}
 
-  test(`/${url} has no serious or critical axe issues`, async ({ page }) => {
-    await page.goto(url);
-    await settle(page);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
-    expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 700 }]) {
+  test.describe(`at ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    for (const url of [...pages(), MISSING]) {
+      test(`/${url} has no serious or critical axe issues`, async ({ page }) => {
+        await page.goto(url);
+        await settle(page);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+        expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+      });
+    }
   });
 }
 

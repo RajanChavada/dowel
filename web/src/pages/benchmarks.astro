@@ -66,7 +66,7 @@ const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text
         <h3 class="mt-0">{m.name}</h3>
         <p class="mt-2 text-ui" data-report={m.data.line}>{m.data.trials} paired trials, {m.data.spend} total spend</p>
         <div class="mt-4 overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label={`${m.name} DevSim results`}>
-          <table class="w-full border-collapse text-left text-ui">
+          <table class="devsim w-full border-collapse text-left text-ui">
             <thead class="text-ink-400">
               <tr class="border-b border-ink-800" data-report={m.table.head.line}>
                 {m.table.head.cells.map((cell, i) => (
@@ -183,6 +183,10 @@ const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text
 
 <style>
   @reference "../styles/global.css";
+  /* Narrow phones: tighter, smaller cells so the four DevSim columns fit. */
+  @media (width < 24rem) {
+    .devsim :is(th, td) { @apply px-2 text-meta; }
+  }
   /* Six columns do not fit a phone or a tablet: below 1024px each replay is a block, each value under its column name. */
   @media (width < 64rem) {
     .replays thead { display: none; }

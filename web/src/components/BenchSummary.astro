@@ -73,6 +73,10 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
   @reference "../styles/global.css";
   .bar { @apply mt-2 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-ink-800; }
   .bar-fill { @apply block h-full origin-left; }
+  /* Narrow phones: tighter cells so the four columns fit. */
+  @media (width < 24rem) {
+    th, td { @apply px-2; }
+  }
 </style>
 
 <script>

@@ -126,6 +126,15 @@
   .prose table { @apply w-full border-collapse text-ui; }
   .prose th, .prose td { @apply border-b border-ink-800 py-2 pr-4 text-left align-top; }
   .prose th { @apply font-medium text-ink-400; }
+  /* Under 640px a table with four or more columns becomes one block per row, each value under its column
+     name (data-label, from src/lib/blog-markup.mjs). */
+  @media (width < 40rem) {
+    .prose table:has(th:nth-child(4)) thead { display: none; }
+    .prose table:has(th:nth-child(4)) tr { @apply grid gap-2 border-b border-ink-800 py-4; }
+    .prose table:has(th:nth-child(4)) td { @apply block border-0 p-0; }
+    .prose table:has(th:nth-child(4)) td:first-child { @apply font-medium text-ink-100; }
+    .prose table:has(th:nth-child(4)) td:not(:first-child)::before { content: attr(data-label); @apply block text-meta text-ink-400; }
+  }
 
   /* Copy button: a label swap, never a toast. */
   .copy-btn {
