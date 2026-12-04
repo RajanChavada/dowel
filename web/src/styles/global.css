@@ -110,8 +110,9 @@
   .prose ol { @apply list-decimal pl-5 marker:text-ink-400; }
   .prose li + li { @apply mt-2; }
   .prose strong { @apply font-semibold text-ink-100; }
+  /* Wraps instead of scrolling sideways: a scroll box would need to be keyboard-focusable. */
   .prose pre {
-    @apply overflow-x-auto rounded-surface border border-ink-800 bg-ink-900 p-4 text-ui;
+    @apply rounded-surface border border-ink-800 bg-ink-900 p-4 text-ui whitespace-pre-wrap [overflow-wrap:anywhere];
   }
   .prose img { @apply h-auto w-full rounded-surface border border-ink-800; }
   .prose blockquote { @apply pl-5 text-ink-400; box-shadow: inset 1px 0 0 var(--color-ink-800); }

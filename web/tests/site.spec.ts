@@ -1,0 +1,229 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs';
+import path from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { build, pages, posts } from './helpers';
+
+const INSTALL = 'npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz';
+const TABS = [['Overview', ''], ['Use Cases', 'use-cases/'], ['Quickstart', 'quickstart/'], ['Benchmarks', 'benchmarks/'], ['Blog', 'blog/']];
+const MISSING = 'no/such/page/';
+
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' });
+const tab = (page: Page, label: string) => nav(page).getByRole('link', { name: label, exact: true });
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
+// Walks down the page a frame at a time, so scroll- and view-triggered code runs as it would for a reader.
+const scrollThrough = (page: Page) =>
+  page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += 400) {
+      scrollTo(0, y);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  });
+
+// Waits for playing animations (the hero terminal fading in) to end. Scroll-linked ones are paused
+// and scrubbed by scroll position, so they never finish on their own.
+const settle = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.finished.catch(() => {}))),
+  );
+
+const installHydrated = (page: Page) => expect(page.locator('#install astro-island')).not.toHaveAttribute('ssr');
+
+test('every top tab opens its page and shows as active', async ({ page, baseURL }) => {
+  await page.goto('./');
+  for (const [label, url] of TABS) {
+    await tab(page, label).click();
+    await expect(page).toHaveURL(baseURL + url);
+    const active = nav(page).locator('[aria-current]');
+    await expect(active).toHaveCount(1);
+    await expect(active).toHaveText(label);
+    await expect(active).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('pages under a tab keep that tab active', async ({ page }) => {
+  for (const [url, label] of [['guardrails/', 'Use Cases'], [`blog/${posts()[0].slug}/`, 'Blog']]) {
+    await page.goto(url);
+    await expect(nav(page).locator('[aria-current]')).toHaveText(label);
+  }
+});
+
+test('the copy buttons copy exactly the install command', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./');
+  await installHydrated(page);
+  for (const button of [page.locator('#install [data-copy]').first(), page.locator('footer [data-copy]')]) {
+    await page.evaluate(() => navigator.clipboard.writeText(''));
+    await button.click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(INSTALL);
+    await expect(page.locator('#copy-status')).toHaveText('Copied to clipboard');
+  }
+});
+
+test('the install tabs work from the keyboard', async ({ page }) => {
+  await page.goto('./');
+  await installHydrated(page);
+  const tabs = page.getByRole('tablist', { name: 'Ways to install dowel' }).getByRole('tab');
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tabs.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel').filter({ hasText: 'Install the dowel CLI' })).toBeVisible();
+});
+
+test('the GitHub link goes to the repo', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('[data-github]')).toHaveAttribute('href', 'https://github.com/RajanChavada/dowel');
+});
+
+test('the blog index links every post', async ({ page, baseURL }) => {
+  for (const post of posts()) {
+    await page.goto('blog/');
+    await page.locator('[data-post-list]').getByRole('link', { name: post.title }).click();
+    await expect(page).toHaveURL(`${baseURL}blog/${post.slug}/`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(post.title);
+  }
+});
+
+test('the RSS feed parses and lists every post', async ({ page, request }) => {
+  const xml = await (await request.get('rss.xml')).text();
+  await page.goto('./');
+  const items = await page.evaluate((source) => {
+    const doc = new DOMParser().parseFromString(source, 'application/xml');
+    if (doc.querySelector('parsererror')) throw new Error('rss.xml does not parse');
+    return [...doc.querySelectorAll('item')].map((item) => ({
+      title: item.querySelector('title')!.textContent,
+      link: item.querySelector('link')!.textContent,
+    }));
+  }, xml);
+  expect(items).toHaveLength(posts().length);
+  for (const post of posts()) {
+    expect(items).toContainEqual({ title: post.title, link: `${build().root}/blog/${post.slug}/` });
+  }
+});
+
+test('old .html pages forward to the new pages and keep the anchor', async ({ page, baseURL }) => {
+  const moves = [
+    ['quickstart.html#block-output', 'quickstart/#block'],
+    ['agents.html', 'use-cases/#agents'],
+    ['agents.html#cursor', 'use-cases/#cursor'],
+    ['guardrails.html#test-guard', 'guardrails/#test-guard'],
+    ['benchmarks.html#removed', 'benchmarks/#killed'],
+  ];
+  for (const [from, to] of moves) {
+    await page.goto(from);
+    await expect(page).toHaveURL(baseURL + to);
+  }
+});
+
+test('a missing path shows the 404 page with the site styles', async ({ page }) => {
+  const response = await page.goto(MISSING);
+  expect(response!.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 10, 11)');
+});
+
+test.describe('with reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('the home page shows everything and nothing animates', async ({ page }) => {
+    await page.goto('./');
+    await scrollThrough(page);
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    await expect(page.locator('[data-seam-root]')).not.toHaveAttribute('data-mode', 'scroll');
+    for (const figure of await page.locator('[data-fig]').all()) await expect(figure).toBeVisible();
+    const faded = await page.evaluate(() =>
+      [...document.querySelectorAll('main *:not(.copy-btn .copied)')]
+        .filter((el) => getComputedStyle(el).opacity !== '1' || !['none', ''].includes(getComputedStyle(el).transform))
+        .map((el) => el.outerHTML.slice(0, 100)),
+    );
+    expect(faded).toEqual([]);
+  });
+});
+
+test('the seam check is scroll-linked on desktop when motion is allowed', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./');
+  await expect(page.locator('[data-seam-root]')).toHaveAttribute('data-mode', 'scroll');
+});
+
+test.describe('on a 390x844 phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('the tabs fit on screen and are big enough to tap', async ({ page, baseURL }) => {
+    await page.goto('./');
+    for (const [label] of TABS) {
+      const box = (await tab(page, label).boundingBox())!;
+      expect(box.x, label).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, label).toBeLessThanOrEqual(390);
+      expect(box.height, label).toBeGreaterThanOrEqual(44);
+    }
+    await tab(page, 'Blog').tap();
+    await expect(page).toHaveURL(baseURL + 'blog/');
+  });
+
+  for (const url of pages()) {
+    test(`/${url} does not scroll sideways`, async ({ page }) => {
+      await page.goto(url);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    });
+  }
+});
+
+for (const url of [...pages(), MISSING]) {
+  test(`/${url} logs no console errors`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(url);
+    await scrollThrough(page);
+    await page.waitForLoadState('networkidle');
+    // The browser reports the 404 status of the missing page itself; nothing else may fail.
+    expect(errors.filter((e) => !(url === MISSING && /status of 404/.test(e)))).toEqual([]);
+  });
+
+  test(`/${url} has no serious or critical axe issues`, async ({ page }) => {
+    await page.goto(url);
+    await settle(page);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    const bad = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  });
+}
+
+test('the home page stays within its layout shift and JavaScript budgets', async ({ page }) => {
+  const { base, dir } = build();
+  const assets: string[] = [];
+  page.on('response', (r) => ['script', 'stylesheet'].includes(r.request().resourceType()) && assets.push(new URL(r.url()).pathname));
+  await page.goto('./');
+  await scrollThrough(page);
+  await page.waitForLoadState('networkidle');
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let total = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) {
+            if (!entry.hadRecentInput) total += entry.value;
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => resolve(total), 300);
+      }),
+  );
+  const inline = await page.evaluate(() =>
+    [...document.querySelectorAll('script:not([src]):not([type="application/ld+json"])')].map((s) => s.textContent ?? '').join(''),
+  );
+  const gz = (ext: string) => assets.filter((a) => a.endsWith(ext)).reduce((n, a) => n + gzipSync(fs.readFileSync(path.join(dir, a.slice(base.length)))).length, 0);
+  const js = gz('.js') + gzipSync(inline).length;
+  const css = gz('.css');
+  console.log(`home: JS ${(js / 1000).toFixed(1)} KB gzipped, CSS ${(css / 1000).toFixed(1)} KB gzipped, layout shift ${shift.toFixed(3)}`);
+  expect(shift).toBeLessThanOrEqual(0.1);
+  expect(js).toBeLessThanOrEqual(90_000);
+});

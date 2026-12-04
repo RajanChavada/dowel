@@ -18,7 +18,7 @@ const parts = wrap ? code.split(/(?<=\/)/) : [code];
 <div class:list={[!bare && 'rounded-surface border border-ink-800 bg-ink-900', cls]} data-copy-root>
   {label && <div class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-400">{label}</div>}
   <div class="flex items-start gap-3 py-3 pr-3 pl-4">
-    <pre class:list={['term min-w-0 flex-1 py-1', wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto whitespace-pre']}><code id={id}>{prompt && <span class="text-ink-400 select-none" aria-hidden="true" data-no-copy>$ </span>}{parts.map((part, i) => (i ? <Fragment><wbr />{part}</Fragment> : part))}</code></pre>
+    <pre tabindex={wrap ? undefined : 0} class:list={['term min-w-0 flex-1 py-1', wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto whitespace-pre']}><code id={id}>{prompt && <span class="text-ink-400 select-none" aria-hidden="true" data-no-copy>$ </span>}{parts.map((part, i) => (i ? <Fragment><wbr />{part}</Fragment> : part))}</code></pre>
     {copy && <CopyButton label={label ? `Copy: ${label}` : 'Copy command'} />}
   </div>
 </div>

@@ -19,5 +19,5 @@ const lines: Line[] = [
     <span>~/sprint/api</span>
     <span>exit <span class="text-amber">{seam.exit}</span></span>
   </figcaption>
-  <pre class="term overflow-x-auto px-4 py-4 whitespace-pre-wrap" data-hero-term><code>{lines.map((l) => <span class:list={['block', { 'text-ink-400': l.kind === 'dim', 'text-amber': l.kind === 'sig' }]} data-line>{l.kind === 'cmd' && <span class="text-ink-400 select-none" aria-hidden="true">$ </span>}{l.kind === 'err' ? l.text.split(/(TS\d+)/).map((part) => /^TS\d+$/.test(part) ? <span class="text-amber">{part}</span> : part) : (l.text || '\u00a0')}</span>)}</code></pre>
+  <pre tabindex="0" class="term overflow-x-auto px-4 py-4 whitespace-pre-wrap" data-hero-term><code>{lines.map((l) => <span class:list={['block', { 'text-ink-400': l.kind === 'dim', 'text-amber': l.kind === 'sig' }]} data-line>{l.kind === 'cmd' && <span class="text-ink-400 select-none" aria-hidden="true">$ </span>}{l.kind === 'err' ? l.text.split(/(TS\d+)/).map((part) => /^TS\d+$/.test(part) ? <span class="text-amber">{part}</span> : part) : (l.text || '\u00a0')}</span>)}</code></pre>
 </figure>

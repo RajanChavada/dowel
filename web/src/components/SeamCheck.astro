@@ -32,12 +32,12 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
             <div class="grid gap-3 @min-[46rem]:grid-cols-2">
               <div class="fig-pane">
                 <p class="fig-head"><span>data</span><span>src/types/order.ts</span></p>
-                <pre class="term fig-code"><code><span class="block">export interface Order {'{'}</span><span class="block">  id: string;</span><span class="block text-ink-400">- amount: number;</span><span class="block text-amber">+ amountCents: number;</span><span class="block">{'}'}</span></code></pre>
+                <pre tabindex="0" class="term fig-code"><code><span class="block">export interface Order {'{'}</span><span class="block">  id: string;</span><span class="block text-ink-400">- amount: number;</span><span class="block text-amber">+ amountCents: number;</span><span class="block">{'}'}</span></code></pre>
                 <p class="fig-foot"><span>{seam.command.replace('npx ', '')}</span><span>{exit(seam.dataTscExit)}</span></p>
               </div>
               <div class="fig-pane">
                 <p class="fig-head"><span>api</span><span>src/api/refund.ts</span></p>
-                <pre class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block">  return order.amount;</span><span class="block">{'}'}</span></code></pre>
+                <pre tabindex="0" class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block">  return order.amount;</span><span class="block">{'}'}</span></code></pre>
                 <p class="fig-foot"><span>{seam.command.replace('npx ', '')}</span><span>{exit(seam.apiTscExit)}</span></p>
               </div>
             </div>
@@ -56,7 +56,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
           <figure class="seam-fig" data-fig aria-label="The merged scratch copy fails to compile">
             <div class="fig-pane">
               <p class="fig-head"><span>scratch copy</span><span>merged</span></p>
-              <pre class="term fig-code"><code><span class="block"><span class="text-ink-400">src/types/order.ts</span>   from data's snapshot</span><span class="block"><span class="text-ink-400">src/api/refund.ts</span>    from api's worktree</span><span class="block">&nbsp;</span><span class="block"><span class="text-ink-400 select-none">$ </span>{seam.command}</span><span class="block">{seam.mergedTsc.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span></code></pre>
+              <pre tabindex="0" class="term fig-code"><code><span class="block"><span class="text-ink-400">src/types/order.ts</span>   from data's snapshot</span><span class="block"><span class="text-ink-400">src/api/refund.ts</span>    from api's worktree</span><span class="block">&nbsp;</span><span class="block"><span class="text-ink-400 select-none">$ </span>{seam.command}</span><span class="block">{seam.mergedTsc.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span></code></pre>
               <p class="fig-foot"><span>tsc</span><span class="text-amber">{exit(seam.mergedExit)}</span></p>
             </div>
           </figure>
@@ -75,7 +75,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
             <div class="grid gap-3">
               <div class="fig-pane">
                 <p class="fig-head"><span>api</span><span>Stop hook</span></p>
-                <pre class="term fig-code whitespace-pre-wrap"><code><span class="block text-ink-400">{message}</span><span class="block">&nbsp;</span>{routed.join('\n').split('\n').map((l) => <span class="block">{l.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span>)}</code></pre>
+                <pre tabindex="0" class="term fig-code whitespace-pre-wrap"><code><span class="block text-ink-400">{message}</span><span class="block">&nbsp;</span>{routed.join('\n').split('\n').map((l) => <span class="block">{l.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span>)}</code></pre>
                 <p class="fig-foot"><span>blocked, one repair round</span><span class="text-amber">{exit(seam.exit)}</span></p>
               </div>
               <div class="fig-pane">
@@ -98,7 +98,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
           <figure class="seam-fig" data-fig aria-label="After the one-line fix, the merged copy compiles">
             <div class="fig-pane">
               <p class="fig-head"><span>api</span><span>src/api/refund.ts</span></p>
-              <pre class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block text-ink-400">-  return order.amount;</span><span class="block text-amber">+  return order.amountCents;</span><span class="block">{'}'}</span></code></pre>
+              <pre tabindex="0" class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block text-ink-400">-  return order.amount;</span><span class="block text-amber">+  return order.amountCents;</span><span class="block">{'}'}</span></code></pre>
               <p class="fig-foot"><span>scratch copy: {seam.command.replace('npx ', '')}</span><span>{exit(seam.fixedExit)}</span></p>
             </div>
           </figure>
@@ -126,7 +126,9 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
   [data-mode="scroll"] { @apply grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-16; }
   [data-mode='scroll'] ol { @apply gap-0; }
   [data-mode='scroll'] .seam-step { @apply flex min-h-[62vh] items-center pl-8; }
-  [data-mode='scroll'] .seam-text { opacity: 0.35; }
+  /* Inactive steps stay readable (ink-400 at 0.85 is about 4.9:1); the heading color and amber number mark the active one. */
+  [data-mode='scroll'] .seam-text { opacity: 0.85; }
+  [data-mode='scroll'] .seam-step:not([data-active]) h3 { @apply text-ink-400; }
   [data-mode='scroll'] .seam-step[data-active] .seam-text { opacity: 1; }
   [data-mode='scroll'] .seam-step[data-active] .seam-num { @apply text-amber; }
   [data-mode='scroll'] .seam-rail { @apply absolute top-0 bottom-0 left-0 block w-px bg-ink-800; }
