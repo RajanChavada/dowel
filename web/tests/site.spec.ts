@@ -150,6 +150,17 @@ test.describe('with reduced motion', () => {
   });
 });
 
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('the home page still shows the install command, seam steps and results', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('#install pre').first()).toContainText(INSTALL);
+    for (const figure of await page.locator('[data-fig]').all()) await expect(figure).toBeVisible();
+    await expect(page.locator('[data-bars]')).toBeVisible();
+  });
+});
+
 test('the seam check is scroll-linked on desktop when motion is allowed', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./');
