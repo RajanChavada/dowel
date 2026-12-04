@@ -56,7 +56,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
           <figure class="seam-fig" data-fig aria-label="The merged scratch copy fails to compile">
             <div class="fig-pane">
               <p class="fig-head"><span>scratch copy</span><span>merged</span></p>
-              <pre tabindex="0" class="term fig-code"><code><span class="block"><span class="text-ink-400">src/types/order.ts</span>   from data's snapshot</span><span class="block"><span class="text-ink-400">src/api/refund.ts</span>    from api's worktree</span><span class="block">&nbsp;</span><span class="block"><span class="text-ink-400 select-none">$ </span>{seam.command}</span><span class="block">{seam.mergedTsc.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span></code></pre>
+              <pre tabindex="0" class="term fig-code whitespace-pre-wrap"><code><span class="block"><span class="text-ink-400">src/types/order.ts</span>   from data's snapshot</span><span class="block"><span class="text-ink-400">src/api/refund.ts</span>    from api's worktree</span><span class="block">&nbsp;</span><span class="block"><span class="text-ink-400 select-none">$ </span>{seam.command}</span><span class="block">{seam.mergedTsc.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span></code></pre>
               <p class="fig-foot"><span>tsc</span><span class="text-amber">{exit(seam.mergedExit)}</span></p>
             </div>
           </figure>
@@ -168,6 +168,8 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
         if (current >= 0) animate(figs[current], { opacity: 0 }, { duration: 0.15, ease });
         animate(figs[next], { opacity: [0, 1], transform: ['translateY(6px)', 'translateY(0)'] }, { duration: 0.22, ease });
         steps.forEach((step, i) => step.toggleAttribute('data-active', i === next));
+        // Hidden figures share the stage cell: inert keeps them out of the tab order and the pointer's way.
+        figs.forEach((fig, i) => (fig.inert = i !== next));
         current = next;
       };
       show(0);
@@ -182,6 +184,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
         figs.forEach((fig, i) => {
           fig.style.opacity = '';
           fig.style.transform = '';
+          fig.inert = false;
           steps[i].append(fig);
           steps[i].removeAttribute('data-active');
         });

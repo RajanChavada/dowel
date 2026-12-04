@@ -161,10 +161,55 @@ test.describe('without JavaScript', () => {
   });
 });
 
-test('the seam check is scroll-linked on desktop when motion is allowed', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./');
-  await expect(page.locator('[data-seam-root]')).toHaveAttribute('data-mode', 'scroll');
+test.describe('the desktop seam walkthrough', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  // Scrolls step n (0-based) to the middle of the screen and waits for its figure to finish fading in.
+  const showStep = async (page: Page, n: number) => {
+    const step = page.locator('[data-step]').nth(n);
+    await step.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await expect(step).toHaveAttribute('data-active', '');
+    await settle(page);
+  };
+
+  test('is scroll-linked when motion is allowed', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('[data-seam-root]')).toHaveAttribute('data-mode', 'scroll');
+  });
+
+  test('keyboard focus never lands on a hidden figure', async ({ page }) => {
+    await page.goto('./');
+    await showStep(page, 0);
+    await page.locator('[data-stage] pre').first().focus();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      await settle(page);
+      const hidden = await page.evaluate(() => {
+        for (let el = document.activeElement; el; el = el.parentElement) {
+          if (getComputedStyle(el).opacity === '0') return el.outerHTML.slice(0, 80);
+        }
+        return null;
+      });
+      expect(hidden, `after Tab ${i + 1}`).toBeNull();
+    }
+  });
+
+  test('the merge error in step 2 fits its pane and takes the pointer', async ({ page }) => {
+    await page.goto('./');
+    await showStep(page, 1);
+    const fig = page.locator('[data-stage] [data-fig]').nth(1);
+    const pre = fig.locator('pre');
+    expect(await pre.evaluate((el) => el.scrollWidth - el.clientWidth), 'hidden sideways scroll').toBeLessThanOrEqual(0);
+    const line = (await fig.locator('.block', { hasText: 'TS2339' }).boundingBox())!;
+    const label = await fig.getAttribute('aria-label');
+    for (const x of [0.1, 0.5, 0.9]) {
+      const owner = await page.evaluate(
+        ([px, py]) => document.elementFromPoint(px, py)?.closest('[data-fig]')?.getAttribute('aria-label'),
+        [line.x + line.width * x, line.y + 8],
+      );
+      expect(owner, `pointer at ${x * 100}% of the error line`).toBe(label);
+    }
+  });
 });
 
 test.describe('on a 390x844 phone', () => {
