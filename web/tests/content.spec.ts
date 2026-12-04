@@ -164,6 +164,20 @@ test('every benchmark number matches docs/BENCHMARKS.md and the raw scorecards',
   for (const [command] of report.matchAll(/^node .+$/gm)) expect(page, 'reproduce commands').toContain(command);
 });
 
+test('the benchmarks page carries every figure of the report tables, with none dropped', () => {
+  const lines = fs.readFileSync(path.join(repo, 'docs/BENCHMARKS.md'), 'utf8').split('\n');
+  // Numbers plus the per-trial pass and fail marks, so a dropped trial shows up too.
+  const figures = (value: string) => [...numbers(value), ...(value.match(/[✓✗]/g) ?? [])].sort();
+  const shown = new Map<number, string[]>();
+  for (const [, , n, body] of build().read('benchmarks/index.html').matchAll(/<(tr|p|li)\b[^>]*data-report="(\d+)"[^>]*>([\s\S]*?)<\/\1>/g)) {
+    shown.set(Number(n), [...(shown.get(Number(n)) ?? []), ...figures(decode(stripTags(body)))]);
+  }
+  // Every table row (headers included, separators not) and every per-trial breakdown line.
+  const rows = lines.flatMap((line, i) => (/^\|(?! :?-)|^Per-trial|^- \*\*(Isolated|`dowel`):/.test(line) ? [i + 1] : []));
+  expect(rows.length).toBeGreaterThan(25);
+  for (const n of rows) expect((shown.get(n) ?? []).sort(), `report line ${n}: ${lines[n - 1].slice(0, 60)}`).toEqual(figures(lines[n - 1]));
+});
+
 test('the CLI output quoted on the site still matches what dowel prints', async () => {
   test.skip(test.info().project.name !== 'dowel', 'Does not depend on the base path; runs once.');
   test.setTimeout(120_000);

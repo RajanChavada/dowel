@@ -1,0 +1,9 @@
+---
+// One cell of a docs/BENCHMARKS.md table (see src/data/report.ts).
+import type { Segment } from '../data/report';
+interface Props { segments: Segment[] }
+const { segments } = Astro.props;
+---
+{segments.map((s) =>
+  s.br ? <br /> : s.strong ? <strong class="font-medium text-ink-100">{s.text}</strong> : s.note ? <span class="block text-meta text-ink-400">{s.text}</span> : s.text,
+)}

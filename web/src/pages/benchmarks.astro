@@ -1,7 +1,9 @@
 ---
 import Doc from '../layouts/Doc.astro';
 import Code from '../components/Code.astro';
-import { opus, sonnet, replays, killed, REPORT, DEVSIM_JSON, REPLAY_JSON, PYTHON_JSON } from '../data/benchmarks';
+import ReportText from '../components/ReportText.astro';
+import { opus, sonnet, killed, REPORT, DEVSIM_JSON, REPLAY_JSON, PYTHON_JSON } from '../data/benchmarks';
+import { tables } from '../data/report';
 import { href } from '../lib/site';
 
 const reproduce = `npm run build && npm test
@@ -31,10 +33,12 @@ node swarm-bench/real.mjs swarm-bench/real/cachelane.json run opus 8 34 1 compar
 # Python rebuild
 node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8`;
 
+const [opusTable, sonnetTable, replayTable] = tables;
 const models = [
-  { id: 'opus', name: 'Claude Opus 5.5', data: opus, range: '#L24-L39' },
-  { id: 'sonnet', name: 'Claude Sonnet', data: sonnet, range: '#L43-L57' },
+  { id: 'opus', name: 'Claude Opus 5.5', data: opus, table: opusTable, range: '#L24-L39' },
+  { id: 'sonnet', name: 'Claude Sonnet', data: sonnet, table: sonnetTable, range: '#L43-L57' },
 ];
+const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text).join(''));
 ---
 <Doc
   title="Benchmarks"
@@ -62,27 +66,30 @@ const models = [
         <h3 class="mt-0">{m.name}</h3>
         <p class="mt-2 text-ui" data-report={m.data.line}>{m.data.trials} paired trials, {m.data.spend} total spend</p>
         <div class="mt-4 overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label={`${m.name} DevSim results`}>
-          <table class="w-full sm:min-w-[560px] border-collapse text-left text-ui">
+          <table class="w-full border-collapse text-left text-ui">
             <thead class="text-ink-400">
-              <tr class="border-b border-ink-800">
-                <th scope="col" class="px-3 sm:px-4 py-2.5 font-medium">Metric</th>
-                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">Isolated</th>
-                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">dowel</th>
-                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">Change</th>
+              <tr class="border-b border-ink-800" data-report={m.table.head.line}>
+                {m.table.head.cells.map((cell, i) => (
+                  <th scope="col" class:list={['px-3 py-2.5 align-bottom font-medium sm:px-4', i > 0 && 'text-right']}><ReportText segments={cell} /></th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {m.data.rows.map((r) => (
+              {m.table.rows.map((r) => (
                 <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
-                  <th scope="row" class="px-3 sm:px-4 py-3 font-normal text-ink-100">{r.metric}</th>
-                  <td class="px-3 sm:px-4 py-3 text-right text-ink-400">{r.isolated}</td>
-                  <td class="px-3 sm:px-4 py-3 text-right text-ink-100">{r.dowel}</td>
-                  <td class="px-3 sm:px-4 py-3 text-right text-ink-400">{r.change}</td>
+                  <th scope="row" class="px-3 py-3 align-top font-normal sm:px-4"><ReportText segments={r.cells[0]} /></th>
+                  {r.cells.slice(1).map((cell) => (
+                    <td class="px-3 py-3 text-right align-top text-ink-400 sm:px-4"><ReportText segments={cell} /></td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <p class="mt-5 text-ui" data-report={m.table.trials[0].line}>Per-trial breakdown, trials 1 to 5:</p>
+        <ul class="bullets mt-2 text-ui">
+          {m.table.trials.slice(1).map((t) => <li data-report={t.line}><ReportText segments={t.cells[0]} /></li>)}
+        </ul>
         <p class="refs">
           <a class="link" href={REPORT + m.range}>Report</a>
           <a class="link" href={DEVSIM_JSON}>Raw DevSim scorecard</a>
@@ -105,20 +112,31 @@ const models = [
       Most replays compare isolated agents with agents using notes and the seam check. Single pairs show what happened on that run,
       not a trend.
     </p>
-    <ul class="mt-6 grid gap-0 border-t border-ink-800">
-      {replays.map((r) => (
-        <li class="grid gap-2 border-b border-ink-800 py-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8" data-report={r.line}>
-          <div>
-            <p class="font-medium text-ink-100">{r.name}</p>
-            <p class="mt-1 text-meta">{r.model}</p>
-          </div>
-          <div>
-            <p>{r.text}</p>
-            <p class="mt-2 text-ui"><a class="link" href={r.json}>Raw scorecard</a></p>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <p>Arrows read in the order of the arm comparison column.</p>
+    <div class="replays mt-6 rounded-surface border border-ink-800 lg:overflow-x-auto" tabindex="0" role="region" aria-label="Real PR replay results">
+      <table class="w-full border-collapse text-left text-ui">
+        <thead class="text-ink-400">
+          <tr class="border-b border-ink-800" data-report={replayTable.head.line}>
+            {replayTable.head.cells.map((cell) => <th scope="col" class="px-3 py-2.5 align-bottom font-medium"><ReportText segments={cell} /></th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {replayTable.rows.map((r) => (
+            <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
+              <th scope="row" class="px-3 py-3 align-top font-normal"><ReportText segments={r.cells[0]} /></th>
+              {r.cells.slice(1).map((cell, i) => (
+                <td class="px-3 py-3 align-top text-ink-400" data-label={replayLabels[i + 1]}><ReportText segments={cell} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="refs">
+      <a class="link" href={REPORT + '#L61-L73'}>Report</a>
+      <a class="link" href={REPLAY_JSON}>Raw replay scorecard</a>
+      <a class="link" href={PYTHON_JSON}>Raw Python scorecard</a>
+    </p>
   </section>
 
   <section id="killed">
@@ -162,3 +180,14 @@ const models = [
     </p>
   </section>
 </Doc>
+
+<style>
+  @reference "../styles/global.css";
+  /* Six columns do not fit a phone or a tablet: below 1024px each replay is a block, each value under its column name. */
+  @media (width < 64rem) {
+    .replays thead { display: none; }
+    .replays tr { @apply grid gap-3 px-4 py-5; }
+    .replays th, .replays td { @apply block p-0; }
+    .replays td::before { content: attr(data-label); @apply mb-0.5 block text-meta text-ink-400; }
+  }
+</style>

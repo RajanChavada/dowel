@@ -36,15 +36,4 @@ export const sonnet = {
   ] satisfies Row[],
 };
 
-// Section 2 of the report. The Next.js replay is named by its stack, as on the old site.
-export const replays = [
-  { line: 67, name: 'ky, real PRs', model: 'Haiku 5.5, 15 runs per arm', text: 'Typecheck went from 15/15 (isolated) to 10/15 (notes alone) to 15/15 (notes and seam check). Hidden tests went from 44.6% to 76.2% to 76.3%, +31.7 pts with the seam check.', json: `${REPLAY_JSON}#L655-L972` },
-  { line: 68, name: 'ky #830', model: 'Sonnet 5.5, clean runs', text: 'Merge typecheck went from 3/7 to 4/5. Hidden tests went from 55.4% to 95.3%. Merges that scored zero fell from 3/7 to 0/5.', json: `${REPLAY_JSON}#L1101-L1180` },
-  { line: 69, name: 'hono #5512', model: 'Sonnet 5.5, 3 pairs. Opus 5.5, 1 pair', text: 'Sonnet gained +33.3 pts on hidden tests and improved in 3/3 pairs. In the Opus pair, typecheck went from 0/1 to 1/1 and hidden tests from 10/25 to 13/25, at -6.1% cost.', json: `${REPLAY_JSON}#L1197-L1267` },
-  { line: 70, name: 'Next.js App Router PR #4', model: 'Opus 5.5, 1 pair', text: 'The build went from 0/1 to 1/1, but hidden tests went from 2/8 to 0/8. The hidden test expected internal names the agents never shared. Cost -4.9%.', json: `${REPLAY_JSON}#L1505-L1512` },
-  { line: 71, name: 'CacheLane-Rajan #34', model: 'TypeScript monorepo, Opus 5.5, 1 pair', text: 'The run was 2.1× faster (294s to 140s) and cost -16.4%. Hidden tests stayed at 0/4 to 0/4, because they expected helper names nobody wrote down.', json: `${REPLAY_JSON}#L1514-L1521` },
-  { line: 72, name: 'warrantgen, Python rebuild', model: 'Opus 5.5, 1 pair', text: 'With the API spec fixed up front there were no seams to break: 0 false holds and +1.5% cost. End-to-end checks stayed at 4/5 to 4/5, pytest moved from 12/39 to 11/39.', json: PYTHON_JSON },
-  { line: 73, name: 'ky #830 on Fable', model: 'Frontier model, single pair', text: 'Hidden tests went from 73/73 to 72/73. A benefit on frontier models is unproven.', json: `${REPLAY_JSON}#L1402-L1476` },
-];
-
 export const killed = { line: 79, prs: 18, cost: '+15.8%', lift: '0%', comments: '0/9' };
