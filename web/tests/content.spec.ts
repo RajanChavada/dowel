@@ -64,6 +64,20 @@ test('no copy promises more than the hooks do', () => {
   }
 });
 
+test('DESIGN.md states the sizes and timings the build uses', () => {
+  const src = (file: string) => fs.readFileSync(path.join(web, file), 'utf8');
+  const design = src('DESIGN.md');
+  const css = src('src/styles/global.css');
+  const cap = css.match(/\.wrap \{ width: min\((\d+)px/)![1];
+  const h1 = css.match(/--text-h1: clamp\((\d+)px, [^,]+, (\d+)px\)/)!;
+  const wordmark = src('src/components/Header.astro').match(/text-\[(\d+)px\]/)![1];
+  const bars = Number(src('src/components/BenchSummary.astro').match(/duration: ([\d.]+)/)![1]) * 1000;
+  expect(design).toContain(`Content width ${cap}px`);
+  expect(design).toContain(`${h1[1]}px to ${h1[2]}px`);
+  expect(design).toContain(`Wordmark | ${wordmark}px`);
+  expect(design).toMatch(new RegExp(`Benchmark bars .*\\| ${bars}ms`));
+});
+
 test('every page has a canonical URL, share tags, the RSS link and a sitemap entry', () => {
   const { dir, root, read } = build();
   const sitemap = read('sitemap-0.xml');

@@ -11,11 +11,13 @@ page leads with what the CLI prints. Everything else stays out of the way.
 - One accent: amber `#ffb000`, the colour of an old phosphor terminal. It marks a signal
   and nothing else: the active tab, an exit code `2`, an error code, a link you should
   follow, a benchmark bar for the dowel arm. Never decoration, never a gradient, never
-  a background wash.
+  a background wash. One exception: a flat 10% amber band behind the hero terminal's
+  `TS2339` line, so the eye lands on the error first.
 - Real output only. Every terminal block on the site is text the CLI really printed.
   `scripts/real-output.mjs` runs the repo's own build and saves the output to
   `src/data/real-output.json`. The pages read from that file, and a test fails if the
-  CLI's output drifts from the site.
+  CLI's output drifts from the site. On phones the hero terminal leaves out the api
+  agent's own passing check, so the error starts within one short scroll.
 - Flat. No shadows, no glow, no blur, no cards inside cards. Surfaces are separated by
   1px hairlines and by space.
 
@@ -34,7 +36,7 @@ All three are self-hosted from Fontsource packages through Astro's Fonts API (la
 only, about 108 KB in total). Astro computes metric-matched fallbacks, so text does not
 jump when the web font arrives.
 
-Type scale. Six sizes, no others:
+Type scale. Six sizes, plus the wordmark:
 
 | Token | Size / line height | Used for |
 | --- | --- | --- |
@@ -43,7 +45,8 @@ Type scale. Six sizes, no others:
 | `text-body` | 17px / 1.65 | Paragraphs, lists, table cells |
 | `text-lead` | 21px / 1.45 | Hero subhead, h3, page intros |
 | `text-h2` | 24px to 32px / 1.15 | Section headings |
-| `text-h1` | 38px to 60px / 1.04 | One per page |
+| `text-h1` | 38px to 56px / 1.04 | One per page |
+| Wordmark | 19px | The `dowel` wordmark in the top bar, nothing else |
 
 - Headings: Space Grotesk 600, tracking `-0.02em` at h1, `-0.01em` at h2. Sentence case.
   No italics, no split colours, no gradient text.
@@ -72,7 +75,7 @@ Focus: a 2px amber outline with a 2px offset, on every interactive element.
 - One spacing scale in 4px steps: 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. Tailwind's
   default `--spacing: 0.25rem` produces exactly these values; off-scale values like
   `p-[13px]` are not used.
-- Content width 1200px with 24px gutters (16px under 640px).
+- Content width 1152px with 24px gutters (16px under 640px).
 - Sections are separated by 96px (64px on mobile) and a full-width hairline. No section
   labels above headings.
 - Top bar: 56px, flat `ink-950`, 1px bottom hairline, sticky. On mobile it becomes two
@@ -82,7 +85,9 @@ Focus: a 2px amber outline with a 2px offset, on every interactive element.
 
 Motion is used where it explains something or confirms an action. Everything else is still.
 All Motion code runs inside `scopeMotion(setup, { matchMedia: ... })`, so it never runs
-when the visitor asks for reduced motion and it cleans up if that setting changes. CSS
+when the visitor asks for reduced motion and it cleans up if that setting changes.
+`animate()` from `motion/mini` is not tied to the scope, so each cleanup also cancels the
+animations still running on its own elements (`cancelAnimations` in `src/lib/motion.ts`). CSS
 transitions sit inside `@media (prefers-reduced-motion: no-preference)`. Only `transform`
 and `opacity` animate. No `transition-all`.
 
@@ -92,13 +97,15 @@ and `opacity` animate. No `transition-all`.
 | Seam check stage (desktop, 1024px and up) | Scroll-linked with Motion `scroll()`: the progress rail scales with scroll, and the active step's figure crossfades in | Rail follows the scroll. Crossfade 220ms, opacity plus 6px rise, ease-out `[0.22, 1, 0.36, 1]` | Four stacked steps, each with its own figure. No sticky, no scroll link. Same on mobile. |
 | Tab underline (install, use cases) | When a tab is selected | 160ms `scaleX` from the left, ease-out | Instant |
 | Tab panel | When a tab is selected | 150ms opacity | Instant |
-| Copy button | On click | Label swaps with 150ms opacity and scale 0.96 to 1. Press is `scale(0.97)` for 100ms. "Copied" stays 1.6s. | Instant swap. Screen readers hear "Copied to clipboard" from a live region either way. |
-| Benchmark bars (Overview) | Once, when they enter the viewport (`inView`) | 450ms `scaleX` from 0, 60ms stagger | Full width at once |
+| Copy button | On click | Label swaps with 150ms opacity and scale 0.96 to 1. Press is `scale(0.97)` for 100ms. "Copied", or "Failed" when the clipboard refuses (the text is then selected), stays 1.6s. | Instant swap. Screen readers hear the same outcome from a live region either way. |
+| Benchmark bars (Overview) | Once, when they enter the viewport (`inView`) | 300ms `scaleX` from 0, 60ms stagger | Full width at once |
 
 What stays still: the top bar, page loads, headings, paragraphs, tables, the blog list,
 the footer, hover states (colour only, and only on devices that hover). Nothing loops.
 Nothing fades up on scroll. No scroll hijacking: the seam check uses normal page scroll.
 Inactive seam steps dim to 0.85 opacity, not lower, so their text keeps 4.5:1 contrast.
+The four seam figures share one stage cell on desktop. The hidden ones are `inert`, kept in
+sync with the active step, so they never take keyboard focus or the pointer.
 
 ## Components
 
@@ -110,7 +117,10 @@ gzipped JavaScript, over the 90 KB budget; with Preact it ships about 40 KB, and
 components behave the same (the tests check keyboard use).
 Panels are kept mounted, so all tab content is in the static HTML for search engines and
 for readers without JavaScript. The copy button is a plain `<button>` handled by one small
-script for the whole site, with an `aria-live` region for the announcement.
+script for the whole site, with an `aria-live` region for the announcement. Every code block
+a reader would run or paste has one, blog posts included: a small Sätteri plugin
+(`src/lib/blog-markup.mjs`) adds it to Markdown code blocks at build time, except `text`
+blocks, which hold CLI output.
 
 The mobile tab row is a horizontally scrolling `<nav>`, not a menu, so every tab is one tap
 away and there is no menu state to manage.
@@ -133,9 +143,14 @@ away and there is no menu state to manage.
 4. Works with your stack. A plain table: Claude Code gets hooks; Codex, Cursor and Hermes
    get MCP tools; Orca, Conductor and plain worktrees work through `dowel swarm join`.
    On phones it becomes one block per tool, because four columns do not fit in 390px.
-   Every table must fit its column at 390px without sideways scrolling (tested).
+   Every page must fit 390px, 360px and 320px without sideways scrolling, tables included
+   (tested). Below 384px the four-column tables use 8px cell padding. Wider tables become
+   one block per row, each value under its column name: the benchmark replays below
+   1024px, and blog tables with four or more columns below 640px.
 5. Benchmarks. The Opus table with bars, the Sonnet ceiling and the deleted prose memory
-   beside it, links to the full page and the raw JSON.
+   beside it, links to the full page and the raw JSON. The Benchmarks page renders the
+   report's full tables straight from `docs/BENCHMARKS.md` at build time
+   (`src/data/report.ts`), and a test fails if a row drops a figure.
 6. From the blog. Date, title, one line.
 7. Footer. Install command, privacy line, links.
 
