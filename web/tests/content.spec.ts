@@ -57,7 +57,8 @@ test('no copy promises more than the hooks do', () => {
   // The Stop hook skips the repo rules and the test guard when stop_hook_active is set (src/runtime/hooks.ts),
   // and the seam check gives one repair round and lets an agent go when the snapshot wait times out
   // (tests/seam.test.ts). The prose-memory result is one total across 18 PRs, not a per-session one.
-  const overclaims = /cannot break the merge|every session|(?:on|at) (?:each|every) Stop|until (?:it|the problem) is fixed|guarantee/i;
+  // Codex has lifecycle hooks too; dowel only installs its own hooks in Claude Code.
+  const overclaims = /cannot break the merge|every session|(?:on|at) (?:each|every) Stop|until (?:it|the problem) is fixed|guarantee|only Claude Code has|Claude Code has (?:lifecycle )?hooks/i;
   const { files, read } = build();
   for (const file of files.filter((f) => f.endsWith('.html'))) {
     const text = decode(stripTags(read(file))).replace(/\s+/g, ' ');

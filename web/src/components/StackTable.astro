@@ -1,5 +1,5 @@
 ---
-// Honest support matrix: only Claude Code can be blocked automatically.
+// Honest support matrix: dowel installs hooks in Claude Code only, so only it is blocked automatically.
 const rows = [
   { tool: 'Claude Code', how: 'Hooks before tool calls, after edits, and at Stop, plus 7 MCP tools', blocks: 'Yes, exit code 2', setup: 'dowel init' },
   { tool: 'Codex CLI', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'codex mcp add dowel -- dowel mcp --repo .' },

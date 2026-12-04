@@ -5,7 +5,7 @@ date: 2026-12-03
 imageAlt: "Which agents dowel can block from finishing: Claude Code through hooks. With Codex CLI and Cursor you run dowel check yourself. Nous Hermes gets MCP tools only."
 ---
 
-dowel works with any coding agent that can run a shell command, but not every agent gets the same protection. Claude Code has lifecycle hooks, so dowel can block it from finishing. Codex CLI and Cursor connect through MCP tools, and you run dowel's checks yourself or in CI. This guide sets up each one and says plainly what you get.
+dowel works with any coding agent that can run a shell command, but not every agent gets the same protection. dowel installs its lifecycle hooks in Claude Code, so it can block Claude Code from finishing. Codex CLI and Cursor connect through MCP tools, and you run dowel's checks yourself or in CI. This guide sets up each one and says plainly what you get.
 
 ## Install once
 
