@@ -1,0 +1,32 @@
+name: Caught by dowel
+description: Share a real mistake dowel stopped before an agent said done.
+title: "[caught] "
+labels: ["caught-by-dowel"]
+body:
+  - type: markdown
+    attributes:
+      value: Redact file paths, names, and anything private before posting.
+  - type: dropdown
+    id: guardrail
+    attributes:
+      label: Which guardrail
+      options: ["Seam check", "Baton test-count guard", "Denial memory or Bash workaround block", "dowel check rule"]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What the agent tried to do
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: dowel output (redacted)
+      render: text
+  - type: checkboxes
+    id: share
+    attributes:
+      label: Sharing
+      options:
+        - label: OK to feature this, anonymized, in the README or on X

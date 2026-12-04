@@ -259,6 +259,13 @@ Everything committed to git is human-readable and reviewable in a normal PR diff
 
 Local indexes (`SQLite FTS5`), session cursors, and default per-repo `denials.jsonl` stay outside git in your local home directory (or in the git common dir during active swarms).
 
+### Privacy
+
+- dowel's CLI has no telemetry.
+- It reads this repo's agent transcripts (Claude Code under `~/.claude/projects`, Codex CLI under `~/.codex`, Cursor under `~/.cursor/projects`) when you run `dowel capture`, and Claude Code's `Stop` hook captures the session that just ended. Text is kept word for word, and secrets are removed on your machine before anything is stored under `~/.context/`.
+- The default checks, capture, and storage make no network calls. dowel uses the network only for features you turn on: GitHub PR history with `--github`, a model provider you configure, remote MCP clients, and Git or S3 team sync.
+- The [site](https://rajanchavada.github.io/dowel/) counts page views with GoatCounter, which sets no cookies. GitHub Pages, the host, logs visitor IP addresses for security.
+
 ---
 
 ## Development & Reproducing Benchmarks

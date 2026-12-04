@@ -1,0 +1,42 @@
+name: Friction log
+description: Your first 15 minutes with dowel, step by step. Every snag helps.
+title: "[friction] "
+labels: ["friction-log"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste transcripts, secrets, tokens, or private repo names.
+        dowel has no telemetry, so this form is how we learn what broke.
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options: ["Claude Code", "Codex CLI", "Cursor", "Nous Hermes", "Other"]
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Install path
+      options: ["GitHub Release tarball", "npm", "git clone + npm link"]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, each rated green, yellow, or red
+      description: "Green: delightful. Yellow: frustrating. Red: you would have quit."
+      placeholder: |
+        1. [green] install finished in 20s
+        2. [red] dowel init --ci wrote a workflow that failed
+    validations:
+      required: true
+  - type: input
+    id: minutes
+    attributes:
+      label: Minutes from install to the first dowel block or pass (or "never")
+  - type: input
+    id: env
+    attributes:
+      label: OS, Node version, dowel version
