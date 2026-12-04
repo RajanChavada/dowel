@@ -181,7 +181,6 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
       return () => {
         stopSteps();
         stopRail();
-        cancelAnimations([rail, ...figs]);
         figs.forEach((fig, i) => {
           fig.style.opacity = '';
           fig.style.transform = '';
@@ -191,6 +190,8 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
         });
         stage.setAttribute('aria-hidden', 'true');
         delete root.dataset.mode;
+        // Also stops the CSS opacity fade on step text, which Chrome can leave running when the motion query flips.
+        cancelAnimations([rail, ...figs, ...root.querySelectorAll('.seam-text')]);
       };
     }, { matchMedia: 'motion >=1024' });
   }
