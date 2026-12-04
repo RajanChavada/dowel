@@ -78,6 +78,7 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 <script>
   import { inView, scopeMotion, stagger } from 'motion';
   import { animate } from 'motion/mini';
+  import { cancelAnimations } from '../lib/motion';
 
   // The bars fill once, when the table first scrolls into view. Numbers never move.
   scopeMotion(() => {
@@ -86,11 +87,12 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
     const bars = table.querySelectorAll('[data-bar]');
     bars.forEach((bar) => ((bar as HTMLElement).style.transform = 'scaleX(0)'));
     const stop = inView(table, () => {
-      animate(bars, { transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 0.45, delay: stagger(0.06), ease: [0.22, 1, 0.36, 1] });
+      animate(bars, { transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 0.3, delay: stagger(0.06), ease: [0.22, 1, 0.36, 1] });
     }, { amount: 0.4 });
-    // If reduced motion is switched on before the table is seen, show the bars at full width.
+    // If reduced motion is switched on, stop any fill in progress and show the bars at full width.
     return () => {
       stop();
+      cancelAnimations(bars);
       bars.forEach((bar) => ((bar as HTMLElement).style.transform = ''));
     };
   }, { matchMedia: 'motion' });

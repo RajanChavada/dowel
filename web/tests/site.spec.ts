@@ -203,6 +203,36 @@ test.describe('with reduced motion', () => {
   });
 });
 
+test('switching to reduced motion mid-page stops every running animation', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('./');
+  const running = () =>
+    page.evaluate(() =>
+      document.getAnimations().filter((a) => a.playState === 'running').map((a) => ({
+        on: (a.effect as KeyframeEffect).target!.outerHTML.slice(0, 50),
+        duration: Number(a.effect!.getTiming().duration),
+      })),
+    );
+  await page.locator('[data-bars]').scrollIntoViewIfNeeded();
+  await expect.poll(() => page.locator('[data-bar]').first().evaluate((bar) => bar.getAnimations().length)).toBeGreaterThan(0);
+  for (const { on, duration } of await running()) expect(duration, `animation length on ${on}`).toBeLessThanOrEqual(300);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The bars run for over 700ms in all, so anything still going after 150ms was left running.
+  await expect.poll(running, { timeout: 150, intervals: [10] }).toEqual([]);
+  await expect(page.locator('[data-seam-root]')).not.toHaveAttribute('data-mode', 'scroll');
+  for (const figure of await page.locator('[data-fig]').all()) await expect(figure).toBeVisible();
+});
+
+test('switching to reduced motion while the hero terminal prints stops it', async ({ page }) => {
+  await page.goto('./', { waitUntil: 'domcontentloaded' });
+  const lines = page.locator('[data-hero-term] [data-line]');
+  const running = () => lines.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).filter((a) => a.playState === 'running').length);
+  expect(await running()).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(running, { timeout: 150, intervals: [10] }).toBe(0);
+  for (const line of await lines.all()) await expect(line).toHaveCSS('opacity', '1');
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 

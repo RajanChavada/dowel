@@ -76,11 +76,12 @@ const installs = [
 <script>
   import { scopeMotion, stagger } from 'motion';
   import { animate } from 'motion/mini';
-  import { ease } from '../lib/motion';
+  import { cancelAnimations, ease } from '../lib/motion';
 
   // Hero terminal: the lines print once, quickly. The heading and install box never wait.
   scopeMotion(() => {
     const lines = document.querySelectorAll('[data-hero-term] [data-line]');
     animate(lines, { opacity: [0, 1], transform: ['translateY(4px)', 'translateY(0)'] }, { duration: 0.18, delay: stagger(0.035, { startDelay: 0.12 }), ease });
+    return () => cancelAnimations(lines);
   }, { matchMedia: 'motion' });
 </script>

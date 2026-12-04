@@ -143,7 +143,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
 <script>
   import { scroll, scopeMotion } from 'motion';
   import { animate } from 'motion/mini';
-  import { ease } from '../lib/motion';
+  import { cancelAnimations, ease } from '../lib/motion';
 
   const root = document.querySelector<HTMLElement>('[data-seam-root]');
   if (root) {
@@ -181,6 +181,7 @@ const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
       return () => {
         stopSteps();
         stopRail();
+        cancelAnimations([rail, ...figs]);
         figs.forEach((fig, i) => {
           fig.style.opacity = '';
           fig.style.transform = '';
