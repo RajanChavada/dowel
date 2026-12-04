@@ -2,14 +2,15 @@
 import out from '../data/real-output.json';
 // Real output from scripts/real-output.mjs: the api agent's own check passes, then dowel's Stop hook blocks it.
 const { seam } = out;
-type Line = { text: string; kind?: 'cmd' | 'dim' | 'sig' | 'err' };
+// `wide` lines (the agent's own passing check) are left out on phones, so the error is near the top.
+type Line = { text: string; kind?: 'cmd' | 'dim' | 'sig' | 'err'; wide?: boolean };
 const stderr = seam.stderr.trimEnd().split('\n');
 const lines: Line[] = [
-  { text: '# api agent, in its own worktree', kind: 'dim' },
-  { text: seam.command, kind: 'cmd' },
-  { text: 'echo $?', kind: 'cmd' },
-  { text: String(seam.apiTscExit) },
-  { text: '# The agent tries to finish. Claude Code runs the Stop hook:', kind: 'dim' },
+  { text: '# api agent, in its own worktree', kind: 'dim', wide: true },
+  { text: seam.command, kind: 'cmd', wide: true },
+  { text: 'echo $?', kind: 'cmd', wide: true },
+  { text: String(seam.apiTscExit), wide: true },
+  { text: '# The agent tries to finish. Claude Code runs the Stop hook:', kind: 'dim', wide: true },
   ...stderr.map((text): Line => ({ text, kind: text.includes('error TS') ? 'err' : undefined })),
   { text: `# Hook exit code ${seam.exit}: Claude Code blocks the finish.`, kind: 'sig' },
 ];
@@ -19,5 +20,5 @@ const lines: Line[] = [
     <span>~/sprint/api</span>
     <span>exit <span class="text-amber">{seam.exit}</span></span>
   </figcaption>
-  <pre tabindex="0" class="term overflow-x-auto px-4 py-4 whitespace-pre-wrap" data-hero-term><code>{lines.map((l) => <span class:list={['block', { 'text-ink-400': l.kind === 'dim', 'text-amber': l.kind === 'sig', 'err-line': l.kind === 'err' }]} data-line>{l.kind === 'cmd' && <span class="text-ink-400 select-none" aria-hidden="true">$ </span>}{l.kind === 'err' ? l.text.split(/(TS\d+)/).map((part) => /^TS\d+$/.test(part) ? <span class="text-amber">{part}</span> : part) : (l.text || '\u00a0')}</span>)}</code></pre>
+  <pre tabindex="0" class="term overflow-x-auto px-4 py-4 whitespace-pre-wrap" data-hero-term><code>{lines.map((l) => <span class:list={['block', { 'text-ink-400': l.kind === 'dim', 'text-amber': l.kind === 'sig', 'err-line': l.kind === 'err', 'max-sm:hidden': l.wide }]} data-line>{l.kind === 'cmd' && <span class="text-ink-400 select-none" aria-hidden="true">$ </span>}{l.kind === 'err' ? l.text.split(/(TS\d+)/).map((part) => /^TS\d+$/.test(part) ? <span class="text-amber">{part}</span> : part) : (l.text || '\u00a0')}</span>)}</code></pre>
 </figure>

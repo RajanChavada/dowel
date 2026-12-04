@@ -243,6 +243,12 @@ test.describe('on a 390x844 phone', () => {
     await expect(page).toHaveURL(baseURL + 'blog/');
   });
 
+  test('the TS2339 error is within one short scroll of the top', async ({ page }) => {
+    await page.goto('./');
+    const line = page.locator('[data-hero-term] [data-line]', { hasText: 'error TS2339' });
+    expect((await line.boundingBox())!.y).toBeLessThan(1000);
+  });
+
   for (const url of pages()) {
     test(`/${url} does not scroll sideways, and its tables fit`, async ({ page }) => {
       await page.goto(url);
