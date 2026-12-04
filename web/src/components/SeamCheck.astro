@@ -6,7 +6,7 @@ const { seam } = out;
 const [message, ...routed] = seam.stderr.trimEnd().split('\n\n');
 const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
 ---
-<section id="seam-check" class="wrap border-t border-ink-800 pt-16 md:pt-24" aria-labelledby="seam-title">
+<section id="seam-check" class="wrap section" aria-labelledby="seam-title">
   <div class="max-w-[62ch]">
     <h2 id="seam-title">How the seam check works</h2>
     <p class="mt-4 text-body text-ink-400 sm:text-lead">

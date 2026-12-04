@@ -1,0 +1,97 @@
+---
+import { opus, sonnet, killed, REPORT, DEVSIM_JSON } from '../data/benchmarks';
+import { href } from '../lib/site';
+const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
+---
+<section id="benchmarks" class="wrap section" aria-labelledby="bench-title">
+  <div class="max-w-[62ch]">
+    <h2 id="bench-title">Measured, including where it does not help</h2>
+    <p class="mt-4 text-body text-ink-400 sm:text-lead">
+      Three agents build a TypeScript feature in parallel, merge, and hand off to a fresh agent. Same task, with and without dowel.
+    </p>
+  </div>
+  <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
+    <div class="min-w-0">
+      <div class="overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Opus DevSim results">
+        <table class="w-full min-w-[520px] border-collapse text-left text-ui" data-bars>
+          <caption class="border-b border-ink-800 px-4 py-3 text-left text-meta text-ink-400" data-report={opus.line}>
+            Claude Opus 5.5, {opus.trials} paired trials, {opus.spend} total spend
+          </caption>
+          <thead class="text-ink-400">
+            <tr class="border-b border-ink-800">
+              <th scope="col" class="px-4 py-2.5 font-medium">Metric</th>
+              <th scope="col" class="px-4 py-2.5 font-medium">Isolated</th>
+              <th scope="col" class="px-4 py-2.5 font-medium">dowel</th>
+              <th scope="col" class="px-4 py-2.5 text-right font-medium">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {opus.rows.map((r) => (
+              <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
+                <th scope="row" class="px-4 py-3 font-normal text-ink-100">{r.metric}</th>
+                <td class="px-4 py-3 text-ink-400">
+                  {r.isolated}
+                  {r.bar && <span class="bar" aria-hidden="true"><span class="bar-fill bg-ink-400" style={`width:${pct(r.bar[0])}`} data-bar /></span>}
+                </td>
+                <td class="px-4 py-3 text-ink-100">
+                  {r.dowel}
+                  {r.bar && <span class="bar" aria-hidden="true"><span class="bar-fill bg-amber" style={`width:${pct(r.bar[1])}`} data-bar /></span>}
+                </td>
+                <td class="px-4 py-3 text-right whitespace-nowrap text-ink-400">{r.change}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-ui">
+        <a class="link-accent" href={href('/benchmarks/')}>All benchmarks and how to reproduce them</a>
+        <a class="link" href={DEVSIM_JSON}>Raw DevSim scorecard</a>
+        <a class="link" href={REPORT}>Report on GitHub</a>
+      </p>
+    </div>
+    <div class="grid content-start gap-8">
+      <div>
+        <h3>Where it does not help</h3>
+        <p class="mt-3 text-ink-400">
+          <span data-report={sonnet.rows[0].line}>On Claude Sonnet, dowel gave the same merge typecheck win, {sonnet.rows[0].isolated} to {sonnet.rows[0].dowel}.</span>
+          <span data-report={sonnet.rows[3].line}>Full sprint pass stayed at {sonnet.rows[3].isolated} to {sonnet.rows[3].dowel}.</span>
+          The agents' own endpoint logic was wrong, and a merge check cannot fix that.
+        </p>
+      </div>
+      <div class="border-t border-ink-800 pt-8">
+        <h3>What we deleted</h3>
+        <p class="mt-3 text-ink-400" data-report={killed.line}>
+          Always-on prose memory. Across {killed.prs} real ky pull requests it added {killed.cost} to token cost, with {killed.lift} hidden-test lift and {killed.comments} review comments prevented.
+          <a class="link" href={href('/blog/why-we-deleted-always-on-prose-memory/')}>Why we removed it</a>.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  @reference "../styles/global.css";
+  .bar { @apply mt-2 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-ink-800; }
+  .bar-fill { @apply block h-full origin-left; }
+</style>
+
+<script>
+  import { inView, scopeMotion, stagger } from 'motion';
+  import { animate } from 'motion/mini';
+
+  // The bars fill once, when the table first scrolls into view. Numbers never move.
+  scopeMotion(() => {
+    const table = document.querySelector('[data-bars]');
+    if (!table) return;
+    const bars = table.querySelectorAll('[data-bar]');
+    bars.forEach((bar) => ((bar as HTMLElement).style.transform = 'scaleX(0)'));
+    const stop = inView(table, () => {
+      animate(bars, { transform: ['scaleX(0)', 'scaleX(1)'] }, { duration: 0.45, delay: stagger(0.06), ease: [0.22, 1, 0.36, 1] });
+    }, { amount: 0.4 });
+    // If reduced motion is switched on before the table is seen, show the bars at full width.
+    return () => {
+      stop();
+      bars.forEach((bar) => ((bar as HTMLElement).style.transform = ''));
+    };
+  }, { matchMedia: 'motion' });
+</script>

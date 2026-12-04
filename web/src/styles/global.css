@@ -75,7 +75,10 @@
 }
 
 @layer components {
-  .wrap { @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6; }
+  /* Content width 1152px with 16px (24px from 640px) gutters. Margins, not padding, so borders line up with content. */
+  .wrap { width: min(1152px, calc(100% - 2rem)); margin-inline: auto; }
+  @media (min-width: 640px) { .wrap { width: min(1152px, calc(100% - 3rem)); } }
+  .section { @apply mt-16 border-t border-ink-800 pt-16 md:mt-24 md:pt-24; }
 
   /* Text links inside prose: underline, amber on hover. */
   .link {
@@ -157,8 +160,8 @@
     .tab::after { transition: transform 160ms var(--ease-out); }
   }
 
-  /* Inactive tab panels keep their space (see InstallTabs.tsx) but stay invisible and unfocusable. */
-  .stack-panel[hidden] { display: flex !important; visibility: hidden; }
+  /* Inactive tab panels keep their space (see TabSet.tsx) but stay invisible and unfocusable. */
+  .stack-panel[hidden] { display: block !important; visibility: hidden; }
 
   /* Terminal and output text. */
   .term { @apply font-mono text-ui; }

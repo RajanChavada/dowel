@@ -1,0 +1,9 @@
+---
+// Real CLI output: no copy button. Lines matching `signal` are amber.
+interface Props { text: string; label?: string; signal?: RegExp; class?: string }
+const { text, label, signal = /(exit|Exit code:?) 2|TS\d{4}|DENIED/, class: cls = '' } = Astro.props;
+---
+<figure class:list={['rounded-surface border border-ink-800 bg-ink-900', cls]}>
+  {label && <figcaption class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-400">{label}</figcaption>}
+  <pre class="term overflow-x-auto px-4 py-3 whitespace-pre-wrap"><code>{text.split('\n').map((line) => <span class:list={['block', { 'text-amber': signal.test(line) }]}>{line || ' '}</span>)}</code></pre>
+</figure>

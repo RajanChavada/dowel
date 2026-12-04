@@ -21,7 +21,7 @@
   },
   "denial": {
     "editExit": 2,
-    "command": "sed -i 's/console.log(jwt); //' src/auth/login.ts",
+    "command": "sed -i 's/console.log/console.info/' src/auth/login.ts",
     "stderr": "[dowel] DENIED [no-console-in-auth] src/auth/login.ts has an open denial; writing it through a shell command is a workaround and is blocked (attempt 2).\n",
     "exit": 2
   },

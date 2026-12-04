@@ -145,7 +145,7 @@ async function denial() {
     const env = { ...process.env, CTX_HOME: path.join(dir, 'home'), NODE_NO_WARNINGS: '1' };
     const hook = (event, payload) => run(cli, ['hook', event], { cwd: ws, env, input: JSON.stringify({ session_id: 's1', cwd: ws, ...payload }) });
     const edit = hook('post-tool', { tool_name: 'Edit', tool_input: { file_path: path.join(ws, 'src/auth/login.ts') } });
-    const command = "sed -i 's/console.log(jwt); //' src/auth/login.ts";
+    const command = "sed -i 's/console.log/console.info/' src/auth/login.ts";
     const sed = hook('pre-tool', { tool_name: 'Bash', tool_input: { command } });
     return { editExit: edit.status, command, stderr: sed.stderr, exit: sed.status };
   });

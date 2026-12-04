@@ -1,0 +1,17 @@
+---
+import { posts, formatDate } from '../lib/posts';
+import { href } from '../lib/site';
+const { limit } = Astro.props as { limit?: number };
+const list = (await posts()).slice(0, limit);
+---
+<ol class="border-t border-ink-800" data-post-list>
+  {list.map((post) => (
+    <li class="grid gap-1 border-b border-ink-800 py-6 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-8">
+      <time datetime={post.data.date.toISOString()} class="font-mono text-meta text-ink-400 tabular-nums md:pt-1">{formatDate(post.data.date)}</time>
+      <div>
+        <h3><a href={href(`/blog/${post.id}/`)} class="hover:text-amber">{post.data.title}</a></h3>
+        <p class="mt-2 max-w-[70ch] text-ui text-ink-400">{post.data.description}</p>
+      </div>
+    </li>
+  ))}
+</ol>

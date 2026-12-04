@@ -17,6 +17,8 @@ export default defineConfig({
   base: process.env.SITE_BASE ?? '/dowel',
   outDir: process.env.SITE_OUT ?? './dist',
   trailingSlash: 'always',
+  // Compression drops the space between a sentence and a link that starts on the next line.
+  compressHTML: false,
   // Preact's compat layer runs Base UI (written for React) at a fraction of React's size.
   integrations: [preact({ compat: true }), sitemap()],
   vite: {

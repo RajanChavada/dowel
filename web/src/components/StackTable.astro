@@ -1,0 +1,33 @@
+---
+// Honest support matrix: only Claude Code can be blocked automatically.
+const rows = [
+  { tool: 'Claude Code', how: 'Hooks before tool calls, after edits, and at Stop, plus 7 MCP tools', blocks: 'Yes, exit code 2', setup: 'dowel init' },
+  { tool: 'Codex CLI', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'codex mcp add dowel -- dowel mcp --repo .' },
+  { tool: 'Cursor', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'mkdir -p .cursor && dowel init' },
+  { tool: 'Nous Hermes', how: '7 MCP tools. Can post notes to an active swarm', blocks: 'No', setup: 'hermes mcp add dowel --command dowel --args mcp -r /path/to/repo' },
+  { tool: 'Orca, Conductor, plain worktrees', how: 'Each directory joins one swarm through a shared state folder', blocks: "Through each agent's hooks", setup: 'dowel swarm join --name sprint --agent api --owns src/api/ --shared-state /tmp/dowel-sprint' },
+  { tool: 'GitHub Actions', how: 'A pull request workflow that runs dowel check, and dowel guard when a test command is pinned', blocks: 'Fails the check', setup: 'dowel init --ci' },
+];
+---
+<div class="overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Agent support table">
+  <table class="w-full min-w-[760px] border-collapse text-left text-ui">
+    <thead class="text-ink-400">
+      <tr class="border-b border-ink-800">
+        <th scope="col" class="px-4 py-3 font-medium">Tool</th>
+        <th scope="col" class="px-4 py-3 font-medium">How dowel connects</th>
+        <th scope="col" class="px-4 py-3 font-medium">Blocks a finish</th>
+        <th scope="col" class="px-4 py-3 font-medium">Set up</th>
+      </tr>
+    </thead>
+    <tbody>
+      {rows.map((r) => (
+        <tr class="border-b border-ink-800 last:border-b-0">
+          <th scope="row" class="px-4 py-3 align-top font-medium whitespace-nowrap text-ink-100">{r.tool}</th>
+          <td class="px-4 py-3 align-top text-ink-400">{r.how}</td>
+          <td class:list={['px-4 py-3 align-top whitespace-nowrap', r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>{r.blocks}</td>
+          <td class="px-4 py-3 align-top"><code class="font-mono text-meta text-ink-100">{r.setup}</code></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>

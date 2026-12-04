@@ -1,12 +1,24 @@
 ---
 import CopyButton from './CopyButton.astro';
-interface Props { code: string; prompt?: boolean; copy?: boolean; label?: string; id?: string; class?: string }
-const { code, prompt = false, copy = true, label, id, class: cls = '' } = Astro.props;
+interface Props {
+  code: string;
+  prompt?: boolean;
+  copy?: boolean;
+  label?: string;
+  id?: string;
+  class?: string;
+  // Wrap long lines, breaking only after a slash (for URLs). Copying uses the text, not the <wbr>s.
+  wrap?: boolean;
+  // No frame of its own, for use inside a frame that already has one.
+  bare?: boolean;
+}
+const { code, prompt = false, copy = true, label, id, class: cls = '', wrap = false, bare = false } = Astro.props;
+const parts = wrap ? code.split(/(?<=\/)/) : [code];
 ---
-<div class:list={['relative rounded-surface border border-ink-800 bg-ink-900', cls]} data-copy-root>
+<div class:list={[!bare && 'rounded-surface border border-ink-800 bg-ink-900', cls]} data-copy-root>
   {label && <div class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-400">{label}</div>}
   <div class="flex items-start gap-3 py-3 pr-3 pl-4">
-    <pre class="term min-w-0 flex-1 overflow-x-auto py-1 whitespace-pre"><code id={id}>{prompt && <span class="text-ink-400 select-none" aria-hidden="true" data-no-copy>$ </span>}{code}</code></pre>
+    <pre class:list={['term min-w-0 flex-1 py-1', wrap ? 'whitespace-pre-wrap' : 'overflow-x-auto whitespace-pre']}><code id={id}>{prompt && <span class="text-ink-400 select-none" aria-hidden="true" data-no-copy>$ </span>}{parts.map((part, i) => (i ? <Fragment><wbr />{part}</Fragment> : part))}</code></pre>
     {copy && <CopyButton label={label ? `Copy: ${label}` : 'Copy command'} />}
   </div>
 </div>

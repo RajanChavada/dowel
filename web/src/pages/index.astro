@@ -1,14 +1,19 @@
 ---
 import Base from '../layouts/Base.astro';
-import InstallTabs from '../components/InstallTabs';
+import TabSet from '../components/TabSet';
+import Code from '../components/Code.astro';
+import UseCases from '../components/UseCases.astro';
+import StackTable from '../components/StackTable.astro';
+import BenchSummary from '../components/BenchSummary.astro';
+import PostList from '../components/PostList.astro';
 import HeroTerminal from '../components/HeroTerminal.astro';
 import SeamCheck from '../components/SeamCheck.astro';
 import { INSTALL, AGENT_PROMPT, SOURCE_INSTALL, REPO, href } from '../lib/site';
 
 const installs = [
-  { value: 'npm', label: 'npm', code: INSTALL, prompt: true },
-  { value: 'agent', label: 'Agent prompt', code: AGENT_PROMPT },
-  { value: 'source', label: 'Source', code: SOURCE_INSTALL },
+  { value: 'npm', label: 'npm' },
+  { value: 'agent', label: 'Agent prompt' },
+  { value: 'source', label: 'Source' },
 ];
 ---
 <Base
@@ -16,7 +21,7 @@ const installs = [
   description="dowel is an open-source CLI that test-merges parallel coding agents' work in a scratch copy before they finish, and blocks skipped tests. Runs locally, no telemetry."
   active="overview"
 >
-  <section class="wrap grid items-start gap-12 pt-14 pb-24 md:pt-20 lg:grid-cols-[11fr_13fr] lg:gap-14">
+  <section class="wrap grid items-start gap-12 pt-14 md:pt-20 lg:grid-cols-[11fr_13fr] lg:gap-14">
     <div class="min-w-0">
       <h1>Stop parallel coding agents from breaking the merge.</h1>
       <p class="mt-6 max-w-[40ch] text-body text-ink-400 sm:text-lead">
@@ -24,7 +29,11 @@ const installs = [
         each agent only the errors in files it owns.
       </p>
       <div class="mt-8">
-        <InstallTabs client:load items={installs} />
+        <TabSet client:load label="Ways to install dowel" items={installs} stack class="rounded-surface border border-ink-800 bg-ink-900" listClass="border-b border-ink-800 px-1">
+          <Code slot="npm" code={INSTALL} prompt wrap bare />
+          <Code slot="agent" code={AGENT_PROMPT} wrap bare />
+          <Code slot="source" code={SOURCE_INSTALL} wrap bare />
+        </TabSet>
       </div>
       <p class="mt-4 text-meta text-ink-400">
         Node.js 22.5 or newer. MIT licensed. Runs on your machine, with no telemetry.
@@ -40,6 +49,28 @@ const installs = [
   </section>
 
   <SeamCheck />
+  <UseCases />
+
+  <section id="stack" class="wrap section" aria-labelledby="stack-title">
+    <div class="max-w-[62ch]">
+      <h2 id="stack-title">Works with your stack</h2>
+      <p class="mt-4 text-body text-ink-400 sm:text-lead">
+        Claude Code gets automatic hooks. Other agents get dowel's MCP tools and the same checks from the command line.
+      </p>
+    </div>
+    <div class="mt-10"><StackTable /></div>
+    <p class="mt-4 text-ui"><a class="link" href={href('/use-cases/#agents')}>Setup for each agent</a></p>
+  </section>
+
+  <BenchSummary />
+
+  <section id="blog" class="wrap section" aria-labelledby="blog-title">
+    <div class="flex flex-wrap items-baseline justify-between gap-4">
+      <h2 id="blog-title">From the blog</h2>
+      <p class="flex gap-5 text-ui"><a class="link" href={href('/blog/')}>All posts</a><a class="link" href={href('/rss.xml')}>RSS</a></p>
+    </div>
+    <div class="mt-8"><PostList limit={3} /></div>
+  </section>
 </Base>
 
 <script>
