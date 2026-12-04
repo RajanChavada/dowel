@@ -117,6 +117,7 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 | **`honojs/hono #5512` (Sonnet 3 pairs / Opus 1 pair)** | Opus: `0/1 →` **`1/1`** | Sonnet: **`+33.3 pts`** (`3/3` pairs)<br>Opus: `10/25 → 13/25` | Opus: **`-6.1%`** | Confirmed across a second OSS repo on both Sonnet and Opus. |
 | **`CacheLane-Rajan #34` (TS monorepo, Opus)** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken names)* | **`-16.4%`**, **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 contract notes. |
 | **`warrantgen` Python Greenfield (Opus)** | `import ok` both | E2E `4/5 → 4/5` | **`+1.5%`** | Confirmed near-zero overhead and `0` false holds on Python. |
+| **`colinhacks/zod #6471, #6482` (Opus, 3 pairs each)** | `6/6 → 6/6` | `64/66 → 66/66` | `+5.2%` | Flat result: no merge broke without dowel, so the seam check had nothing to fix. Both PR descriptions named the new API. |
 
 > **What we killed:** Proactive pre-tool prose lesson injection was removed after 18 held-out `sindresorhus/ky` PR replays showed **`+15.8%` token cost**, **`0%` hidden-test lift**, and **`0/9` review comments prevented**.
 

@@ -36,4 +36,4 @@ export const sonnet = {
   ] satisfies Row[],
 };
 
-export const killed = { line: 79, prs: 18, cost: '+15.8%', lift: '0%', comments: '0/9' };
+export const killed = { line: 80, prs: 18, cost: '+15.8%', lift: '0%', comments: '0/9' };

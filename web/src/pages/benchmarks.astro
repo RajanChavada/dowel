@@ -27,6 +27,9 @@ node swarm-bench/real.mjs swarm-bench/real/ky.json run sonnet 12 830 5 compare-s
 node swarm-bench/real.mjs swarm-bench/real/hono.json run sonnet 10 5512 3 compare-sonnet isolated,seam
 node swarm-bench/real.mjs swarm-bench/real/hono.json run opus 8 5512 1 compare-opus isolated,seam
 
+# zod #6471 and #6482, Opus. Needs colinhacks/zod in bench/zod and its pnpm install at 62471c90 in bench/zod-deps
+node swarm-bench/real.mjs swarm-bench/real/zod.json run opus 17 6471,6482 3 zod-r1 isolated,seam
+
 # TypeScript monorepo
 node swarm-bench/real.mjs swarm-bench/real/cachelane.json run opus 8 34 1 compare-opus isolated,seam
 

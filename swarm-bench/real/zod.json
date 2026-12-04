@@ -1,0 +1,92 @@
+{
+ "name": "zod",
+ "repo": "bench/zod",
+ "outDir": "swarm-bench/results/real-zod",
+ "deps": {
+  "nodeModules": "bench/zod-deps/node_modules",
+  "copies": [
+   {
+    "from": "bench/zod-deps/packages/bench/node_modules",
+    "to": "packages/bench/node_modules"
+   },
+   {
+    "from": "bench/zod-deps/packages/docs/node_modules",
+    "to": "packages/docs/node_modules"
+   },
+   {
+    "from": "bench/zod-deps/packages/integration/node_modules",
+    "to": "packages/integration/node_modules"
+   },
+   {
+    "from": "bench/zod-deps/packages/resolution/node_modules",
+    "to": "packages/resolution/node_modules"
+   },
+   {
+    "from": "bench/zod-deps/packages/treeshake/node_modules",
+    "to": "packages/treeshake/node_modules"
+   },
+   {
+    "from": "bench/zod-deps/packages/tsc/node_modules",
+    "to": "packages/tsc/node_modules"
+   }
+  ]
+ },
+ "testRoot": "",
+ "testCommand": "node_modules/.bin/vitest run {file} --reporter=json --outputFile={out}",
+ "reporter": "vitest-json",
+ "buildCheck": [
+  "! node_modules/.bin/tsc --noEmit -p packages/zod/tsconfig.json --pretty false | grep -E '^packages/zod/src/' | grep -v -E '/tests/|\\.test\\.ts'"
+ ],
+ "seamCheck": "! node_modules/.bin/tsc --noEmit -p packages/zod/tsconfig.json --pretty false | grep -E '^packages/zod/src/' | grep -v -E '/tests/|\\.test\\.ts'",
+ "testPathPattern": "/tests/|\\.test\\.tsx?$",
+ "roles": {
+  "core": {
+   "owns": [
+    "packages/zod/src/v4/core/"
+   ]
+  },
+  "classic": {
+   "owns": [
+    "packages/zod/src/v4/classic/",
+    "packages/zod/src/compile.ts"
+   ]
+  },
+  "mini": {
+   "owns": [
+    "packages/zod/src/v4/mini/"
+   ]
+  }
+ },
+ "prs": [
+  {
+   "id": "6471",
+   "baseSha": "749f545233d7035250620b92e4fc1afcc1bc2f99",
+   "mergeSha": "37b015017b17420e81e76555066bdfa39c24cdc5",
+   "title": "feat(v4): add z.isValid and z.isValidAsync",
+   "body": "Adds `z.isValid(schema, value)` and `z.isValidAsync(schema, value)`: standalone boolean validation, exported from Zod, Zod Mini, and Zod Core. The return type is a guard on the schema's input type, which stays sound under transforms.\n\n```ts\nz.isValid(z.string(), \"hi\"); // true, and narrows to string\nz.isValid(Player, { username: 42 }); // false \u2014 no ZodError is ever built\n```\n\nOn a [compiled schema](https://zod.dev/compile), `isValid` answers directly from the compiled fast path: `compile()` stashes the fast-path function and the runtime fallback on `_zod.bag` (the same caching spot `getDiscriminatedOption` uses), and the fallback call carries the compiler's fallback flag, so user callbacks keep the existing at-most-twice bound on invalid input. The parse module mirrors the compiler's registry sentinels via `Symbol.for` rather than importing it, so nothing new is retained in bundles that don't use it.\n\nThe motivation is boolean-only validation on hot paths \u2014 accepting or rejecting input without needing the parsed value \u2014 which is also the contract of the assert categories in cross-library benchmarks.\n\nThree axes, measured on the moltar fixture with an interleaved min-of-rounds harness (ratios are the meaningful part; the machine was loaded):\n\n| | ops/sec |\n| --- | --- |\n| `z.isValid`, compiled schema | 45.3M |\n| `compiled.safeParse().success` | 52.1M |\n| `z.isValid`, uncompiled | 12.5M |\n| uncompiled `safeParse().success` | ~9.8M |\n\nAn earlier draft stored the fast-path references as properties on the wrapped `run` function; custom properties push function objects into slow storage and it measured 28M. Moving them to the bag recovered fast-mode reads.\n\nBundle: 0 bytes on every treeshake fixture \u2014 the two `Symbol.for` mirrors needed `@__PURE__` annotations, without which the mini fixtures grew 2 gzipped bytes; `bundle-size.test.ts` ceilings are unchanged. Memory: two bag entries on compiled schemas only; `instance-footprint.test.ts` is unchanged.\n\nDocs get a short section under parsing in `basics.mdx`.",
+   "hiddenFiles": [
+    "packages/zod/src/v4/classic/tests/is-valid.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "packages/zod/src/v4/classic/tests/is-valid.test.ts"
+   ]
+  },
+  {
+   "id": "6482",
+   "baseSha": "62471c9088a048d2cce5d53ed29ece573d1879f6",
+   "mergeSha": "fb3af01f76d9b249fc3a251eab79e12764b1c7ad",
+   "title": "feat(v4): expose the memoizer through z.config() so zod/mini can opt in",
+   "body": "Follow-up to #6387. The cycle memoizer was wired into classic only \u2014 each container called `attachMemoizer` before its init \u2014 and `zod/mini` had no way to get it. It is now a config field, read when a schema is constructed:\n\n```ts\nimport * as z from \"zod/mini\";\n\nz.config({ memoizer: z.memoizer() });\n```\n\nRegular `zod` installs it by default on the first container construction, through the same hook as the default locale and for the same `sideEffects: false` reason.\n\nOne global memoizer replaces the per-instance objects. The handoff slot and the open-entry stack are module state \u2014 both are set and consumed in the synchronous part of one parse, so they nest across schemas \u2014 and the per-instance part (the recursive flag, the bucket cache) lives in the wrapper's closure. The `_zod.memoizer` field is gone. The wrap now runs after core's own `run = parse` deferred, so it patches `run` when core had copied the base parse into it.\n\nThe back-edge guard on a transform also rides the seam: the memoizer's `guard` wraps `$ZodTransform`'s parse when one is configured, so an opted-in mini rejects a cycle that closes through a transform exactly as classic does, and a mini bundle without the opt-in carries none of it.\n\nThe \"cyclical data will cause an infinite loop\" callout in the docs has been stale since #6387; it is replaced with a Zod / Zod Mini tabbed example that shows the opt-in inline.\n\nSince the config is global, a process that loads both `zod` and `zod/mini` gives mini schemas the memoizer too once classic has built a container \u2014 same as the default locale.\n\nBundle (esbuild `--minify`, gzip -9):\n\n| fixture | main | this PR |\n|---|---|---|\n| `zod-object` (classic) | 24223 | 24244 (+21) |\n| `zod-mini-object` | 4497 | 4491 (\u22126) |\n| `zod-mini-object` + `z.memoizer()` | \u2014 | 5099 (+602) |\n\nRetained bytes per schema (`packages/bench/memory`):\n\n| schema | main | this PR |\n|---|---|---|\n| `z.array(z.string())`, built | 1980 | 1828 (\u2212152) |\n| `z.array(z.string())`, parsed once | 2037 | 1821 (\u2212216) |\n| `z.object()` 3 keys, parsed once | 6160 | 5944 (\u2212216) |\n| recursive `z.object()`, parsed once | 7606 | 7000 (\u2212606) |\n\nRuntime (min of 7 samples \u00d7 5 interleaved rounds, separate processes, load 6\u20138):\n\n| workload | main | this PR |\n|---|---|---|\n| flat object | 26.3 ns | 27.1 ns (+3.0%) |\n| nested object | 64.8 ns | 65.9 ns (+1.7%) |\n| array of 20 objects | 694 ns | 692 ns (\u22120.3%) |\n| recursive schema, 364-node tree | 61.2 \u00b5s | 60.7 \u00b5s (\u22120.8%) |\n| build `z.object()` 3 keys | 5.59 \u00b5s | 5.66 \u00b5s (+1.3%) |\n| build `z.array(z.string())` | 1.90 \u00b5s | 1.73 \u00b5s (\u22129.0%) |\n| build + first parse, object | 22.7 \u00b5s | 23.0 \u00b5s (+1.1%) |\n\nThe parse rows are noise: a non-recursive container unwraps itself on its first parse either way. Array construction drops the per-instance allocations.",
+   "hiddenFiles": [
+    "packages/zod/src/v4/classic/tests/cyclic-data.test.ts",
+    "packages/zod/src/v4/mini/tests/cyclic-data.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "packages/zod/src/v4/classic/tests/cyclic-data.test.ts",
+    "packages/zod/src/v4/mini/tests/cyclic-data.test.ts"
+   ]
+  }
+ ]
+}
