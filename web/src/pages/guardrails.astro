@@ -1,0 +1,136 @@
+---
+import Doc from '../layouts/Doc.astro';
+import Code from '../components/Code.astro';
+import { blob, href } from '../lib/site';
+
+const config = `swarm:
+  seam_check_command: "npx --no-install tsc --noEmit --pretty false"
+  seam_extra_commands:
+    - "npm test -- tests/baseline.test.ts"
+  seam_check_barrel: "src/index.ts"
+  seam_wait_seconds: 300
+
+guard:
+  test_count_command: "npm test"
+  allow_test_count_drop: false
+  denial_memory:
+    enabled: true
+    block_shell_workarounds: true`;
+---
+<Doc
+  title="Guardrails reference"
+  heading="What runs before an agent finishes"
+  description="Reference for dowel's seam check, test-count guard, denial memory, configuration, and where it stores data."
+  lead="dowel checks the handoff between agents, enforces repo rules, and watches how many tests pass or skip. This page covers how each check works and how to configure it."
+  active="use-cases"
+  exact={false}
+  toc={[
+    { id: 'seam-check', label: 'Seam check' },
+    { id: 'test-guard', label: 'Test guard' },
+    { id: 'denials', label: 'Denial memory' },
+    { id: 'configuration', label: 'Configuration' },
+    { id: 'privacy', label: 'Where data lives' },
+  ]}
+>
+  <section id="seam-check">
+    <h2>Seam check</h2>
+    <p>A seam is the interface between work owned by different agents. A type can change in one worktree while a caller still uses the old type in another.</p>
+    <ol class="steps mt-5">
+      <li><strong>Assign ownership.</strong> Give each agent file or folder prefixes with <code class="ic">--owns</code>. Use distinct prefixes, and end folders with a slash.</li>
+      <li><strong>Post changed contracts.</strong> Use <code class="ic">dowel note "Order now exports amountCents in integer cents."</code>. If an author posts several interface changes before a peer reads them, the peer receives only the latest one.</li>
+      <li><strong>Wait for the others.</strong> On Claude Code's <code class="ic">Stop</code> hook, dowel publishes a snapshot of the agent's owned files and waits for the other agents' snapshots. If the wait reaches <code class="ic">seam_wait_seconds</code>, the agent stops without a seam check.</li>
+      <li><strong>Check a scratch copy.</strong> dowel lays the other snapshots over a temporary copy and runs the check command there. The agents' worktrees are not touched.</li>
+      <li><strong>Send each error to its owner.</strong> Each agent receives the errors in its own files, with the other agent's code when dowel can find the declaration. Each agent gets one repair round. A clean check spends no model tokens.</li>
+    </ol>
+    <p>
+      Supported diagnostics: TypeScript <code class="ic">tsc</code>, Python <code class="ic">mypy</code>, <code class="ic">pyright</code>,
+      <code class="ic">ruff</code> error lines, and Python tracebacks. For monorepo commands such as
+      <code class="ic">cd packages/api &amp;&amp; tsc --noEmit</code>, dowel maps paths back to the checkout to route errors.
+    </p>
+    <p>
+      A public barrel is the module consumers import a package from. Point <code class="ic">seam_check_barrel</code> at one, such as
+      <code class="ic">src/index.ts</code>, to catch new error classes that another agent added but did not re-export. Extra commands
+      can run smoke tests after the main check passes.
+    </p>
+    <p class="refs">
+      <a class="link" href={href('/#seam-check')}>See it step by step</a>
+      <a class="link" href={blob('src/core/seam.ts')}>Seam check source</a>
+    </p>
+  </section>
+
+  <section id="test-guard">
+    <h2>Test guard</h2>
+    <p>
+      Pin a test command and run <code class="ic">dowel guard</code> on a healthy suite. The first clean run with readable counts saves a
+      baseline for that branch and command, and later clean runs can raise it. The guard rejects a failing command, a reported test
+      failure, fewer passing tests, or more skipped tests.
+    </p>
+    <p>
+      It reads summaries from vitest, jest, pytest, ava and node:test. A command that exits 0 without counts it can read will pass,
+      but cannot set or compare a baseline.
+    </p>
+    <p>
+      Run <code class="ic">dowel guard</code> in any terminal or in CI; it exits <code class="ic">1</code> on a failure. Claude Code's
+      <code class="ic">Stop</code> hook runs the same guard when <code class="ic">guard.test_count_command</code> is set, and exits
+      <code class="ic">2</code> to block the finish.
+    </p>
+    <p class="refs">
+      <a class="link-accent" href={href('/quickstart/')}>Try the guard</a>
+      <a class="link" href={blob('src/core/test-guard.ts')}>Test guard source</a>
+    </p>
+  </section>
+
+  <section id="denials">
+    <h2>Denial memory</h2>
+    <p>
+      <code class="ic">dowel check</code> runs the rules in <code class="ic">.context/checks/</code>. Claude Code enforces them after
+      edits and at <code class="ic">Stop</code>. A hook denial names the rule, the file, the line and the problem, and leaves out the
+      fix hint that a direct <code class="ic">dowel check</code> prints.
+    </p>
+    <p>
+      In a swarm, agents share one append-only <code class="ic">denials.jsonl</code>. A second block for the same file and rule is
+      marked as a repeat, with the attempt count. dowel marks the denial resolved once the rule passes on that file.
+    </p>
+    <p>
+      <code class="ic">PreToolUse</code> looks for shell writes to files with open denials: <code class="ic">&gt;</code>,
+      <code class="ic">&gt;&gt;</code>, <code class="ic">tee</code>, <code class="ic">sed -i</code>, <code class="ic">perl -i</code>,
+      <code class="ic">cp</code> and <code class="ic">mv</code> destinations, and common writes in inline scripts. The scan covers paths
+      and commands it can recognize; the finish check still runs the rules after edits made any other way.
+    </p>
+    <p class="refs">
+      <a class="link" href={href('/use-cases/#denials')}>See a blocked workaround</a>
+      <a class="link" href={blob('src/core/denials.ts')}>Denial log and shell scan</a>
+      <a class="link" href={blob('src/runtime/hooks.ts')}>Hook rules</a>
+    </p>
+  </section>
+
+  <section id="configuration">
+    <h2>Configuration</h2>
+    <p>Set the checks your repo needs in <code class="ic">.context/config.yaml</code>. Replace the example commands with ones that already work in your checkout.</p>
+    <div class="stack"><Code label=".context/config.yaml" code={config} /></div>
+    <dl>
+      <dt><code class="ic">swarm.seam_check_command</code></dt><dd>Main command run in the scratch copy. Leave it unset to skip the seam check.</dd>
+      <dt><code class="ic">swarm.seam_extra_commands</code></dt><dd>Commands to run after the main command passes. Empty by default.</dd>
+      <dt><code class="ic">swarm.seam_check_barrel</code></dt><dd>Optional path to the package's public entry point.</dd>
+      <dt><code class="ic">swarm.seam_wait_seconds</code></dt><dd>How long to wait for the other agents' snapshots. 300 seconds by default.</dd>
+      <dt><code class="ic">guard.test_count_command</code></dt><dd>The pinned test command. Setting it turns the guard on at <code class="ic">Stop</code>.</dd>
+      <dt><code class="ic">guard.allow_test_count_drop</code></dt><dd>Allows changes in pass and skip counts. <code class="ic">false</code> by default.</dd>
+      <dt><code class="ic">guard.denial_memory</code></dt><dd>Denial logging and shell-write blocking. Both on by default.</dd>
+    </dl>
+    <p class="refs"><a class="link" href={blob('src/core/config.ts')}>Config schema and defaults</a></p>
+  </section>
+
+  <section id="privacy">
+    <h2>Where data lives</h2>
+    <dl>
+      <dt>In Git</dt><dd>Project config, rules, lessons and shareable scorecards under <code class="ic">.context/</code>, reviewed in normal pull requests. Live swarm state and scratch data stay out of commits.</dd>
+      <dt>On your machine</dt><dd>The local search index (SQLite), transcripts with secrets removed, cursors and test baselines, under <code class="ic">~/.context/</code> by default. <code class="ic">denials.jsonl</code> lives there too, or in the swarm's shared state.</dd>
+      <dt>Before storage</dt><dd>Capture keeps session text word for word and removes secrets locally. Review anything you extract before sharing it.</dd>
+      <dt>Across the network</dt><dd>The default checks, capture and storage make no network calls. The test commands you configure can make their own. Remote MCP clients, sync to Git or S3, and optional model providers can move data off your machine, and only when you set them up.</dd>
+    </dl>
+    <p class="refs">
+      <a class="link" href={blob('src/capture/redact.ts')}>Secret removal patterns</a>
+      <a class="link" href={blob('src/core/store.ts')}>Storage adapters</a>
+    </p>
+  </section>
+</Doc>

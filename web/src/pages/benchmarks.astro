@@ -1,0 +1,164 @@
+---
+import Doc from '../layouts/Doc.astro';
+import Code from '../components/Code.astro';
+import { opus, sonnet, replays, killed, REPORT, DEVSIM_JSON, REPLAY_JSON, PYTHON_JSON } from '../data/benchmarks';
+import { href } from '../lib/site';
+
+const reproduce = `npm run build && npm test
+
+# Opus 5.5 DevSim
+node evals/devsim/run.mjs --model opus --trials 5 --max-spend 20 --label devsim-dowel-opus-5trials
+
+# Sonnet DevSim
+node evals/devsim/run.mjs --model sonnet --trials 5 --max-spend 15 --label devsim-dowel-sonnet-5trials
+
+# Real open-source PR replay (ky #830)
+node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam`;
+
+const more = `# ky, Haiku: five trials per PR in each arm
+node swarm-bench/real.mjs swarm-bench/real/ky.json run haiku 20 829,830,842 5 compare-haiku isolated,shared,seam
+
+# ky #830, Sonnet
+node swarm-bench/real.mjs swarm-bench/real/ky.json run sonnet 12 830 5 compare-sonnet isolated,seam
+
+# hono #5512, Sonnet and Opus
+node swarm-bench/real.mjs swarm-bench/real/hono.json run sonnet 10 5512 3 compare-sonnet isolated,seam
+node swarm-bench/real.mjs swarm-bench/real/hono.json run opus 8 5512 1 compare-opus isolated,seam
+
+# TypeScript monorepo
+node swarm-bench/real.mjs swarm-bench/real/cachelane.json run opus 8 34 1 compare-opus isolated,seam
+
+# Python rebuild
+node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8`;
+
+const models = [
+  { id: 'opus', name: 'Claude Opus 5.5', data: opus, range: '#L24-L39' },
+  { id: 'sonnet', name: 'Claude Sonnet', data: sonnet, range: '#L43-L57' },
+];
+---
+<Doc
+  title="Benchmarks"
+  heading="What changed with dowel"
+  description="Paired benchmarks of parallel coding agents with and without dowel: DevSim sprints on Claude Opus 5.5 and Sonnet, real open-source PR replays, the negative results, and how to reproduce them."
+  lead="Paired runs of the same tasks, with and without dowel. Every number comes from the benchmark report in the repo, the raw JSON scorecards are committed, and the results that went against us are here too."
+  active="benchmarks"
+  toc={[
+    { id: 'devsim', label: 'DevSim sprint' },
+    { id: 'replays', label: 'Real PR replays' },
+    { id: 'killed', label: 'What we deleted' },
+    { id: 'reproduce', label: 'Reproduce the runs' },
+  ]}
+>
+  <section id="devsim">
+    <h2>DevSim: three agents, one feature</h2>
+    <p>
+      Three agents (<code class="ic">data</code>, <code class="ic">service</code>, <code class="ic">api</code>) build refunds,
+      idempotency, webhooks and a refund summary in a TypeScript service. Mid-sprint, only the data agent is told about a spec change.
+      The harness merges their branches and runs hidden end-to-end tests, then a fresh agent with no chat history takes over and is
+      scored again.
+    </p>
+    {models.map((m) => (
+      <div class="mt-10" id={m.id}>
+        <h3 class="mt-0">{m.name}</h3>
+        <p class="mt-2 text-ui" data-report={m.data.line}>{m.data.trials} paired trials, {m.data.spend} total spend</p>
+        <div class="mt-4 overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label={`${m.name} DevSim results`}>
+          <table class="w-full min-w-[560px] border-collapse text-left text-ui">
+            <thead class="text-ink-400">
+              <tr class="border-b border-ink-800">
+                <th scope="col" class="px-4 py-2.5 font-medium">Metric</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-medium">Isolated</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-medium">dowel</th>
+                <th scope="col" class="px-4 py-2.5 text-right font-medium">Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.data.rows.map((r) => (
+                <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
+                  <th scope="row" class="px-4 py-3 font-normal text-ink-100">{r.metric}</th>
+                  <td class="px-4 py-3 text-right text-ink-400">{r.isolated}</td>
+                  <td class="px-4 py-3 text-right text-ink-100">{r.dowel}</td>
+                  <td class="px-4 py-3 text-right text-ink-400">{r.change}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="refs">
+          <a class="link" href={REPORT + m.range}>Report</a>
+          <a class="link" href={DEVSIM_JSON}>Raw DevSim scorecard</a>
+        </p>
+      </div>
+    ))}
+    <h3>Where dowel does not help</h3>
+    <p data-report="57">
+      On Sonnet, dowel gave the same merge typecheck win as on Opus, 40% to 100%. But both arms failed the same 4 hidden end-to-end
+      checks, because of bugs inside single agents' endpoint logic: missing response fields, HTTP 200 returned instead of 400 on
+      invalid input, and refund totals that did not add up. dowel removes drift between agents, not logic errors inside one agent.
+      Waiting for peer snapshots also slowed Sonnet's parallel stage, from 30.0s to 321.4s, when one agent hit the 300 second wait.
+    </p>
+  </section>
+
+  <section id="replays">
+    <h2>Real open-source PR replays</h2>
+    <p>
+      Agents rebuild real merged pull requests from the commit before them, in parallel, and the PR's own tests score the result.
+      Most replays compare isolated agents with agents using notes and the seam check. Single pairs show what happened on that run,
+      not a trend.
+    </p>
+    <ul class="mt-6 grid gap-0 border-t border-ink-800">
+      {replays.map((r) => (
+        <li class="grid gap-2 border-b border-ink-800 py-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8" data-report={r.line}>
+          <div>
+            <p class="font-medium text-ink-100">{r.name}</p>
+            <p class="mt-1 text-meta">{r.model}</p>
+          </div>
+          <div>
+            <p>{r.text}</p>
+            <p class="mt-2 text-ui"><a class="link" href={r.json}>Raw scorecard</a></p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section id="killed">
+    <h2>What we deleted</h2>
+    <p data-report={killed.line}>
+      Always-on prose memory injected written lessons before tool calls. Across {killed.prs} real ky pull requests, it added
+      {' '}{killed.cost} to token cost, with {killed.lift} hidden-test lift and {killed.comments} review comments prevented. We removed it and
+      replaced it with notes that are sent only when an interface changes, plus checks that run at <code class="ic">Stop</code> and in CI.
+    </p>
+    <p>
+      We also stopped asking a model to rewrite session history into lessons by default. Summaries lose the exact error lines, file
+      paths and rules that agents need, so dowel now stores the original text with secrets removed.
+    </p>
+    <p class="refs">
+      <a class="link" href={href('/blog/why-we-deleted-always-on-prose-memory/')}>The full story</a>
+      <a class="link" href={REPLAY_JSON + '#L191-L255'}>Raw scorecard</a>
+    </p>
+  </section>
+
+  <section id="reproduce">
+    <h2>Reproduce the runs</h2>
+    <p>
+      Run these from a dowel source checkout with dependencies installed and Claude Code available. The model runs make paid calls;
+      the spend limits are inputs to the harness.
+    </p>
+    <div class="stack"><Code code={reproduce} label="Published commands" /></div>
+    <p>
+      Before a PR replay, point the JSON config's <code class="ic">repo</code>, <code class="ic">tmpDir</code>, <code class="ic">outDir</code>
+      and dependency paths at your own checkout and scratch directories, and keep its matching <code class="ic">.oracle.json</code> next to it.
+    </p>
+    <div class="stack"><Code code={more} label="The individual comparisons" /></div>
+    <p>
+      The Next.js result used a separate source checkout, and the prose memory experiment used a feature that no longer exists. Their
+      scorecards are linked above.
+    </p>
+    <p class="refs">
+      <a class="link" href={REPORT}>Benchmark report</a>
+      <a class="link" href={DEVSIM_JSON}>DevSim JSON</a>
+      <a class="link" href={REPLAY_JSON}>PR replay JSON</a>
+      <a class="link" href={PYTHON_JSON}>Python JSON</a>
+    </p>
+  </section>
+</Doc>

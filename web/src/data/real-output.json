@@ -20,6 +20,7 @@
     "directSame": true
   },
   "denial": {
+    "checkYaml": "id: no-console-in-auth\nlessonId: auth-logging\nscope:\n  - src/auth/**/*.ts\nexclude: []\nseverity: error\ndescription: No console.log in src/auth\nrule:\n  type: ast_forbid_call\n  callee: console.log\n  message: Do not log in src/auth.\n  fixHint: Use the redacting logger.\n",
     "editExit": 2,
     "command": "sed -i 's/console.log/console.info/' src/auth/login.ts",
     "stderr": "[dowel] DENIED [no-console-in-auth] src/auth/login.ts has an open denial; writing it through a shell command is a workaround and is blocked (attempt 2).\n",

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { quickstart } from '../src/data/quickstart.mjs';
 
 const web = fileURLToPath(new URL('../', import.meta.url));
 const repo = path.resolve(web, '..');
@@ -86,31 +87,6 @@ function seam() {
   });
 }
 
-// The quickstart page's three blocks, verbatim.
-export const quickstart = {
-  init: 'cd "$(mktemp -d /tmp/dowel-quickstart.XXXXXX)"\ngit init -q\ndowel init',
-  pin: `cat > refund.test.cjs <<'JS'
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
-
-test('totals two refunds in cents', () => {
-  assert.equal(125 + 75, 200);
-});
-JS
-
-cat > .context/config.yaml <<'YAML'
-guard:
-  test_count_command: >-
-    bash -o pipefail -c 'node --test --test-reporter=tap refund.test.cjs | grep -E "^# (pass|fail|skipped) "'
-YAML
-
-dowel guard`,
-  skip: `sed 's/^test(/test.skip(/' refund.test.cjs > skipped.cjs
-mv skipped.cjs refund.test.cjs
-printf '{}\\n' | dowel hook stop
-printf 'Exit code: %s\\n' "$?"`,
-};
-
 function guard() {
   return withTemp('dowel-guard-', (bin) => {
     fs.symlinkSync(cli, path.join(bin, 'dowel'));
@@ -147,7 +123,8 @@ async function denial() {
     const edit = hook('post-tool', { tool_name: 'Edit', tool_input: { file_path: path.join(ws, 'src/auth/login.ts') } });
     const command = "sed -i 's/console.log/console.info/' src/auth/login.ts";
     const sed = hook('pre-tool', { tool_name: 'Bash', tool_input: { command } });
-    return { editExit: edit.status, command, stderr: sed.stderr, exit: sed.status };
+    const checkYaml = fs.readFileSync(path.join(ws, '.context/checks/no-console-in-auth.check.yaml'), 'utf8');
+    return { checkYaml, editExit: edit.status, command, stderr: sed.stderr, exit: sed.status };
   });
 }
 

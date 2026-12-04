@@ -1,0 +1,56 @@
+---
+import Base from './Base.astro';
+import type { TabId } from '../lib/site';
+
+interface Props {
+  title: string;
+  heading: string;
+  description: string;
+  lead: string;
+  active?: TabId;
+  exact?: boolean;
+  toc?: { id: string; label: string }[];
+}
+const { title, heading, description, lead, active, exact, toc = [] } = Astro.props;
+---
+<Base title={title} description={description} active={active} exact={exact}>
+  <div class="wrap pt-14 md:pt-20">
+    <header class="max-w-[62ch]">
+      <h1>{heading}</h1>
+      <p class="mt-5 text-body text-ink-400 sm:text-lead">{lead}</p>
+    </header>
+    <div class:list={['mt-12 md:mt-16', toc.length && 'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-16']}>
+      {toc.length > 0 && (
+        <nav aria-label="On this page" class="mb-10 text-ui lg:mb-0">
+          <div class="lg:sticky lg:top-24">
+            <p class="mb-3 font-medium text-ink-400">On this page</p>
+            <ul class="flex flex-wrap gap-x-5 gap-y-2 lg:grid lg:gap-2.5">
+              {toc.map((t) => <li><a class="text-ink-400 hover:text-ink-100" href={`#${t.id}`}>{t.label}</a></li>)}
+            </ul>
+          </div>
+        </nav>
+      )}
+      <div class="doc min-w-0">
+        <slot />
+      </div>
+    </div>
+  </div>
+</Base>
+
+<style is:global>
+  @reference "../styles/global.css";
+  .doc > section + section { @apply mt-16 border-t border-ink-800 pt-16; }
+  .doc section { @apply scroll-mt-28; }
+  .doc h2 + p, .doc h3 + p { @apply mt-3; }
+  .doc p { @apply max-w-[66ch] text-ink-400; }
+  .doc p + p, .doc p + ul, .doc p + ol, .doc :is(ul, ol, dl, .stack) + p { @apply mt-4; }
+  .doc h3 { @apply mt-10; }
+  .doc ul.bullets { @apply grid max-w-[66ch] list-disc gap-2 pl-5 text-ink-400 marker:text-ink-400; }
+  .doc ol.steps { @apply grid max-w-[66ch] list-decimal gap-3 pl-5 text-ink-400 marker:text-ink-400; }
+  .doc strong { @apply font-semibold text-ink-100; }
+  .doc .stack { @apply mt-5 grid grid-cols-[minmax(0,1fr)] gap-3; }
+  .doc dl { @apply mt-5 grid max-w-[72ch] gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]; }
+  .doc dt { @apply text-ink-100; }
+  .doc dd { @apply text-ink-400; }
+  .doc .refs { @apply mt-5 flex flex-wrap gap-x-5 gap-y-2 text-ui; }
+</style>

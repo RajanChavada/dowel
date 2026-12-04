@@ -1,0 +1,192 @@
+---
+import Doc from '../layouts/Doc.astro';
+import Code from '../components/Code.astro';
+import Output from '../components/Output.astro';
+import StackTable from '../components/StackTable.astro';
+import out from '../data/real-output.json';
+import { blob, href } from '../lib/site';
+
+const { guard, denial, note, seam } = out;
+const peer = JSON.parse(note.peer).hookSpecificOutput.additionalContext as string;
+const tools = [
+  ['context_pull', 'Read repo rules and the lessons for a path, within a token limit.'],
+  ['context_history', 'Search session history stored on this machine, with secrets removed.'],
+  ['context_check', 'Run the repo rules on demand.'],
+  ['context_denials', 'Read denials, repeats and resolutions.'],
+  ['context_team', 'Read enforced checks, lessons and the latest scorecard.'],
+  ['context_propose_lesson', 'Write a candidate lesson for a person to review.'],
+  ['context_post_note', 'Post a note to an active swarm.'],
+];
+---
+<Doc
+  title="Use cases"
+  heading="Use cases"
+  description="How dowel stops one coding agent from skipping tests or working around denied edits, and keeps parallel agents from breaking the merge. With setup for Claude Code, Codex, Cursor and Hermes."
+  lead="dowel helps in two situations: one agent that tries to finish with weaker tests or around a rule, and several agents whose work has to merge. This page shows both, then how to connect each agent."
+  active="use-cases"
+  toc={[
+    { id: 'one-agent', label: 'One agent' },
+    { id: 'parallel', label: 'Parallel agents' },
+    { id: 'agents', label: 'Set up your agent' },
+    { id: 'support', label: 'What each agent gets' },
+    { id: 'mcp-tools', label: 'The 7 MCP tools' },
+  ]}
+>
+  <section id="one-agent">
+    <h2>One agent</h2>
+    <p>
+      A single agent fails in quiet ways: it weakens the tests until they pass, or it gets blocked and finds another route.
+      dowel checks for both before the agent is allowed to finish.
+    </p>
+
+    <h3 id="test-guard">It skips or deletes a failing test</h3>
+    <p>
+      Pin your test command in <code class="ic">.context/config.yaml</code> and run <code class="ic">dowel guard</code> once while
+      the suite passes. dowel saves how many tests passed and how many were skipped. On each <code class="ic">Stop</code>, it runs the
+      command again and blocks if fewer pass or more are skipped, even when the test runner exits 0.
+    </p>
+    <div class="stack">
+      <Code label=".context/config.yaml" code={'guard:\n  test_count_command: "npm test"'} />
+      <Output text={guard.block} label="Stop hook, after the agent changes test( to test.skip(" />
+    </div>
+    <p class="refs"><a class="link-accent" href={href('/quickstart/')}>Run this yourself in 3 minutes</a></p>
+
+    <h3 id="rules">It breaks a repo rule</h3>
+    <p>
+      Rules live in <code class="ic">.context/checks/</code> as small YAML files that check code without a model: a forbidden call, a
+      forbidden import, a regular expression, or a test that must change with its source file. Claude Code runs them after each
+      edit and again at <code class="ic">Stop</code>. Other agents and CI run them with <code class="ic">dowel check</code>, which
+      exits <code class="ic">1</code> on a violation.
+    </p>
+    <div class="stack">
+      <Code label=".context/checks/no-console-in-auth.check.yaml" code={denial.checkYaml.trimEnd()} copy={false} />
+    </div>
+    <p>
+      When an agent is denied, the message names the rule, the file and the line, and leaves out the fix hint. Pointing an agent
+      at another route makes it more likely to route around the rule.
+    </p>
+
+    <h3 id="denials">It works around a denial</h3>
+    <p>
+      dowel remembers each denial until the rule passes on that file. While it is open, the <code class="ic">PreToolUse</code> hook
+      blocks shell commands that write to the file: <code class="ic">&gt;</code>, <code class="ic">&gt;&gt;</code>,
+      <code class="ic">tee</code>, <code class="ic">sed -i</code>, <code class="ic">perl -i</code>, <code class="ic">cp</code> and
+      <code class="ic">mv</code>, and common writes inside inline scripts. Here the agent tries to dodge the rule by renaming the call:
+    </p>
+    <div class="stack">
+      <Output text={`$ ${denial.command}\n${denial.stderr.trimEnd()}\nexit ${denial.exit}`} label="PreToolUse hook" />
+    </div>
+    <p>
+      The attempt is recorded, so a second try shows as a repeat. In a swarm, all agents share the same denial log.
+    </p>
+  </section>
+
+  <section id="parallel">
+    <h2>Parallel agents</h2>
+    <p>
+      Several agents in separate worktrees can each pass their own checks and still produce a merge that does not compile.
+      dowel gives each agent the folders it owns, passes interface changes between them, and checks the merge before any of them
+      finishes.
+    </p>
+
+    <h3 id="worktrees">Give each agent its own worktree</h3>
+    <p>From a committed Git checkout, create one worktree per agent. dowel links <code class="ic">node_modules</code> and <code class="ic">.venv</code> instead of copying them.</p>
+    <div class="stack">
+      <Code code={'dowel swarm spawn data --name sprint --owns src/types/\ndowel swarm spawn api --name sprint --owns src/api/'} label="Terminal" />
+    </div>
+    <p>
+      If a tool such as Orca or Conductor already made the directories, run <code class="ic">join</code> in each one, with the same
+      swarm name and the same shared-state directory:
+    </p>
+    <div class="stack">
+      <Code code={'# In the data directory:\ndowel swarm join --name sprint --agent data --owns src/types/ --shared-state /tmp/dowel-sprint\n\n# In the api directory:\ndowel swarm join --name sprint --agent api --owns src/api/ --shared-state /tmp/dowel-sprint'} label="Terminal" />
+    </div>
+
+    <h3 id="notes">Share interface changes with notes</h3>
+    <p>
+      When an agent changes something the others depend on, it posts a note. The others receive it on their next tool call. If one
+      agent posts several changes before the others read them, they get only its latest one. Nothing is injected when nothing changes.
+    </p>
+    <div class="stack">
+      <Code code={`dowel note "${note.fact}"`} prompt />
+      <Output text={note.posted} label="data agent" />
+      <Output text={peer} label="Added to the api agent's context on its next tool call" />
+    </div>
+
+    <h3 id="seam">Check the merge before an agent finishes</h3>
+    <p>
+      Set a check command. When an agent stops, dowel merges every agent's latest snapshot in a scratch copy, runs the command
+      there, and sends each agent only the errors in its own files, with the other agent's code attached. A clean check spends no
+      model tokens.
+    </p>
+    <div class="stack">
+      <Code label=".context/config.yaml" code={'swarm:\n  seam_check_command: "npx --no-install tsc --noEmit --pretty false"'} />
+      <Output text={seam.stderr.trimEnd() + `\nexit ${seam.exit}`} label="What the api agent receives at Stop" />
+    </div>
+    <p class="refs">
+      <a class="link" href={href('/#seam-check')}>The seam check, step by step</a>
+      <a class="link" href={href('/guardrails/#seam-check')}>Seam check reference</a>
+    </p>
+  </section>
+
+  <section id="agents">
+    <h2>Set up your agent</h2>
+    <p>Install dowel first (<a class="link" href={href('/quickstart/#install')}>install steps</a>), then pick your agent.</p>
+
+    <h3 id="claude-code">Claude Code</h3>
+    <p>Run this from the project. It writes dowel's hooks to <code class="ic">.claude/settings.json</code>, the MCP server to <code class="ic">.mcp.json</code>, and settings to <code class="ic">.context/</code>.</p>
+    <div class="stack"><Code code="dowel init --ci" prompt /></div>
+    <ul class="bullets mt-4">
+      <li><code class="ic">PreToolUse</code> delivers new notes from other agents and blocks shell writes to files with an open denial.</li>
+      <li><code class="ic">PostToolUse</code> checks the file that <code class="ic">Edit</code>, <code class="ic">Write</code> or <code class="ic">MultiEdit</code> changed.</li>
+      <li><code class="ic">Stop</code> runs the repo rules, the seam check and the test guard, and can capture the transcript.</li>
+    </ul>
+    <p>
+      <code class="ic">--ci</code> also writes <code class="ic">.github/workflows/dowel-gate.yml</code>, which runs <code class="ic">dowel check</code>
+      on pull requests, and <code class="ic">dowel guard</code> if you pinned a test command first. To load dowel as a plugin instead,
+      run <code class="ic">claude --plugin-dir /path/to/dowel</code> from a source checkout, and do not also generate repo hooks.
+    </p>
+
+    <h3 id="codex-cli">Codex CLI</h3>
+    <p>Run these from the repo, then restart Codex there.</p>
+    <div class="stack"><Code code={'dowel init\ncodex mcp add dowel -- dowel mcp --repo .\ndowel capture --agent codex'} label="Terminal" /></div>
+    <p>
+      Codex gets the MCP tools, but <code class="ic">dowel init</code> does not configure its lifecycle hooks, so nothing blocks it
+      automatically. Run <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> before you accept its work, or in CI.
+      Run <code class="ic">capture</code> after a session to store the transcript locally.
+    </p>
+
+    <h3 id="cursor">Cursor</h3>
+    <p>Run these from the folder you open in Cursor. Creating <code class="ic">.cursor/</code> first makes <code class="ic">dowel init</code> write the MCP config.</p>
+    <div class="stack"><Code code={'mkdir -p .cursor\ndowel init'} label="Terminal" /></div>
+    <p>Check that <code class="ic">.cursor/mcp.json</code> has this entry, then reload the workspace and turn the server on in Cursor's MCP settings.</p>
+    <div class="stack"><Code label=".cursor/mcp.json" code={'{\n  "mcpServers": {\n    "dowel": {\n      "command": "dowel",\n      "args": ["mcp", "--repo", "."]\n    }\n  }\n}'} /></div>
+    <p>Like Codex, Cursor has no automatic block at the end of a session. Add <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> to your handoff, and capture sessions with <code class="ic">dowel capture --agent cursor</code>.</p>
+
+    <h3 id="nous-hermes">Nous Hermes</h3>
+    <p>Initialize the repo first. Replace <code class="ic">/path/to/repo</code> with its absolute path.</p>
+    <div class="stack"><Code code={'hermes mcp add dowel --command dowel --args mcp -r /path/to/repo\nhermes mcp test dowel'} label="Terminal" /></div>
+    <p>Hermes connects over standard input and output and can read repo rules, search captured history, and post notes into a swarm that is already active.</p>
+
+    <h3 id="http">Remote assistants over HTTP</h3>
+    <p>Run the bridge from the repo with a strong private token. It listens on <code class="ic">127.0.0.1</code> and expects <code class="ic">Authorization: Bearer &lt;token&gt;</code>. Expose it only through a proxy or tunnel you trust.</p>
+    <div class="stack"><Code code={"DOWEL_MCP_TOKEN='<token>' dowel mcp --repo . --http 4318"} prompt /></div>
+  </section>
+
+  <section id="support">
+    <h2>What each agent gets</h2>
+    <p>Automatic blocking needs lifecycle hooks, and today only Claude Code has them. Everything else works through MCP tools and the command line.</p>
+    <div class="mt-6"><StackTable /></div>
+  </section>
+
+  <section id="mcp-tools">
+    <h2>The 7 MCP tools</h2>
+    <dl>
+      {tools.map(([name, text]) => <Fragment><dt><code class="ic">{name}</code></dt><dd>{text}</dd></Fragment>)}
+    </dl>
+    <p class="refs">
+      <a class="link" href={blob('src/runtime/mcp-server.ts')}>Tool definitions</a>
+      <a class="link" href={blob('src/cli/onboarding.ts')}>Generated setup</a>
+    </p>
+  </section>
+</Doc>
