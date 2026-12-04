@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* DESIGN.md names banned classes, and <style> blocks use the word "transition": neither should emit utilities. */
+@source not "../../DESIGN.md";
+@source not inline("transition");
 
 /* Tokens: see DESIGN.md. Tailwind's default palette, sizes, radii and shadows are cleared,
    so only these values can appear in markup. */
