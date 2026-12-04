@@ -68,6 +68,19 @@ test('the copy buttons copy exactly the install command', async ({ page, context
   }
 });
 
+test('a failed clipboard write shows and announces the failure, never Copied', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) } }),
+  );
+  await page.goto('./');
+  const button = page.locator('footer [data-copy]');
+  await button.click();
+  await expect(page.locator('#copy-status')).toHaveText(/^Copy failed\. The text is selected/);
+  await expect(button.locator('.failed')).toHaveCSS('opacity', '1');
+  await expect(button.locator('.copied')).toHaveCSS('opacity', '0');
+  await expect(button.locator('.idle')).toHaveCSS('opacity', '0');
+});
+
 test('every code block a reader would run or paste has a Copy button', async ({ page }) => {
   for (const url of pages()) {
     await page.goto(url);
@@ -182,7 +195,7 @@ test.describe('with reduced motion', () => {
     await expect(page.locator('[data-seam-root]')).not.toHaveAttribute('data-mode', 'scroll');
     for (const figure of await page.locator('[data-fig]').all()) await expect(figure).toBeVisible();
     const faded = await page.evaluate(() =>
-      [...document.querySelectorAll('main *:not(.copy-btn .copied)')]
+      [...document.querySelectorAll('main *:not(.copy-btn > :is(.copied, .failed))')]
         .filter((el) => getComputedStyle(el).opacity !== '1' || !['none', ''].includes(getComputedStyle(el).transform))
         .map((el) => el.outerHTML.slice(0, 100)),
     );

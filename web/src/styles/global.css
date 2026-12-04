@@ -132,9 +132,9 @@
     @apply relative inline-grid h-8 shrink-0 cursor-pointer place-items-center rounded-control border border-ink-800 bg-ink-950 px-3 font-sans text-meta font-medium text-ink-100;
   }
   .copy-btn > span { grid-area: 1 / 1; }
-  .copy-btn .copied { @apply text-amber opacity-0; }
-  .copy-btn[data-copied] .idle { opacity: 0; }
-  .copy-btn[data-copied] .copied { opacity: 1; }
+  .copy-btn :is(.copied, .failed) { @apply text-amber opacity-0; }
+  .copy-btn:is([data-copied], [data-copy-failed]) .idle { opacity: 0; }
+  .copy-btn[data-copied] .copied, .copy-btn[data-copy-failed] .failed { opacity: 1; }
   @media (hover: hover) {
     .copy-btn:hover { @apply border-ink-400; }
   }
@@ -142,8 +142,8 @@
     .copy-btn { transition: transform 100ms var(--ease-out); }
     .copy-btn:active { transform: scale(0.97); }
     .copy-btn > span { transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out); }
-    .copy-btn .copied { transform: scale(0.96); }
-    .copy-btn[data-copied] .copied { transform: none; }
+    .copy-btn :is(.copied, .failed) { transform: scale(0.96); }
+    .copy-btn[data-copied] .copied, .copy-btn[data-copy-failed] .failed { transform: none; }
   }
 
   /* Tabs (Base UI): text tabs with an amber underline that grows from the left. */

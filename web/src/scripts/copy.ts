@@ -15,14 +15,21 @@ document.addEventListener('click', async (event) => {
   clone.querySelectorAll('[data-no-copy]').forEach((el) => el.remove());
   // Markdown code ends with a newline; pasted into a shell, it would run the last line at once.
   const text = (clone.textContent ?? '').replace(/\n+$/, '');
+  // The button shows the outcome for 1.6s: Copied, or Failed with the text selected for a manual copy.
+  const show = (state: 'data-copied' | 'data-copy-failed') => {
+    button.removeAttribute('data-copied');
+    button.removeAttribute('data-copy-failed');
+    button.setAttribute(state, '');
+    clearTimeout(Number(button.dataset.timer));
+    button.dataset.timer = String(setTimeout(() => button.removeAttribute(state), 1600));
+  };
   try {
     await navigator.clipboard.writeText(text);
-    button.setAttribute('data-copied', '');
+    show('data-copied');
     say('Copied to clipboard');
-    clearTimeout(Number(button.dataset.timer));
-    button.dataset.timer = String(setTimeout(() => button.removeAttribute('data-copied'), 1600));
   } catch {
     getSelection()?.selectAllChildren(code);
+    show('data-copy-failed');
     say('Copy failed. The text is selected, press Control C or Command C.');
   }
 });

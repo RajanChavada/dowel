@@ -13,6 +13,7 @@ export const copyButtons = {
       const button = el('button', { type: 'button', className: ['copy-btn'], dataCopy: '', ariaLabel: 'Copy code' }, [
         el('span', { className: ['idle'] }, [text('Copy')]),
         el('span', { className: ['copied'], ariaHidden: 'true' }, [text('Copied')]),
+        el('span', { className: ['failed'], ariaHidden: 'true' }, [text('Failed')]),
       ]);
       ctx.wrapNode(pre, el('div', { className: ['code-copy'], dataCopyRoot: '' }, [button]));
     },
