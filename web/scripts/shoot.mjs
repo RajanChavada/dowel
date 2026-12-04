@@ -14,6 +14,14 @@ for (const [label, viewport] of [['desktop', { width: 1440, height: 900 }], ['mo
   for (const spec of pages) {
     const [name, path] = spec.split('=');
     await page.goto(origin + path, { waitUntil: 'networkidle' });
+    // Scroll down and back first, so view-triggered animations (the benchmark bars) have run.
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += 400) {
+        scrollTo(0, y);
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+      scrollTo(0, 0);
+    });
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${outDir}/${name}-${label}.png`, fullPage: full });
   }
