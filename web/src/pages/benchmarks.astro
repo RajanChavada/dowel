@@ -62,22 +62,22 @@ const models = [
         <h3 class="mt-0">{m.name}</h3>
         <p class="mt-2 text-ui" data-report={m.data.line}>{m.data.trials} paired trials, {m.data.spend} total spend</p>
         <div class="mt-4 overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label={`${m.name} DevSim results`}>
-          <table class="w-full min-w-[560px] border-collapse text-left text-ui">
+          <table class="w-full sm:min-w-[560px] border-collapse text-left text-ui">
             <thead class="text-ink-400">
               <tr class="border-b border-ink-800">
-                <th scope="col" class="px-4 py-2.5 font-medium">Metric</th>
-                <th scope="col" class="px-4 py-2.5 text-right font-medium">Isolated</th>
-                <th scope="col" class="px-4 py-2.5 text-right font-medium">dowel</th>
-                <th scope="col" class="px-4 py-2.5 text-right font-medium">Change</th>
+                <th scope="col" class="px-3 sm:px-4 py-2.5 font-medium">Metric</th>
+                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">Isolated</th>
+                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">dowel</th>
+                <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">Change</th>
               </tr>
             </thead>
             <tbody>
               {m.data.rows.map((r) => (
                 <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
-                  <th scope="row" class="px-4 py-3 font-normal text-ink-100">{r.metric}</th>
-                  <td class="px-4 py-3 text-right text-ink-400">{r.isolated}</td>
-                  <td class="px-4 py-3 text-right text-ink-100">{r.dowel}</td>
-                  <td class="px-4 py-3 text-right text-ink-400">{r.change}</td>
+                  <th scope="row" class="px-3 sm:px-4 py-3 font-normal text-ink-100">{r.metric}</th>
+                  <td class="px-3 sm:px-4 py-3 text-right text-ink-400">{r.isolated}</td>
+                  <td class="px-3 sm:px-4 py-3 text-right text-ink-100">{r.dowel}</td>
+                  <td class="px-3 sm:px-4 py-3 text-right text-ink-400">{r.change}</td>
                 </tr>
               ))}
             </tbody>

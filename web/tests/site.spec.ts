@@ -183,9 +183,13 @@ test.describe('on a 390x844 phone', () => {
   });
 
   for (const url of pages()) {
-    test(`/${url} does not scroll sideways`, async ({ page }) => {
+    test(`/${url} does not scroll sideways, and its tables fit`, async ({ page }) => {
       await page.goto(url);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      const clipped = await page.locator('[role="region"]:visible').evaluateAll((regions) =>
+        regions.filter((r) => r.scrollWidth > r.clientWidth).map((r) => r.getAttribute('aria-label')),
+      );
+      expect(clipped).toEqual([]);
     });
   }
 });

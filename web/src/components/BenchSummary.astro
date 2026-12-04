@@ -13,31 +13,31 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
   <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
     <div class="min-w-0">
       <div class="overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Opus DevSim results">
-        <table class="w-full min-w-[520px] border-collapse text-left text-ui" data-bars>
-          <caption class="border-b border-ink-800 px-4 py-3 text-left text-meta text-ink-400" data-report={opus.line}>
+        <table class="w-full sm:min-w-[520px] border-collapse text-left text-ui" data-bars>
+          <caption class="border-b border-ink-800 px-3 sm:px-4 py-3 text-left text-meta text-ink-400" data-report={opus.line}>
             Claude Opus 5.5, {opus.trials} paired trials, {opus.spend} total spend
           </caption>
           <thead class="text-ink-400">
             <tr class="border-b border-ink-800">
-              <th scope="col" class="px-4 py-2.5 font-medium">Metric</th>
-              <th scope="col" class="px-4 py-2.5 font-medium">Isolated</th>
-              <th scope="col" class="px-4 py-2.5 font-medium">dowel</th>
-              <th scope="col" class="px-4 py-2.5 text-right font-medium">Change</th>
+              <th scope="col" class="px-3 sm:px-4 py-2.5 font-medium">Metric</th>
+              <th scope="col" class="px-3 sm:px-4 py-2.5 font-medium">Isolated</th>
+              <th scope="col" class="px-3 sm:px-4 py-2.5 font-medium">dowel</th>
+              <th scope="col" class="px-3 sm:px-4 py-2.5 text-right font-medium">Change</th>
             </tr>
           </thead>
           <tbody>
             {opus.rows.map((r) => (
               <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
-                <th scope="row" class="px-4 py-3 font-normal text-ink-100">{r.metric}</th>
-                <td class="px-4 py-3 text-ink-400">
+                <th scope="row" class="px-3 sm:px-4 py-3 font-normal text-ink-100">{r.metric}</th>
+                <td class="px-3 sm:px-4 py-3 text-ink-400">
                   {r.isolated}
                   {r.bar && <span class="bar" aria-hidden="true"><span class="bar-fill bg-ink-400" style={`width:${pct(r.bar[0])}`} data-bar /></span>}
                 </td>
-                <td class="px-4 py-3 text-ink-100">
+                <td class="px-3 sm:px-4 py-3 text-ink-100">
                   {r.dowel}
                   {r.bar && <span class="bar" aria-hidden="true"><span class="bar-fill bg-amber" style={`width:${pct(r.bar[1])}`} data-bar /></span>}
                 </td>
-                <td class="px-4 py-3 text-right whitespace-nowrap text-ink-400">{r.change}</td>
+                <td class="px-3 sm:px-4 py-3 text-right text-ink-400 sm:whitespace-nowrap">{r.change}</td>
               </tr>
             ))}
           </tbody>

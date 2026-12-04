@@ -98,6 +98,7 @@ and `opacity` animate. No `transition-all`.
 What stays still: the top bar, page loads, headings, paragraphs, tables, the blog list,
 the footer, hover states (colour only, and only on devices that hover). Nothing loops.
 Nothing fades up on scroll. No scroll hijacking: the seam check uses normal page scroll.
+Inactive seam steps dim to 0.85 opacity, not lower, so their text keeps 4.5:1 contrast.
 
 ## Components
 
@@ -131,6 +132,8 @@ away and there is no menu state to manage.
    real output.
 4. Works with your stack. A plain table: Claude Code gets hooks; Codex, Cursor and Hermes
    get MCP tools; Orca, Conductor and plain worktrees work through `dowel swarm join`.
+   On phones it becomes one block per tool, because four columns do not fit in 390px.
+   Every table must fit its column at 390px without sideways scrolling (tested).
 5. Benchmarks. The Opus table with bars, the Sonnet ceiling and the deleted prose memory
    beside it, links to the full page and the raw JSON.
 6. From the blog. Date, title, one line.

@@ -9,7 +9,18 @@ const rows = [
   { tool: 'GitHub Actions', how: 'A pull request workflow that runs dowel check, and dowel guard when a test command is pinned', blocks: 'Fails the check', setup: 'dowel init --ci' },
 ];
 ---
-<div class="overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Agent support table">
+<!-- Phones get one block per tool; four columns do not fit in 390px. -->
+<ul class="border-t border-ink-800 md:hidden">
+  {rows.map((r) => (
+    <li class="grid gap-1.5 border-b border-ink-800 py-4 text-ui">
+      <span class="font-medium text-ink-100">{r.tool}</span>
+      <span class="text-ink-400">{r.how}</span>
+      <span class:list={[r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>Blocks a finish: {r.blocks}</span>
+      <code class="mt-1 font-mono text-meta text-ink-100 [overflow-wrap:anywhere]">{r.setup}</code>
+    </li>
+  ))}
+</ul>
+<div class="hidden overflow-x-auto rounded-surface border border-ink-800 md:block" tabindex="0" role="region" aria-label="Agent support table">
   <table class="w-full min-w-[760px] border-collapse text-left text-ui">
     <thead class="text-ink-400">
       <tr class="border-b border-ink-800">
