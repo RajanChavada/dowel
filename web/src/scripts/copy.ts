@@ -13,7 +13,8 @@ document.addEventListener('click', async (event) => {
   if (!button || !code) return;
   const clone = code.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('[data-no-copy]').forEach((el) => el.remove());
-  const text = clone.textContent ?? '';
+  // Markdown code ends with a newline; pasted into a shell, it would run the last line at once.
+  const text = (clone.textContent ?? '').replace(/\n+$/, '');
   try {
     await navigator.clipboard.writeText(text);
     button.setAttribute('data-copied', '');

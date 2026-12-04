@@ -68,6 +68,28 @@ test('the copy buttons copy exactly the install command', async ({ page, context
   }
 });
 
+test('every code block a reader would run or paste has a Copy button', async ({ page }) => {
+  for (const url of pages()) {
+    await page.goto(url);
+    // Output is shown in a <figure> on the pages, and as a `text` block in blog posts. Everything else is copyable.
+    const missing = await page.locator('pre').evaluateAll((pres) =>
+      pres
+        .filter((pre) => !pre.closest('figure') && !pre.querySelector('code.language-text'))
+        .filter((pre) => !pre.closest('[data-copy-root]')?.querySelector('[data-copy]'))
+        .map((pre) => pre.textContent!.slice(0, 60)),
+    );
+    expect(missing, `/${url}`).toEqual([]);
+  }
+});
+
+test('a blog post copies its install command without the trailing newline', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('blog/dowel-with-claude-code-codex-cursor/');
+  await page.locator('.prose [data-copy]').first().click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(INSTALL);
+  await expect(page.locator('#copy-status')).toHaveText('Copied to clipboard');
+});
+
 test('the install tabs work from the keyboard', async ({ page }) => {
   await page.goto('./');
   await installHydrated(page);
