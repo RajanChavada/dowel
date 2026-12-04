@@ -70,7 +70,6 @@ const proseLift = /^FAIL: (\d+) lift\b/.exec(proseGate)?.[1] ?? fail(`iteration 
 // Iteration 6: the same 15 runs per arm with no sharing, with notes, and with notes plus the seam check.
 const haiku = obj(obj(iteration(6).haiku, 'iteration 6 haiku').all, 'iteration 6 haiku.all');
 const arm = (name: string): Json => obj(haiku[name], `iteration 6 haiku.all.${name}`);
-const notesLift = num(arm('sharedNotes').hiddenTestMean, 'sharedNotes.hiddenTestMean') - num(arm('noSharing').hiddenTestMean, 'noSharing.hiddenTestMean');
 
 const pct = (ratio: number, digits = 1): string => `${(ratio * 100).toFixed(digits)}%`;
 
@@ -81,8 +80,8 @@ export const BENCH = {
   withDowel,
   /** Mean extra cost of a sprint with dowel, in dollars. */
   costPerSprint: `+$${(withDowel.meanCostUsd - without.meanCostUsd).toFixed(2)}`,
-  handoffFaster: pct(1 - withDowel.handoffSeconds / without.handoffSeconds, 0),
+  handoffFaster: pct(1 - withDowel.handoffSeconds / without.handoffSeconds),
   prose: {cost: `+${pct(proseCost)}`, lift: proseLift},
-  notes: {lift: `+${(notesLift * 100).toFixed(1)}`},
+  notes: {before: pct(num(arm('noSharing').hiddenTestMean, 'noSharing.hiddenTestMean')), after: pct(num(arm('sharedNotes').hiddenTestMean, 'sharedNotes.hiddenTestMean'))},
   seam: {before: str(arm('sharedNotes').typecheck, 'sharedNotes.typecheck'), after: str(arm('notesPlusSeamCheck').typecheck, 'notesPlusSeamCheck.typecheck')},
 } as const;

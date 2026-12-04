@@ -50,7 +50,11 @@ export const Journey: React.FC = () => (
       {BENCH.prose.cost} cost, {BENCH.prose.lift} lift
     </Row>
     <Row n="02" name="Shared notes" verdict="kept" top={472}>
-      {BENCH.notes.lift} pts hidden tests
+      {BENCH.notes.before}
+      <span style={{fontSize: '0.8em'}}>
+        <Arrow color={C.inkSoft} />
+      </span>
+      {BENCH.notes.after} hidden tests
     </Row>
     <Row n="03" name="Seam check at Stop" verdict="kept" top={568}>
       {BENCH.seam.before}
