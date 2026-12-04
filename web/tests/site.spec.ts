@@ -147,6 +147,24 @@ test('old .html pages forward to the new pages and keep the anchor', async ({ pa
   }
 });
 
+test('every anchor on the old pages still lands on a matching id', async ({ page, baseURL }) => {
+  // The ids of the old site's pages, from git history (site/*.html before it was removed).
+  const old = {
+    quickstart: ['main', 'install', 'baseline', 'baseline-output', 'block', 'block-output', 'your-repo'],
+    agents: ['main', 'claude-code', 'codex-cli', 'cursor', 'nous-hermes', 'http', 'matrix', 'mcp-tools'],
+    guardrails: ['main', 'seam-check', 'test-guard', 'denials', 'configuration', 'privacy'],
+    benchmarks: ['main', 'devsim', 'opus', 'sonnet', 'replays', 'removed', 'reproduce'],
+  };
+  for (const [name, ids] of Object.entries(old)) {
+    for (const id of ids) {
+      await page.goto(`${name}.html#${id}`);
+      await expect(page).not.toHaveURL(/\.html/);
+      const hash = new URL(page.url()).hash.slice(1);
+      expect(await page.locator(`[id="${hash}"]`).count(), `${name}.html#${id} went to ${page.url().slice(baseURL!.length)}`).toBe(1);
+    }
+  }
+});
+
 test('a missing path shows the 404 page with the site styles', async ({ page }) => {
   const response = await page.goto(MISSING);
   expect(response!.status()).toBe(404);
@@ -263,6 +281,24 @@ test.describe('on a 390x844 phone', () => {
     }
     await tab(page, 'Blog').tap();
     await expect(page).toHaveURL(baseURL + 'blog/');
+  });
+
+  test('deep links and on-page links land below the sticky header', async ({ page }) => {
+    const below = async (id: string, from: string) => {
+      const header = (await page.locator('body > header').boundingBox())!;
+      const target = (await page.locator(`[id="${id}"]`).boundingBox())!;
+      expect(target.y, `${from}: #${id} is under the header`).toBeGreaterThanOrEqual(header.y + header.height);
+    };
+    const links = ['#seam-check', 'quickstart/#baseline', 'use-cases/#test-guard', 'use-cases/#support', 'guardrails/#test-guard',
+      'benchmarks/#opus', 'benchmarks/#replays', 'blog/dowel-with-claude-code-codex-cursor/#codex-cli'];
+    for (const link of links) {
+      await page.goto(link);
+      await below(link.split('#')[1], link);
+    }
+    await page.goto('quickstart/');
+    await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: '2. Save a baseline' }).tap();
+    await expect(page).toHaveURL(/#baseline$/);
+    await below('baseline', 'quickstart table of contents');
   });
 
   test('the TS2339 error is within one short scroll of the top', async ({ page }) => {
