@@ -72,6 +72,8 @@ Full history in [`.context/evals/scorecard.json`](../.context/evals/scorecard.js
 | **`warrantgen` Python Greenfield** *(Opus 5.5, 1 pair)* | Isolated vs **`dowel`** | `import ok` both | E2E `4/5 → 4/5`; `pytest` `12/39 → 11/39` | **`+1.5%`** (`$2.72 → $2.76`) | Pre-frozen API spec left 0 seam breaks; confirmed `+1.5%` zero-harm overhead & `0` false holds on Python. |
 | **Frontier single pair (`Fable`, `ky #830`)** | Isolated vs `Seam` | `1/1 → 1/1` | `73/73 → 72/73` | `+8.2%` | **Disclosed:** Frontier-model lift on 1 pair is unproven. |
 | **`colinhacks/zod #6471, #6482`** *(Opus 5.5, 3 pairs each)* | Isolated vs **`Notes + Seam`** | `6/6 → 6/6` | `64/66 → 66/66` | `+5.2%` (`$6.62 → $6.97`) | **Flat result:** no merge broke in either arm, and the seam check had nothing to fix (`0` repair rounds). The 2 misses without dowel were one agent's own logic bug, not drift between agents. Both PR descriptions named the new API, so every agent built to the same contract. |
+| **`colinhacks/zod #6422`** *(Opus 5.5, 3 pairs)* | Isolated vs **`Notes + Seam`** | `2/3 →` **`3/3`** | `27/27 → 27/27` | `+5.0%` (`$3.24 → $3.41`) | Core changed the shared `$ZodTypeDiscriminable` type. Without dowel, 1 of 3 merges did not compile (6 type errors: 4 in core's own files, 2 in mini). Core cut its own `tsc` output to 20 lines and missed them. With dowel, the seam check sent classic a type error in 3/3 runs and mini a cast error in 2/3, and every merge compiled (`5` repair rounds). Small sample, and partly one agent's own bug: in that run, core's patch alone fails `tsc`. |
+| **`colinhacks/zod #6479`** *(Opus 5.5, 3 pairs)* | Isolated vs **`Notes + Seam`** | `3/3 → 3/3` | `60/60 → 60/60` | `+1.6%` (`$2.00 → $2.04`) | **Flat result:** no merge broke in either arm, and the seam check had nothing to fix (`0` repair rounds). |
 
 ---
 
@@ -96,4 +98,6 @@ node evals/devsim/run.mjs --model sonnet --trials 5 --max-spend 15 --label devsi
 # Real OSS PR replays (ky, hono, cachelane, roadside-english, zod)
 node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label isolated,seam
 node swarm-bench/real.mjs swarm-bench/real/zod.json run opus 17 6471,6482 3 zod-r1 isolated,seam
+# zod #6479 and #6422: the published runs ran in 4 batches (zod-r2, zod-r2b, zod-r2c) after a git error; one crashed trial was not scored
+node swarm-bench/real.mjs swarm-bench/real/zod.json run opus 15 6479,6422 3 zod-r2 isolated,seam
 ```

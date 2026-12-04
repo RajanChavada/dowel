@@ -118,6 +118,8 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 | **`CacheLane-Rajan #34` (TS monorepo, Opus)** | `1/1 → 1/1` | `0/4 → 0/4` *(unspoken names)* | **`-16.4%`**, **`2.1×` faster** | Wall clock dropped `294s → 140s` with 3 contract notes. |
 | **`warrantgen` Python Greenfield (Opus)** | `import ok` both | E2E `4/5 → 4/5` | **`+1.5%`** | Confirmed near-zero overhead and `0` false holds on Python. |
 | **`colinhacks/zod #6471, #6482` (Opus, 3 pairs each)** | `6/6 → 6/6` | `64/66 → 66/66` | `+5.2%` | Flat result: no merge broke without dowel, so the seam check had nothing to fix. Both PR descriptions named the new API. |
+| **`colinhacks/zod #6422` (Opus, 3 pairs)** | `2/3 →` **`3/3`** | `27/27 → 27/27` | `+5.0%` | One agent changed a shared type and left another to fix a cast. Without dowel, 1 of 3 merges did not compile. With dowel, the seam check sent each agent the errors in its own files, and every merge compiled. Small sample, and partly one agent's own bug. |
+| **`colinhacks/zod #6479` (Opus, 3 pairs)** | `3/3 → 3/3` | `60/60 → 60/60` | `+1.6%` | Flat result: no merge broke, so the seam check had nothing to fix. |
 
 > **What we killed:** Proactive pre-tool prose lesson injection was removed after 18 held-out `sindresorhus/ky` PR replays showed **`+15.8%` token cost**, **`0%` hidden-test lift**, and **`0/9` review comments prevented**.
 

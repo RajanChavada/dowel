@@ -183,13 +183,16 @@ test('every benchmark number matches docs/BENCHMARKS.md and the raw scorecards',
   contains(71, (cacheLeft.wallSeconds / cacheRight.wallSeconds).toFixed(1) + '×', cacheLeft.wallSeconds + 's', cacheRight.wallSeconds + 's', signed(change(cacheLeft.costUsd, cacheRight.costUsd), '%', 1), cacheLeft.f2p, cacheRight.f2p);
   contains(72, opusDogfood.warrantgenPythonGreenfield.ctx.falseHolds, signed(python.lift.costDelta * 100, '%', 1), ...[python.isolated, python.ctx].flatMap((arm: any) => [`${arm.behavioralPassed}/${arm.behavioralTotal}`, `${arm.pytestPassed}/${arm.pytestTotal}`]));
   contains(73, ...frontierFable.ky830.arms.flatMap((arm: any) => arm.runsDetail));
-  const zod = json('swarm-bench/results/real-zod/results-opus-zod-r1-isolated+seam.json');
-  const [zodLeft, zodRight] = ['isolated', 'seam'].map((arm) => zod.filter((run: any) => run.arm === arm));
-  contains(74, ...[zodLeft, zodRight].flatMap((runs) => [`${runs.filter((r: any) => r.buildOk).length}/${runs.length}`, `${total(runs, 'f2pPassed')}/${total(runs, 'f2pTotal')}`, dollars(total(runs, 'costUsd'))]), signed(change(total(zodLeft, 'costUsd'), total(zodRight, 'costUsd')), '%', 1), total(zodRight, 'repairRounds'));
+  const zodRows: [number, string[]][] = [[74, ['r1']], [75, ['r2b-6422', 'r2c-6422']], [76, ['r2-6479', 'r2b-6479']]];
+  for (const [line, labels] of zodRows) {
+    const zod = labels.flatMap((label) => json(`swarm-bench/results/real-zod/results-opus-zod-${label}-isolated+seam.json`));
+    const [zodLeft, zodRight] = ['isolated', 'seam'].map((arm) => zod.filter((run: any) => run.arm === arm));
+    contains(line, ...[zodLeft, zodRight].flatMap((runs) => [`${runs.filter((r: any) => r.buildOk).length}/${runs.length}`, `${total(runs, 'f2pPassed')}/${total(runs, 'f2pTotal')}`, dollars(total(runs, 'costUsd'))]), signed(change(total(zodLeft, 'costUsd'), total(zodRight, 'costUsd')), '%', 1), total(zodRight, 'repairRounds'));
+  }
   const prose = iterations.find((run: any) => run.iteration === 2).gate;
   expect(prose['3_costDeltaAtMost10pct_noHookTimeouts']).toMatch(/\+15\.8%/);
   expect(prose['1_hiddenTestLift_ciLowerBoundAbove0']).toMatch(/0 lift/);
-  contains(80, 18, '+15.8%', '0%', '0/9');
+  contains(82, 18, '+15.8%', '0%', '0/9');
 
   const page = decode(stripTags(read('benchmarks/index.html')));
   for (const [command] of report.matchAll(/^node .+$/gm)) expect(page, 'reproduce commands').toContain(command);

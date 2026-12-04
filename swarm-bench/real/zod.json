@@ -87,6 +87,42 @@
     "packages/zod/src/v4/classic/tests/cyclic-data.test.ts",
     "packages/zod/src/v4/mini/tests/cyclic-data.test.ts"
    ]
+  },
+  {
+   "id": "6479",
+   "baseSha": "37b015017b17420e81e76555066bdfa39c24cdc5",
+   "mergeSha": "68fb3f1381f7cb1ad3bd786544383f8290422d3b",
+   "title": "feat(v4): make z.compile() fall back instead of throwing",
+   "body": "Compiling a schema throws today when the fast path can't be built \u2014 a reference cycle, an async refinement, an unsupported node at the root. Global mode never has: `import \"zod/compile\"` quietly leaves those schemas on the standard parser. Same compiler, two entry points, opposite failure behavior, and the explicit one can take an app down over what is only a lost optimization.\n\nThe default now matches global mode. A refused schema comes back unchanged, still on the standard parser:\n\n```ts\nconst Schema = z.string().refine(async (val) => isAvailable(val));\n\nz.compile(Schema); // returns Schema itself, uncompiled\nz.compile(Schema, { strict: true }); // throws ZodCompileAsyncError\n```\n\nError classes and messages are untouched under `strict`. Three callers pass it: the bench matrix and the fuzzer because they classify refusals, and the global shim because a non-strict compile would hand it back the instance whose `run` is the shim and reinstall it on itself.\n\nNested behavior is unchanged \u2014 an unsupported child inside a container still becomes a runtime island. I left async as a whole-schema fallback rather than islanding it; proving `$ZodAsyncError` surfaces identically through generated code needs a differential matrix I don't think the payoff justifies yet.\n\nOn the three axes: the generated code is byte-identical (eight fixtures hashed on both revisions), so the parse path doesn't move and no schema instance gains a property; bundle cost is zero for anything that doesn't call `z.compile`, and 46 B raw / 22\u201326 B gzipped for anything that does.",
+   "hiddenFiles": [
+    "packages/zod/src/v4/classic/tests/object.test.ts",
+    "packages/zod/src/v4/core/tests/compile-differential.test.ts",
+    "packages/zod/src/v4/core/tests/compile.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "packages/zod/src/v4/classic/tests/object.test.ts",
+    "packages/zod/src/v4/core/tests/compile-differential.test.ts",
+    "packages/zod/src/v4/core/tests/compile.test.ts"
+   ]
+  },
+  {
+   "id": "6422",
+   "baseSha": "dc51404b2593b029166fd942319fda769f7ae631",
+   "mergeSha": "d6ca12ae3e28b40392ec49323edc31a56a05ff3b",
+   "title": "fix(v4): infer recursive getter options in discriminatedUnion",
+   "body": "`z.discriminatedUnion` collapsed to `any` for mutually-recursive getter schemas \u2014 `ts7022`/`ts2615` \u2014 while the equivalent `z.union` inferred fine. Reported in #5991 and earlier in #5288, which was closed on the wrong diagnosis.\n\nThe cause is the option bound. It resolved each option's `input` to check the option carried the discriminator, which forces TypeScript to evaluate that input while checking the call. For an option whose input references the union itself that is circular. `z.union` never constrains its options' input, which is the whole difference.\n\nThere is no way to keep the check in the type system and fix the inference \u2014 I measured four variants, including one on a lazy base with every cast in place, and any constraint that names `input` breaks recursion. So the bound drops it: it stops at `propValues` and rests on `SomeType`, which every other schema generic already uses, restoring the pre-4bbed1b1 signature. Non-object options are still rejected at compile time \u2014 `z.string`, `z.number`, `z.any`, `z.record`, `z.array`, `z.tuple`, `z.map`, `z.date`, `z.set`, and pipes or lazies over them \u2014 because they declare `propValues` optional.\n\nThe check moves to construction instead. `$ZodObject` records the object its `shape` currently answers from, and `$ZodDiscriminatedUnion` checks its discriminator against that when the union is built, so an object option that forgot the key throws at the `z.discriminatedUnion()` call rather than on the first object parsed.\n\n**This is a user-visible behavior change**: a malformed discriminated union built at module scope now throws at import.\n\n### Why it is shaped this way\n\n`Object.keys` lists a shape's keys without invoking them. That is the whole trick \u2014 reading `propValues` or `def.shape` instead runs the option's getters, and for a recursive option that getter references the union whose initializer is still running, so it throws `ReferenceError: Cannot access '...' before initialization`.\n\nIt holds the shape object rather than a key list derived from it. `shape` answers from the object the caller passed until the first read and from a frozen copy after; a list derived at either moment disagrees with it at the other, and either way the union rejects options that genuinely carry the discriminator.\n\nIt is keyed by def in a module-private `WeakMap` rather than stored on the def. A def rebuilt by a builder is a different object and so is simply absent, where a property would be copied by `mergeDefs` and need clearing there \u2014 shared machinery carrying one type's concern. Builders that reuse the def by identity (`.describe()`, `.meta()`, `.clone()`, `.brand()`, `.catchall()`, `.strict()`, `.loose()`) keep the check; those that rebuild it (`.extend()`, `.omit()`, `.pick()`, `.partial()`) fall back to the lookup map, as do pipes and lazies.\n\nCosts, corrected after review. The \"0 B retained per schema\" this originally claimed was a measurement artifact: `schema-footprint.ts` attributes nothing to a schema because a `WeakMap` deliberately does not retain its keys, and `process.memoryUsage().heapUsed` does not see the ephemeron table either. `v8.getHeapStatistics()` does \u2014 **~42 B per retained object schema** (+41.90 B/entry at n=50 000, +41.94 at n=200 000, map verified populated). Construction is **+9% to +15%** on `z.object()`, one `WeakMap.set` per literal construction. Bundle is +17 B gzipped classic and +23 B mini, which puts `zod-mini-object` at 4260 against its 4257 ceiling. The parse path is untouched.\n\nNote what that means structurally: `propShapes` is written by `$ZodObject` and read by `$ZodDiscriminatedUnion`, so every bundle containing `z.object` carries the WeakMap and both `.set` calls whether or not it ever builds a discriminated union \u2014 `zod-mini-object` has no discriminator in it and ships them anyway. That cost is inherent to checking at construction, not to this encoding.\n\nDiagnosis from #6013, which took a different approach. Closes #5991 and #5288.",
+   "hiddenFiles": [
+    "packages/zod/src/v4/classic/tests/discriminated-unions.test.ts",
+    "packages/zod/src/v4/classic/tests/recursive-types.test.ts",
+    "packages/zod/src/v4/mini/tests/index.test.ts"
+   ],
+   "deletedHidden": [],
+   "runFiles": [
+    "packages/zod/src/v4/classic/tests/discriminated-unions.test.ts",
+    "packages/zod/src/v4/classic/tests/recursive-types.test.ts",
+    "packages/zod/src/v4/mini/tests/index.test.ts"
+   ]
   }
  ]
 }
