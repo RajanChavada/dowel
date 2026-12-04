@@ -344,6 +344,13 @@ test.describe('on a 390x844 phone', () => {
     await below('baseline', 'quickstart table of contents');
   });
 
+  test('the footer install command wraps instead of hiding behind a scroll', async ({ page }) => {
+    await page.goto('./');
+    const pre = page.locator('footer pre');
+    await expect(pre).toContainText(INSTALL);
+    expect(await pre.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
   test('the TS2339 error is within one short scroll of the top', async ({ page }) => {
     await page.goto('./');
     const line = page.locator('[data-hero-term] [data-line]', { hasText: 'error TS2339' });
