@@ -1,13 +1,12 @@
 {
  "name": "roadside-english",
- "repo": "/Users/rajanchavada/Documents/roadside-english",
- "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-roadside-english",
- "tmpDir": "/private/tmp/ctx-swarm-real/roadside-english",
+ "repo": "bench/roadside-english",
+ "outDir": "swarm-bench/results/real-roadside-english",
  "deps": {
   "nodeModules": null,
   "copies": [
    {
-    "from": "/Users/rajanchavada/Documents/roadside-english/web/node_modules",
+    "from": "bench/roadside-english/web/node_modules",
     "to": "web/node_modules"
    }
   ]

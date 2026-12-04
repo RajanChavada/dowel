@@ -1,10 +1,9 @@
 {
  "name": "cachelane",
- "repo": "/Users/rajanchavada/Documents/CacheLane-Rajan",
- "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-cachelane",
- "tmpDir": "/private/tmp/ctx-swarm-real/cachelane",
+ "repo": "bench/cachelane",
+ "outDir": "swarm-bench/results/real-cachelane",
  "deps": {
-  "nodeModules": "/Users/rajanchavada/Documents/CacheLane-Rajan/node_modules"
+  "nodeModules": "bench/cachelane/node_modules"
  },
  "testRoot": "",
  "testCommand": "node_modules/.bin/vitest run --reporter=json --outputFile={out} {file}",

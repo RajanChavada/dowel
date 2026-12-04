@@ -28,7 +28,7 @@ Arguments after `run`: model, spend cap in dollars, PR ids (or `all`), runs per 
 
 A JSON file. `swarm-bench/real/ky.json` is the reference.
 
-- `repo`, `outDir`, `tmpDir`: absolute paths. Everything a run writes goes under `outDir` and `tmpDir`.
+- `repo`, `outDir`: absolute, or relative to this repo's root. Clone repos under `bench/` (gitignored). `tmpDir` is optional and defaults to the system temp folder. Everything a run writes goes under `outDir` and `tmpDir`.
 - `deps`: `split` to install through an existing split manifest, or `nodeModules` plus `copies` to clone directories from an installed checkout.
 - `buildCheck`, `testRoot`, `testCommand`, `reporter`: how to build and run tests.
 - `testPathPattern`: test files. Agent edits to them are dropped before the merge.

@@ -1,10 +1,9 @@
 {
  "name": "hono",
- "repo": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/hono",
- "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-hono",
- "tmpDir": "/private/tmp/ctx-swarm-real/hono",
+ "repo": "bench/hono",
+ "outDir": "swarm-bench/results/real-hono",
  "deps": {
-  "split": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/splits/hono.json"
+  "split": "bench/splits/hono.json"
  },
  "testRoot": "",
  "testCommand": "node_modules/.bin/vp test --run {file} --project main --reporter=json --outputFile={out} --coverage.enabled=false",

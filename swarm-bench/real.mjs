@@ -10,7 +10,9 @@
 // Everything a run writes goes under the config's outDir and tmpDir, so a private repo's data
 // stays wherever its config says.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 import { agentEnv, claudeCliReplayRunner } from "../dist/eval/replay.js";
 import { createWorkspace, diffAgainstBase, ensureDeps, loadSplit, overlayTestFiles, runTestFiles } from "../dist/eval/harness.js";
@@ -18,6 +20,15 @@ import { ownerOf } from "../dist/core/seam.js";
 
 const [configPath, command, ...args] = process.argv.slice(2);
 const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
+// Paths in a config may be relative to this repo's root (bench/ is gitignored), so configs hold no machine paths.
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const abs = (p) => p && path.resolve(ROOT, p);
+cfg.repo = abs(cfg.repo);
+cfg.outDir = abs(cfg.outDir);
+cfg.tmpDir = cfg.tmpDir ? abs(cfg.tmpDir) : path.join(os.tmpdir(), "ctx-swarm-real", cfg.name);
+cfg.deps.split = abs(cfg.deps.split);
+cfg.deps.nodeModules = abs(cfg.deps.nodeModules);
+for (const c of cfg.deps.copies ?? []) c.from = abs(c.from);
 const oraclePath = configPath.replace(/\.json$/, ".oracle.json");
 fs.mkdirSync(cfg.tmpDir, { recursive: true });
 process.env.TMPDIR = cfg.tmpDir; // createWorkspace puts checkouts under os.tmpdir()

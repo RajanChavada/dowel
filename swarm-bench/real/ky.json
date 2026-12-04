@@ -1,10 +1,9 @@
 {
  "name": "ky",
- "repo": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/ky",
- "outDir": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/swarm-bench/results/real-ky",
- "tmpDir": "/private/tmp/ctx-swarm-real/ky",
+ "repo": "bench/ky",
+ "outDir": "swarm-bench/results/real-ky",
  "deps": {
-  "split": "/Users/rajanchavada/.gemini/antigravity/scratch/agent-context-layer/bench/splits/ky.json"
+  "split": "bench/splits/ky.json"
  },
  "testRoot": "",
  "testCommand": "node_modules/.bin/ava --tap {file}",

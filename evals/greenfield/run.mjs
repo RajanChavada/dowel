@@ -140,7 +140,7 @@ without coordinating with peer owners.
 
 function parseArgs(argv) {
   const opts = {
-    repo: "/Users/rajanchavada/Documents/warrantgen",
+    repo: path.resolve("bench/warrantgen"),
     model: "opus",
     maxSpend: 8,
     label: `warrantgen-${new Date().toISOString().replace(/[:.]/g, "-")}`,

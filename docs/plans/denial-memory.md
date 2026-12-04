@@ -1,6 +1,6 @@
 # Build plan: denial memory for dowel/ctx (v1)
 
-Repo: ~/.gemini/antigravity/scratch/agent-context-layer (package `dowel`, bins `dowel`/`ctx`), main @ bedace6.
+Repo: this repository (package `dowel`, bins `dowel`/`ctx`), main @ bedace6.
 Source finding (X, 1 Dec 2026, secondhand summary of a paper): when an agent's "denied" message also suggests
 another tool/route, agents bypass far more (one hint line: 3–30% -> 46–100% bypass in 7 of 9 models).
 Goal: (a) deny messages never suggest an alternative tool/route; (b) ctx remembers denials so a repeat attempt,
