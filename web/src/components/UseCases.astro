@@ -79,10 +79,11 @@ const items = [
       </div>
       <div class="uc-row">
         <div class="uc-text">
-          <h3>A missed note still cannot break the merge</h3>
+          <h3>The seam check catches a missed note</h3>
           <p>
-            If an agent misses the note, the seam check catches the break when it tries to finish: dowel merges everyone's files
-            in a scratch copy, runs your check, and blocks only the agent whose files fail.
+            If an agent misses the note, the seam check can still catch the break the first time it tries to finish: dowel merges
+            everyone's files in a scratch copy, runs your check, and holds only the agent whose files fail, for one repair round.
+            If the other agents' snapshots do not arrive in time, the agent finishes without the check.
             <a class="link" href="#seam-check">See the four steps</a>.
           </p>
           <p>

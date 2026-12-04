@@ -35,7 +35,7 @@ The usual fixes are social: tell the agents about each other, write a shared pla
 dowel's seam check does the merge early, in a scratch copy, at the moment an agent tries to finish.
 
 1. Each agent is given the folders it owns, for example with `dowel swarm spawn api --name sprint --owns src/api/`.
-2. When an agent stops, Claude Code runs dowel's `Stop` hook. dowel publishes a snapshot of that agent's owned files and waits for the other agents' snapshots.
+2. The first time an agent stops, Claude Code runs dowel's `Stop` hook. dowel publishes a snapshot of that agent's owned files and waits for the other agents' snapshots, up to `seam_wait_seconds` (300 by default). If they do not arrive in time, the agent finishes without a seam check.
 3. dowel copies the agent's checkout to a temporary directory, lays the other agents' snapshots on top, and runs the check command you configured, such as `npx tsc --noEmit --pretty false`.
 4. It parses the errors and keeps only the ones in files this agent owns. For each one, it attaches the lines the other agent actually wrote.
 

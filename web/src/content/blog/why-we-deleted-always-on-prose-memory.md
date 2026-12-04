@@ -23,7 +23,7 @@ We also counted review comments. If a human reviewer had flagged a problem on th
 | Hidden-test lift | 0% |
 | Review comments prevented | 0/9 |
 
-The lessons made every session more expensive and changed nothing we could measure. The agents already read the code around the file they were editing. A paragraph of advice on top of that mostly repeated what the code already said.
+Across the 18 pull requests, the lessons added 15.8% to token cost and changed nothing we could measure. The agents already read the code around the file they were editing. A paragraph of advice on top of that mostly repeated what the code already said.
 
 We saw a second warning sign when agents worked in parallel. In a replay of real `ky` PRs with Claude Haiku 5.5, sharing notes between agents without any check made the merged typecheck worse: 15/15 passing in isolation fell to 10/15 with notes alone. Advice without a check can make things worse.
 
@@ -32,7 +32,7 @@ We saw a second warning sign when agents worked in parallel. In a replay of real
 We kept the parts that change outcomes and dropped the parts that only add context.
 
 - **Notes only when an interface changes.** An agent posts `dowel note "Order.amount is now amountCents"` when it changes something other agents depend on. The note reaches the other agents on their next tool call. If an agent posts several changes, the others get only its latest one. When nothing changes, nothing is injected.
-- **Checks instead of advice.** A lesson that matters becomes a deterministic rule in `.context/checks/`, which dowel enforces when the agent edits a file and again when it tries to finish. The seam check merges the agents' work in a scratch copy and blocks an agent whose files break the build. The test guard blocks an agent that skips or deletes tests.
+- **Checks instead of advice.** A lesson that matters becomes a deterministic rule in `.context/checks/`. In Claude Code, dowel enforces it when the agent edits a file and again when it tries to finish. The seam check merges the agents' work in a scratch copy and blocks an agent whose files break the build. The test guard blocks an agent that skips or deletes tests.
 - **Verbatim history, not summaries.** We stopped asking a model to rewrite session history into lessons. Summaries lose the exact error lines, file paths and rules that an agent needs. dowel now stores the original text, with secrets removed locally.
 
 With the seam check added, the same Haiku replay went to 15/15 on typecheck, and hidden tests went from 44.6% to 76.3%.

@@ -42,8 +42,9 @@ const tools = [
     <h3 id="test-guard">It skips or deletes a failing test</h3>
     <p>
       Pin your test command in <code class="ic">.context/config.yaml</code> and run <code class="ic">dowel guard</code> once while
-      the suite passes. dowel saves how many tests passed and how many were skipped. On each <code class="ic">Stop</code>, it runs the
-      command again and blocks if fewer pass or more are skipped, even when the test runner exits 0.
+      the suite passes. dowel saves how many tests passed and how many were skipped. When the agent tries to finish, the
+      <code class="ic">Stop</code> hook runs the command again and blocks if fewer pass or more are skipped, even when the test runner
+      exits 0. If the agent stops again right after that block, dowel lets it go, so the hook does not loop.
     </p>
     <div class="stack">
       <Code label=".context/config.yaml" code={'guard:\n  test_count_command: "npm test"'} />
@@ -115,9 +116,10 @@ const tools = [
 
     <h3 id="seam">Check the merge before an agent finishes</h3>
     <p>
-      Set a check command. When an agent stops, dowel merges every agent's latest snapshot in a scratch copy, runs the command
-      there, and sends each agent only the errors in its own files, with the other agent's code attached. A clean check spends no
-      model tokens.
+      Set a check command. The first time an agent stops, dowel waits for the other agents' snapshots, merges them in a scratch
+      copy, runs the command there, and sends each agent only the errors in its own files, with the other agent's code attached.
+      Each agent gets one repair round, and if the snapshots do not arrive within <code class="ic">seam_wait_seconds</code> it
+      finishes without the check. A clean check spends no model tokens.
     </p>
     <div class="stack">
       <Code label=".context/config.yaml" code={'swarm:\n  seam_check_command: "npx --no-install tsc --noEmit --pretty false"'} />

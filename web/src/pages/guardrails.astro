@@ -72,7 +72,8 @@ guard:
     <p>
       Run <code class="ic">dowel guard</code> in any terminal or in CI; it exits <code class="ic">1</code> on a failure. Claude Code's
       <code class="ic">Stop</code> hook runs the same guard when <code class="ic">guard.test_count_command</code> is set, and exits
-      <code class="ic">2</code> to block the finish.
+      <code class="ic">2</code> to block the finish. It skips the guard on a <code class="ic">Stop</code> that comes right after a
+      block, so an agent is held once, not in a loop.
     </p>
     <p class="refs">
       <a class="link-accent" href={href('/quickstart/')}>Try the guard</a>

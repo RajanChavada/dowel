@@ -31,7 +31,7 @@ Claude Code then runs dowel at three points:
 
 - **Before a tool call** (`PreToolUse`): delivers new notes from other agents, and blocks shell writes to a file that has an open denial.
 - **After an edit** (`PostToolUse`): checks the file that `Edit`, `Write` or `MultiEdit` changed against your repo rules.
-- **When the agent tries to finish** (`Stop`): runs the repo rules, the seam check, and the test guard. If any of them fail, the hook exits with code `2` and the agent keeps working.
+- **When the agent tries to finish** (`Stop`): runs the repo rules, the seam check, and the test guard. If any of them fail, the hook exits with code `2` and the agent keeps working. A `Stop` that comes right after a block goes through, and the seam check runs once per agent, so an agent is held for one repair round, not in a loop.
 
 You can load dowel as a Claude Code plugin instead, with `claude --plugin-dir /path/to/dowel` pointing at a source checkout. Use one setup or the other, not both, or the hooks run twice.
 
