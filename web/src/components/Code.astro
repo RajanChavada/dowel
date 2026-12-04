@@ -1,0 +1,12 @@
+---
+import CopyButton from './CopyButton.astro';
+interface Props { code: string; prompt?: boolean; copy?: boolean; label?: string; id?: string; class?: string }
+const { code, prompt = false, copy = true, label, id, class: cls = '' } = Astro.props;
+---
+<div class:list={['relative rounded-surface border border-ink-800 bg-ink-900', cls]} data-copy-root>
+  {label && <div class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-400">{label}</div>}
+  <div class="flex items-start gap-3 py-3 pr-3 pl-4">
+    <pre class="term min-w-0 flex-1 overflow-x-auto py-1 whitespace-pre"><code id={id}>{prompt && <span class="text-ink-400 select-none" aria-hidden="true" data-no-copy>$ </span>}{code}</code></pre>
+    {copy && <CopyButton label={label ? `Copy: ${label}` : 'Copy command'} />}
+  </div>
+</div>

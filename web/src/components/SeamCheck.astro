@@ -1,0 +1,191 @@
+---
+import out from '../data/real-output.json';
+import { href } from '../lib/site';
+// Every command, file and exit code here comes from scripts/real-output.mjs.
+const { seam } = out;
+const [message, ...routed] = seam.stderr.trimEnd().split('\n\n');
+const exit = (code: number) => (code === 0 ? 'exit 0' : `exit ${code}`);
+---
+<section id="seam-check" class="wrap border-t border-ink-800 pt-16 md:pt-24" aria-labelledby="seam-title">
+  <div class="max-w-[62ch]">
+    <h2 id="seam-title">How the seam check works</h2>
+    <p class="mt-4 text-body text-ink-400 sm:text-lead">
+      Two agents can each pass their own checks and still break the merge. dowel runs the merge first, in a scratch copy,
+      before an agent is allowed to finish.
+    </p>
+  </div>
+
+  <div class="seam mt-14" data-seam-root>
+    <div class="seam-list relative">
+      <div class="seam-rail" aria-hidden="true"><div class="seam-rail-fill" data-rail></div></div>
+      <ol class="grid grid-cols-[minmax(0,1fr)] gap-14" data-seam-steps>
+        <li class="seam-step" data-step>
+          <div class="seam-text">
+            <h3><span class="seam-num">1</span>Each agent passes its own typecheck</h3>
+            <p>
+              In its own worktree, the data agent renames <code class="ic">Order.amount</code> to <code class="ic">amountCents</code>.
+              At the same time, the api agent writes a new <code class="ic">refundTotal()</code> that reads <code class="ic">order.amount</code>.
+              Each worktree compiles, so neither agent sees a problem.
+            </p>
+          </div>
+          <figure class="seam-fig" data-fig aria-label="Each worktree passes its own typecheck">
+            <div class="grid gap-3 @min-[46rem]:grid-cols-2">
+              <div class="fig-pane">
+                <p class="fig-head"><span>data</span><span>src/types/order.ts</span></p>
+                <pre class="term fig-code"><code><span class="block">export interface Order {'{'}</span><span class="block">  id: string;</span><span class="block text-ink-400">- amount: number;</span><span class="block text-amber">+ amountCents: number;</span><span class="block">{'}'}</span></code></pre>
+                <p class="fig-foot"><span>{seam.command.replace('npx ', '')}</span><span>{exit(seam.dataTscExit)}</span></p>
+              </div>
+              <div class="fig-pane">
+                <p class="fig-head"><span>api</span><span>src/api/refund.ts</span></p>
+                <pre class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block">  return order.amount;</span><span class="block">{'}'}</span></code></pre>
+                <p class="fig-foot"><span>{seam.command.replace('npx ', '')}</span><span>{exit(seam.apiTscExit)}</span></p>
+              </div>
+            </div>
+          </figure>
+        </li>
+
+        <li class="seam-step" data-step>
+          <div class="seam-text">
+            <h3><span class="seam-num">2</span>dowel merges both in a scratch copy</h3>
+            <p>
+              When the api agent tries to finish, Claude Code runs dowel's <code class="ic">Stop</code> hook. dowel copies the api checkout,
+              lays the data agent's latest snapshot of <code class="ic">src/types/</code> on top, and runs your check command there.
+              Neither worktree is touched.
+            </p>
+          </div>
+          <figure class="seam-fig" data-fig aria-label="The merged scratch copy fails to compile">
+            <div class="fig-pane">
+              <p class="fig-head"><span>scratch copy</span><span>merged</span></p>
+              <pre class="term fig-code"><code><span class="block"><span class="text-ink-400">src/types/order.ts</span>   from data's snapshot</span><span class="block"><span class="text-ink-400">src/api/refund.ts</span>    from api's worktree</span><span class="block">&nbsp;</span><span class="block"><span class="text-ink-400 select-none">$ </span>{seam.command}</span><span class="block">{seam.mergedTsc.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span></code></pre>
+              <p class="fig-foot"><span>tsc</span><span class="text-amber">{exit(seam.mergedExit)}</span></p>
+            </div>
+          </figure>
+        </li>
+
+        <li class="seam-step" data-step>
+          <div class="seam-text">
+            <h3><span class="seam-num">3</span>Only the owner hears about it</h3>
+            <p>
+              The broken line is in <code class="ic">src/api/</code>, so only the api agent gets the error, with the data agent's current type
+              attached. The hook exits <code class="ic">2</code> and the agent keeps working. The data agent's files compile, so its
+              <code class="ic">Stop</code> goes through.
+            </p>
+          </div>
+          <figure class="seam-fig" data-fig aria-label="Only the api agent is blocked, with the data agent's type attached">
+            <div class="grid gap-3">
+              <div class="fig-pane">
+                <p class="fig-head"><span>api</span><span>Stop hook</span></p>
+                <pre class="term fig-code whitespace-pre-wrap"><code><span class="block text-ink-400">{message}</span><span class="block">&nbsp;</span>{routed.join('\n').split('\n').map((l) => <span class="block">{l.split(/(TS\d+)/).map((p) => (/^TS\d+$/.test(p) ? <span class="text-amber">{p}</span> : p))}</span>)}</code></pre>
+                <p class="fig-foot"><span>blocked, one repair round</span><span class="text-amber">{exit(seam.exit)}</span></p>
+              </div>
+              <div class="fig-pane">
+                <p class="fig-head"><span>data</span><span>Stop hook</span></p>
+                <p class="fig-foot border-t-0"><span>no errors in its own files</span><span>{exit(seam.dataStopExit)}</span></p>
+              </div>
+            </div>
+          </figure>
+        </li>
+
+        <li class="seam-step" data-step>
+          <div class="seam-text">
+            <h3><span class="seam-num">4</span>The fix is one line, and the merge compiles</h3>
+            <p>
+              The api agent changes its own file to read <code class="ic">amountCents</code>. dowel gives each agent one repair round, so
+              the next <code class="ic">Stop</code> goes through. A clean check spends no model tokens.{' '}
+              <a class="link" href={href('/guardrails/#seam-check')}>Read the seam check reference</a>.
+            </p>
+          </div>
+          <figure class="seam-fig" data-fig aria-label="After the one-line fix, the merged copy compiles">
+            <div class="fig-pane">
+              <p class="fig-head"><span>api</span><span>src/api/refund.ts</span></p>
+              <pre class="term fig-code"><code><span class="block">export function refundTotal(order: Order) {'{'}</span><span class="block text-ink-400">-  return order.amount;</span><span class="block text-amber">+  return order.amountCents;</span><span class="block">{'}'}</span></code></pre>
+              <p class="fig-foot"><span>scratch copy: {seam.command.replace('npx ', '')}</span><span>{exit(seam.fixedExit)}</span></p>
+            </div>
+          </figure>
+        </li>
+      </ol>
+    </div>
+    <div class="seam-stage" data-stage aria-hidden="true"></div>
+  </div>
+</section>
+
+<style>
+  @reference "../styles/global.css";
+  .seam-num { @apply mr-3 inline-block w-5 font-mono text-ui font-normal text-ink-400; }
+  .seam-text p { @apply mt-3 max-w-[58ch] text-ink-400; }
+  .seam-text h3 { @apply flex items-baseline; }
+  .seam-fig { @apply @container mt-6; }
+  .fig-pane { @apply overflow-hidden rounded-surface border border-ink-800 bg-ink-900; }
+  .fig-head, .fig-foot { @apply flex justify-between gap-4 px-4 py-2 font-mono text-meta text-ink-400; }
+  .fig-head { @apply border-b border-ink-800; }
+  .fig-foot { @apply border-t border-ink-800; }
+  .fig-code { @apply overflow-x-auto px-4 py-3; }
+  .seam-rail { display: none; }
+
+  /* Desktop with motion: the figures move into one sticky stage, driven by scroll (src/scripts/seam.ts). */
+  [data-mode="scroll"] { @apply grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-16; }
+  [data-mode='scroll'] ol { @apply gap-0; }
+  [data-mode='scroll'] .seam-step { @apply flex min-h-[62vh] items-center pl-8; }
+  [data-mode='scroll'] .seam-text { opacity: 0.35; }
+  [data-mode='scroll'] .seam-step[data-active] .seam-text { opacity: 1; }
+  [data-mode='scroll'] .seam-step[data-active] .seam-num { @apply text-amber; }
+  [data-mode='scroll'] .seam-rail { @apply absolute top-0 bottom-0 left-0 block w-px bg-ink-800; }
+  [data-mode='scroll'] .seam-rail-fill { @apply h-full w-px origin-top bg-amber; transform: scaleY(0); }
+  [data-mode='scroll'] .seam-stage { @apply sticky grid grid-cols-[minmax(0,1fr)] self-start; top: calc(50vh - var(--stage-h, 400px) / 2 + 28px); }
+  [data-mode='scroll'] .seam-stage > .seam-fig { @apply m-0; grid-area: 1 / 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-mode='scroll'] .seam-text { transition: opacity 200ms var(--ease-out); }
+  }
+</style>
+
+<script>
+  import { scroll, scopeMotion } from 'motion';
+  import { animate } from 'motion/mini';
+  import { ease } from '../lib/motion';
+
+  const root = document.querySelector<HTMLElement>('[data-seam-root]');
+  if (root) {
+    scopeMotion(() => {
+      const list = root.querySelector<HTMLElement>('[data-seam-steps]')!;
+      const stage = root.querySelector<HTMLElement>('[data-stage]')!;
+      const rail = root.querySelector<HTMLElement>('[data-rail]')!;
+      const steps = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+      const figs = steps.map((step) => step.querySelector<HTMLElement>('[data-fig]')!);
+
+      figs.forEach((fig, i) => {
+        fig.style.opacity = i === 0 ? '1' : '0';
+        stage.append(fig);
+      });
+      stage.removeAttribute('aria-hidden');
+      root.dataset.mode = 'scroll';
+      stage.style.setProperty('--stage-h', `${stage.offsetHeight}px`);
+
+      let current = -1;
+      const show = (next: number) => {
+        if (next === current) return;
+        if (current >= 0) animate(figs[current], { opacity: 0 }, { duration: 0.15, ease });
+        animate(figs[next], { opacity: [0, 1], transform: ['translateY(6px)', 'translateY(0)'] }, { duration: 0.22, ease });
+        steps.forEach((step, i) => step.toggleAttribute('data-active', i === next));
+        current = next;
+      };
+      show(0);
+
+      const offset = ['start center', 'end center'] as const;
+      const stopSteps = scroll((progress: number) => show(Math.min(steps.length - 1, Math.floor(progress * steps.length))), { target: list, offset: [...offset] });
+      const stopRail = scroll(animate(rail, { transform: ['scaleY(0)', 'scaleY(1)'] }, { ease: 'linear' }), { target: list, offset: [...offset] });
+
+      return () => {
+        stopSteps();
+        stopRail();
+        figs.forEach((fig, i) => {
+          fig.style.opacity = '';
+          fig.style.transform = '';
+          steps[i].append(fig);
+          steps[i].removeAttribute('data-active');
+        });
+        stage.setAttribute('aria-hidden', 'true');
+        delete root.dataset.mode;
+      };
+    }, { matchMedia: 'motion >=1024' });
+  }
+</script>

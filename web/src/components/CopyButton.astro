@@ -1,0 +1,7 @@
+---
+// Handled by src/scripts/copy.ts. It copies the <code> in the nearest [data-copy-root].
+const { label = 'Copy' } = Astro.props;
+---
+<button type="button" class="copy-btn" data-copy aria-label={label}>
+  <span class="idle">Copy</span><span class="copied" aria-hidden="true">Copied</span>
+</button>

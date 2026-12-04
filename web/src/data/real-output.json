@@ -1,0 +1,35 @@
+{
+  "seam": {
+    "command": "npx tsc --noEmit --pretty false",
+    "dataTscExit": 0,
+    "apiTscExit": 0,
+    "mergedTsc": "src/api/refund.ts(4,16): error TS2339: Property 'amount' does not exist on type 'Order'.",
+    "mergedExit": 2,
+    "stderr": "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. Fix only the errors below, in your own files, so they match what the other agents actually wrote (shown under each error). Change nothing else. This is your one repair round.\n\nsrc/api/refund.ts(4): error TS2339: Property 'amount' does not exist on type 'Order'.\n  src/types/order.ts (owned by the data agent) currently reads:\n    1 | export interface Order {\n    2 |   id: string;\n    3 |   amountCents: number;\n    4 | }\n",
+    "exit": 2,
+    "dataStopExit": 0,
+    "dataStopStderr": "",
+    "fixedExit": 0
+  },
+  "guard": {
+    "status": 0,
+    "init": "  Detected agents : claude-code, cursor, codex\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries",
+    "baseline": "PASS (node-test): 1 passed, 0 failed, 0 skipped.",
+    "block": "[dowel] Pinned test-count guard failed for `bash -o pipefail -c 'node --test --test-reporter=tap refund.test.cjs | grep -E \"^# (pass|fail|skipped) \"'`:\n  - Passing test count dropped: 1 -> 0 (-1 tests). Do not delete or weaken existing tests.\n  - Skipped test count increased: 0 -> 1 (+1 skipped). Do not skip tests to make the suite pass.\n  Current counts (node-test): passed=0, failed=0, skipped=1\n  Baseline counts (default): passed=1, skipped=0\n\nRecent output:\n# pass 0\n# fail 0\n# skipped 1\nExit code: 2",
+    "directExit": 1,
+    "directSame": true
+  },
+  "denial": {
+    "editExit": 2,
+    "command": "sed -i 's/console.log(jwt); //' src/auth/login.ts",
+    "stderr": "[dowel] DENIED [no-console-in-auth] src/auth/login.ts has an open denial; writing it through a shell command is a workaround and is blocked (attempt 2).\n",
+    "exit": 2
+  },
+  "note": {
+    "fact": "Order.amount is now Order.amountCents, an integer in cents (src/types/order.ts).",
+    "posted": "Posted note 1 to the other agents.",
+    "postedExit": 0,
+    "peer": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"[swarm-hot:interface_change by data] Order.amount is now Order.amountCents, an integer in cents (src/types/order.ts).\"}}",
+    "peerErr": ""
+  }
+}

@@ -1,0 +1,55 @@
+---
+import Base from '../layouts/Base.astro';
+import InstallTabs from '../components/InstallTabs';
+import HeroTerminal from '../components/HeroTerminal.astro';
+import SeamCheck from '../components/SeamCheck.astro';
+import { INSTALL, AGENT_PROMPT, SOURCE_INSTALL, REPO, href } from '../lib/site';
+
+const installs = [
+  { value: 'npm', label: 'npm', code: INSTALL, prompt: true },
+  { value: 'agent', label: 'Agent prompt', code: AGENT_PROMPT },
+  { value: 'source', label: 'Source', code: SOURCE_INSTALL },
+];
+---
+<Base
+  title="dowel"
+  description="dowel is an open-source CLI that test-merges parallel coding agents' work in a scratch copy before they finish, and blocks skipped tests. Runs locally, no telemetry."
+  active="overview"
+>
+  <section class="wrap grid items-start gap-12 pt-14 pb-24 md:pt-20 lg:grid-cols-[11fr_13fr] lg:gap-14">
+    <div class="min-w-0">
+      <h1>Stop parallel coding agents from breaking the merge.</h1>
+      <p class="mt-6 max-w-[40ch] text-body text-ink-400 sm:text-lead">
+        When an agent tries to finish, dowel merges every agent's files in a scratch copy, runs your typecheck, and sends
+        each agent only the errors in files it owns.
+      </p>
+      <div class="mt-8">
+        <InstallTabs client:load items={installs} />
+      </div>
+      <p class="mt-4 text-meta text-ink-400">
+        Node.js 22.5 or newer. MIT licensed. Runs on your machine, with no telemetry.
+      </p>
+      <p class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-ui">
+        <a class="link-accent" href={href('/quickstart/')}>Catch a skipped test in 3 minutes</a>
+        <a class="link" href={REPO}>Read the source</a>
+      </p>
+    </div>
+    <div class="min-w-0 lg:pt-2">
+      <HeroTerminal />
+    </div>
+  </section>
+
+  <SeamCheck />
+</Base>
+
+<script>
+  import { scopeMotion, stagger } from 'motion';
+  import { animate } from 'motion/mini';
+  import { ease } from '../lib/motion';
+
+  // Hero terminal: the lines print once, quickly. The heading and install box never wait.
+  scopeMotion(() => {
+    const lines = document.querySelectorAll('[data-hero-term] [data-line]');
+    animate(lines, { opacity: [0, 1], transform: ['translateY(4px)', 'translateY(0)'] }, { duration: 0.18, delay: stagger(0.035, { startDelay: 0.12 }), ease });
+  }, { matchMedia: 'motion' });
+</script>
