@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import ts from "typescript";
+import { requireTypeScript } from "./typescript.js";
 
 /**
  * Seam check for swarm runs. Agents work in separate checkouts, so a signature one agent changed
@@ -14,6 +15,69 @@ import ts from "typescript";
 /** Who is in a swarm run and which paths each agent owns. $CTX_SWARM_ROSTER names the JSON file. */
 export interface SwarmRoster {
   agents: Record<string, { owns: string[] }>;
+}
+
+/** One file per agent in `roster.d/` beside the roster path, so concurrent joins never overwrite each other. */
+interface RosterEntry {
+  agent: string;
+  owns: string[];
+  joinedAt: string;
+}
+
+const ROSTER_DIR = "roster.d";
+
+/**
+ * The roster at `rosterPath`: every `roster.d/` entry over a hand-written or legacy `roster.json`.
+ * An agent listed in both keeps its `roster.d` entry.
+ */
+export function readRoster(rosterPath: string): SwarmRoster {
+  const agents: SwarmRoster["agents"] = {};
+  const legacy = readJson(rosterPath) as Partial<SwarmRoster> | null;
+  for (const [agent, entry] of Object.entries(legacy?.agents ?? {})) {
+    if (Array.isArray(entry?.owns)) agents[agent] = { owns: entry.owns };
+  }
+  const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
+  const entries = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => readJson(path.join(dir, name)) as Partial<RosterEntry> | null)
+    .filter((e): e is RosterEntry => typeof e?.agent === "string" && Array.isArray(e.owns))
+    .sort((a, b) => String(a.joinedAt).localeCompare(String(b.joinedAt)) || a.agent.localeCompare(b.agent));
+  for (const e of entries) agents[e.agent] = { owns: e.owns };
+  return { agents };
+}
+
+/** Adds `agent` by writing only its own entry, then refreshes `roster.json` for readers of the file itself. */
+export function joinRoster(rosterPath: string, agent: string, owns: string[]): void {
+  const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
+  fs.mkdirSync(dir, { recursive: true });
+  const entry: RosterEntry = { agent, owns, joinedAt: new Date().toISOString() };
+  writeFileAtomic(path.join(dir, rosterEntryFile(agent)), JSON.stringify(entry, null, 2) + "\n");
+  // A racing join can rename an older view over this one, so rewrite until the file holds every entry.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const roster = readRoster(rosterPath);
+    if (JSON.stringify(readJson(rosterPath)) === JSON.stringify(roster)) break;
+    writeFileAtomic(rosterPath, JSON.stringify(roster, null, 2) + "\n");
+  }
+}
+
+/** A name that stays inside `roster.d/`; the hash of the exact agent keeps distinct agents apart, even on case-insensitive disks. */
+function rosterEntryFile(agent: string): string {
+  const slug = agent.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 64);
+  return `${slug}-${createHash("sha256").update(agent).digest("hex").slice(0, 16)}.json`;
+}
+
+function writeFileAtomic(file: string, data: string): void {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`);
+  fs.writeFileSync(tmp, data, "utf8");
+  fs.renameSync(tmp, file);
+}
+
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
 }
 
 export interface SeamError {
@@ -35,8 +99,18 @@ export interface RoutedSeamError extends SeamError {
   snippets: SeamSnippet[];
 }
 
+const posixRel = (p: string): string => p.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+
+/** `owned` covers itself and what sits under it as a path segment: `src/api` owns `src/api/x.ts`, not `src/api-client.ts`. */
+function ownsPath(owned: string, file: string): boolean {
+  const dir = posixRel(owned).replace(/\/+$/, "");
+  if (dir === "" || dir === ".") return true;
+  const rel = posixRel(file);
+  return rel === dir || rel.startsWith(dir + "/");
+}
+
 export function ownerOf(roster: SwarmRoster, file: string): string | null {
-  const hit = Object.entries(roster.agents).find(([, a]) => a.owns.some((p) => file === p || file.startsWith(p)));
+  const hit = Object.entries(roster.agents).find(([, a]) => a.owns.some((p) => ownsPath(p, file)));
   return hit ? hit[0] : null;
 }
 
@@ -359,7 +433,8 @@ export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster
  * Inspects a TypeScript source file via Compiler API and returns exported class names
  * (e.g., custom Error classes like `RefundConflictError` or `SchemaValidationError`).
  */
-export function extractExportedClassNames(filePath: string, source: string): string[] {
+export function extractExportedClassNames(filePath: string, source: string, fromDir?: string): string[] {
+  const ts = requireTypeScript(fromDir);
   const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
   const names: string[] = [];
   for (const stmt of sf.statements) {
@@ -418,9 +493,9 @@ export function findMissingBarrelExports(options: {
         const shadowSrc = fs.readFileSync(path.join(shadowDir, rel), "utf8");
         const basePath = path.join(baseWs, rel);
         const baseClasses = new Set(
-          fs.existsSync(basePath) ? extractExportedClassNames(rel, fs.readFileSync(basePath, "utf8")) : [],
+          fs.existsSync(basePath) ? extractExportedClassNames(rel, fs.readFileSync(basePath, "utf8"), baseWs) : [],
         );
-        const newErrorClasses = extractExportedClassNames(rel, shadowSrc).filter(
+        const newErrorClasses = extractExportedClassNames(rel, shadowSrc, baseWs).filter(
           (name) => name.endsWith("Error") && !baseClasses.has(name),
         );
 
@@ -467,7 +542,7 @@ export async function seamRepairRound(opts: {
   waitSeconds: number;
 }): Promise<{ checked: boolean; errors: RoutedSeamError[] }> {
   const { ws, rosterPath, agent, command } = opts;
-  const roster = JSON.parse(fs.readFileSync(rosterPath, "utf8")) as SwarmRoster;
+  const roster = readRoster(rosterPath);
   const seamDir = path.join(path.dirname(rosterPath), "seam");
   const marker = path.join(seamDir, `${agent}.checked`);
   if (!roster.agents[agent] || fs.existsSync(marker)) return { checked: false, errors: [] };
