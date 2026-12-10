@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import picomatch from "picomatch";
-import ts from "typescript";
+import type ts from "typescript";
 import { CheckViolation, DeclarativeCheck } from "../core/schemas.js";
+import { requireTypeScript } from "../core/typescript.js";
 import { loadAllChecks } from "./check-generator.js";
 
 function walkFiles(dir: string, repoRoot: string, out: string[]): void {
@@ -30,11 +31,13 @@ function getLineNumber(content: string, offset: number): number {
 
 function runAstForbidCall(
   check: DeclarativeCheck,
+  repoRoot: string,
   relFile: string,
   content: string,
   callee: string,
   insideFunctionMatching?: string,
 ): CheckViolation[] {
+  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const fnRe = insideFunctionMatching ? new RegExp(insideFunctionMatching) : null;
@@ -77,10 +80,12 @@ function runAstForbidCall(
 
 function runAstForbidImport(
   check: DeclarativeCheck,
+  repoRoot: string,
   relFile: string,
   content: string,
   modulePattern: string,
 ): CheckViolation[] {
+  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const re = new RegExp(modulePattern);
@@ -111,10 +116,12 @@ function runAstForbidImport(
 
 function runAstForbidInstanceof(
   check: DeclarativeCheck,
+  repoRoot: string,
   relFile: string,
   content: string,
   classPattern: string,
 ): CheckViolation[] {
+  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const re = new RegExp(classPattern);
@@ -148,11 +155,13 @@ function runAstForbidInstanceof(
 
 function runAstForbidNode(
   check: DeclarativeCheck,
+  repoRoot: string,
   relFile: string,
   content: string,
   kind: string,
   textPattern: string,
 ): CheckViolation[] {
+  const ts = requireTypeScript(repoRoot);
   const targetKind = (ts.SyntaxKind as unknown as Record<string, ts.SyntaxKind | undefined>)[kind];
   if (typeof targetKind !== "number") {
     throw new Error(`Check ${check.id}: unknown ts.SyntaxKind "${kind}"`);
@@ -270,20 +279,20 @@ export function evaluateChecksOnFiles(
         }
         case "ast_forbid_call": {
           violations.push(
-            ...runAstForbidCall(check, relFile, content, check.rule.callee, check.rule.insideFunctionMatching),
+            ...runAstForbidCall(check, repoRoot, relFile, content, check.rule.callee, check.rule.insideFunctionMatching),
           );
           break;
         }
         case "ast_forbid_import": {
-          violations.push(...runAstForbidImport(check, relFile, content, check.rule.modulePattern));
+          violations.push(...runAstForbidImport(check, repoRoot, relFile, content, check.rule.modulePattern));
           break;
         }
         case "ast_forbid_instanceof": {
-          violations.push(...runAstForbidInstanceof(check, relFile, content, check.rule.classPattern));
+          violations.push(...runAstForbidInstanceof(check, repoRoot, relFile, content, check.rule.classPattern));
           break;
         }
         case "ast_forbid_node": {
-          violations.push(...runAstForbidNode(check, relFile, content, check.rule.kind, check.rule.textPattern));
+          violations.push(...runAstForbidNode(check, repoRoot, relFile, content, check.rule.kind, check.rule.textPattern));
           break;
         }
         case "paired_test_require": {

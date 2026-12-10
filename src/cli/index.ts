@@ -2,41 +2,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
-import { loadConfig, getRepoSlug } from "../core/config.js";
-import { ContextIndexDb } from "../core/index-db.js";
-import { createWarmStore, FileHotBlackboard, HotBlackboardNote } from "../core/store.js";
-import { formatTestGuardFailure, runTestCountGuard } from "../core/test-guard.js";
-import {
-  buildTeamReport,
-  renderTeamReportHtml,
-  renderTeamReportMarkdown,
-  renderTeamReportText,
-} from "../core/team-view.js";
-import {
-  discoverGitWorktrees,
-  joinWorktreeSwarm,
-  leaveWorktreeSwarm,
-  loadActiveSwarmBinding,
-  resolveSwarmContext,
-  spawnDiskLightWorktree,
-} from "../core/worktree-swarm.js";
-import { discoverClaudeTranscripts, parseClaudeTranscriptFile } from "../capture/claude-transcript.js";
-import { discoverCodexTranscripts, parseCodexTranscriptFile } from "../capture/codex-transcript.js";
-import { discoverCursorTranscripts, parseCursorTranscriptFile } from "../capture/cursor-transcript.js";
-import { mineGithubPrs, mineLocalGitCommits, MinedPr } from "../capture/github-pr.js";
-import { createLlmProvider } from "../llm/provider.js";
-import { runDistill } from "../engine/distill.js";
-import { generateCheckFromLesson, loadAllChecks, markLessonPromoted, writeDeclarativeCheck } from "../engine/check-generator.js";
-import { evaluateChecksOnFiles, runRepoChecks } from "../engine/check-runner.js";
-import { minedH2Window, minedPrsFromSplit, runHistoricalBacktest } from "../eval/backtest.js";
-import { loadSplit, loadSplitManifest, siblingPath } from "../eval/harness.js";
-import { exclusionReason, runOracle } from "../eval/oracle.js";
-import { claudeCliReplayRunner, createArmRunner, loadReplayTasks, ReplayOptions, runHeldOutPrReplay } from "../eval/replay.js";
-import { runContinuousImprovementLoop } from "../eval/improve-loop.js";
-import { ClaudeHookPayload, handleClaudeHook, logHookEvent } from "../runtime/hooks.js";
-import { startMcpHttpServer, startMcpStdioServer } from "../runtime/mcp-server.js";
-import { initRepository, joinRepository } from "./onboarding.js";
+import type { MinedPr } from "../capture/github-pr.js";
+import type { HotBlackboardNote } from "../core/store.js";
+import type { ReplayOptions } from "../eval/replay.js";
+import type { ClaudeHookPayload } from "../runtime/hooks.js";
 import { VERSION } from "../version.js";
+
+// Every command imports what it needs inside its action: hooks run on each tool call, so startup is their cost.
 
 const program = new Command();
 
@@ -52,6 +24,7 @@ program
   .option("--ci", "Also create .github/workflows/dowel-gate.yml", false)
   .option("--provider <provider>", "LLM provider: none | api | claude-cli | codex-cli", "none")
   .action(async (opts) => {
+    const { initRepository } = await import("./onboarding.js");
     const rep = await initRepository(opts.repo, { withCi: opts.ci, provider: opts.provider });
     console.log(`Initialized dowel in ${rep.repoRoot}`);
     console.log(`  Detected agents : ${rep.detectedAgents.join(", ") || "none"}`);
@@ -65,6 +38,7 @@ program
   .description("Zero-config onboarding for teammates joining a repo that already has .context/config.yaml")
   .option("-r, --repo <path>", "Repository path", ".")
   .action(async (opts) => {
+    const { joinRepository } = await import("./onboarding.js");
     const rep = await joinRepository(opts.repo);
     console.log(`Joined dowel for ${rep.repoRoot}`);
     console.log(`  Hooks & MCP wired; indexed ${rep.indexedLessons} lessons and ${rep.indexedSummaries} summaries.`);
@@ -78,6 +52,12 @@ program
   .option("-f, --file <transcript>", "Explicit transcript file to capture")
   .option("-n, --limit <count>", "Max transcripts per agent to ingest", "10")
   .action(async (opts) => {
+    const { loadConfig, getRepoSlug } = await import("../core/config.js");
+    const { ContextIndexDb } = await import("../core/index-db.js");
+    const { createWarmStore } = await import("../core/store.js");
+    const { discoverClaudeTranscripts, parseClaudeTranscriptFile } = await import("../capture/claude-transcript.js");
+    const { discoverCodexTranscripts, parseCodexTranscriptFile } = await import("../capture/codex-transcript.js");
+    const { discoverCursorTranscripts, parseCursorTranscriptFile } = await import("../capture/cursor-transcript.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const slug = getRepoSlug(repoRoot, config.repo);
@@ -144,6 +124,14 @@ program
   .option("--merged-before <iso-date>", "Only mine PRs merged (and comments created) strictly before this date")
   .option("--promote", "Generate deterministic checks for lessons meeting recurrence threshold", false)
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { ContextIndexDb } = await import("../core/index-db.js");
+    const { createWarmStore } = await import("../core/store.js");
+    const { mineGithubPrs } = await import("../capture/github-pr.js");
+    const { createLlmProvider } = await import("../llm/provider.js");
+    const { runDistill } = await import("../engine/distill.js");
+    const { generateCheckFromLesson, markLessonPromoted, writeDeclarativeCheck } = await import("../engine/check-generator.js");
+    const { evaluateChecksOnFiles } = await import("../engine/check-runner.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const warm = createWarmStore(repoRoot, config);
@@ -186,7 +174,8 @@ program
   .description("Run deterministic .context/checks/ rules (zero LLM calls)")
   .option("-r, --repo <path>", "Repository path", ".")
   .argument("[files...]", "Optional specific file paths to check")
-  .action((files: string[], opts) => {
+  .action(async (files: string[], opts) => {
+    const { runRepoChecks } = await import("../engine/check-runner.js");
     const repoRoot = path.resolve(opts.repo);
     const violations = runRepoChecks(repoRoot, files.length > 0 ? files : undefined);
     if (violations.length === 0) {
@@ -209,6 +198,8 @@ program
   .option("--force", "Re-run PRs that already have a cached result", false)
   .option("-c, --concurrency <workers>", "Parallel workers", "4")
   .action(async (opts) => {
+    const { exclusionReason, runOracle } = await import("../eval/oracle.js");
+    const { siblingPath } = await import("../eval/harness.js");
     const splitPath = path.resolve(opts.split);
     const oracle = await runOracle({
       repoRoot: path.resolve(opts.repo),
@@ -241,6 +232,11 @@ program
   .option("--train-ratio <ratio>", "Without --split: chronological train/holdout split ratio", "0.6")
   .option("--json", "Print one machine-readable JSON object instead of text", false)
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { mineGithubPrs, mineLocalGitCommits } = await import("../capture/github-pr.js");
+    const { loadAllChecks } = await import("../engine/check-generator.js");
+    const { minedH2Window, minedPrsFromSplit, runHistoricalBacktest } = await import("../eval/backtest.js");
+    const { loadSplitManifest } = await import("../eval/harness.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const checks = loadAllChecks(repoRoot);
@@ -350,6 +346,9 @@ program
   .option("--artifacts <dir>", "Keep each run's patch, agent output, hook log and test log here (held-out content)")
   .option("--only-arm <arm>", "Diagnostic: run one arm only (baseline | with-layer), print outcomes, write no scorecard")
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { loadSplit } = await import("../eval/harness.js");
+    const { claudeCliReplayRunner, createArmRunner, loadReplayTasks, runHeldOutPrReplay } = await import("../eval/replay.js");
     const repoRoot = path.resolve(opts.repo);
     const splitPath = path.resolve(opts.split);
     const { harness, name } = loadSplit(splitPath);
@@ -406,6 +405,8 @@ program
   .option("-c, --concurrency <workers>", "Parallel agent workers", "4")
   .option("-m, --model <model>", "Claude model alias or full ID", "fable")
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { runContinuousImprovementLoop } = await import("../eval/improve-loop.js");
     const repoRoot = path.resolve(opts.repo);
     const result = await runContinuousImprovementLoop({
       repoRoot,
@@ -432,7 +433,9 @@ program
   .option("-r, --repo <path>", "Repository path", ".")
   .option("-d, --depth <depth>", "index | timeline | detail", "index")
   .argument("[query]", "Search terms", "")
-  .action((query: string, opts) => {
+  .action(async (query: string, opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { ContextIndexDb } = await import("../core/index-db.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const db = new ContextIndexDb(repoRoot, config);
@@ -462,15 +465,26 @@ program
   .description("Internal entrypoint for Claude Code lifecycle hooks (reads JSON from stdin)")
   .argument("<event>", "pre-tool | post-tool | stop")
   .action(async (event: "pre-tool" | "post-tool" | "stop") => {
-    logHookEvent({ event, phase: "start" });
-    const raw = fs.readFileSync(0, "utf8").trim();
-    const payload: ClaudeHookPayload = raw ? (JSON.parse(raw) as ClaudeHookPayload) : {};
-    const res = await handleClaudeHook(event, payload);
-    if (res.stdout) process.stdout.write(res.stdout + "\n");
-    if (res.stderr) process.stderr.write(res.stderr);
-    process.exitCode = res.exitCode;
-    // ms since process start, so node startup and module loading are part of the measured latency
-    logHookEvent({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: res.exitCode, ...res.injected });
+    let logHookEvent: ((entry: Record<string, unknown>) => void) | undefined;
+    try {
+      const hooks = await import("../runtime/hooks.js");
+      logHookEvent = hooks.logHookEvent;
+      logHookEvent({ event, phase: "start" });
+      const raw = fs.readFileSync(0, "utf8").trim();
+      const payload: ClaudeHookPayload = raw ? (JSON.parse(raw) as ClaudeHookPayload) : {};
+      const res = await hooks.handleClaudeHook(event, payload);
+      if (res.stdout) process.stdout.write(res.stdout + "\n");
+      if (res.stderr) process.stderr.write(res.stderr);
+      process.exitCode = res.exitCode;
+      // ms since process start, so node startup and module loading are part of the measured latency
+      logHookEvent({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: res.exitCode, ...res.injected });
+    } catch (err) {
+      // Some hosts block every tool call on a non-zero hook exit, so a dowel fault must never stop the agent.
+      const message = (err instanceof Error ? err.message : String(err)).replace(/\s*\n\s*/g, " ");
+      process.stderr.write(`[dowel] hook skipped after an internal error: ${message}\n`);
+      process.exitCode = 0;
+      logHookEvent?.({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: 0, skipped: message });
+    }
   });
 
 program
@@ -480,6 +494,9 @@ program
   .option("-k, --kind <kind>", "claim | interface_change | pitfall | handoff", "interface_change")
   .option("-r, --repo <path>", "Repository or worktree path", ".")
   .action(async (fact: string, opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { FileHotBlackboard } = await import("../core/store.js");
+    const { resolveSwarmContext } = await import("../core/worktree-swarm.js");
     const repoRoot = path.resolve(opts.repo);
     const swarmCtx = resolveSwarmContext(repoRoot);
     const file = swarmCtx.blackboardPath;
@@ -509,7 +526,8 @@ swarmCmd
   .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes for seam error routing")
   .option("--shared-state <dir>", "Optional shared directory for worktree-free swarms (SwarmPane, Glassmux, separate clones)")
   .option("-r, --repo <path>", "Worktree or workspace path", ".")
-  .action((opts) => {
+  .action(async (opts) => {
+    const { joinWorktreeSwarm } = await import("../core/worktree-swarm.js");
     const binding = joinWorktreeSwarm({
       repoRoot: opts.repo,
       swarmId: opts.name,
@@ -532,7 +550,8 @@ swarmCmd
   .option("-b, --branch <branch>", "Branch name (default: swarm/<name>/<agent>)")
   .option("--dir <worktreePath>", "Target directory for the new worktree")
   .option("-r, --repo <path>", "Main repository path", ".")
-  .action((agent: string, opts) => {
+  .action(async (agent: string, opts) => {
+    const { spawnDiskLightWorktree } = await import("../core/worktree-swarm.js");
     const res = spawnDiskLightWorktree({
       repoRoot: opts.repo,
       swarmId: opts.name,
@@ -550,7 +569,8 @@ swarmCmd
   .command("status")
   .description("Show active worktree swarm binding, sibling git worktrees, and live notes")
   .option("-r, --repo <path>", "Worktree path", ".")
-  .action((opts) => {
+  .action(async (opts) => {
+    const { discoverGitWorktrees, loadActiveSwarmBinding } = await import("../core/worktree-swarm.js");
     const repoRoot = path.resolve(opts.repo);
     const binding = loadActiveSwarmBinding(repoRoot);
     const worktrees = discoverGitWorktrees(repoRoot);
@@ -571,7 +591,8 @@ swarmCmd
   .command("leave")
   .description("Detach this worktree from its active swarm")
   .option("-r, --repo <path>", "Worktree path", ".")
-  .action((opts) => {
+  .action(async (opts) => {
+    const { leaveWorktreeSwarm } = await import("../core/worktree-swarm.js");
     const removed = leaveWorktreeSwarm(opts.repo);
     console.log(removed ? "Left active worktree swarm." : "No active swarm binding in this worktree.");
   });
@@ -583,7 +604,9 @@ program
   .option("-c, --command <cmd>", "Override pinned test command")
   .option("--update-baseline", "Force-update the saved test-count baseline after a passing run", false)
   .option("--allow-drop", "Allow passing count drops / skipped increases on this run", false)
-  .action((opts) => {
+  .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { formatTestGuardFailure, runTestCountGuard } = await import("../core/test-guard.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const res = runTestCountGuard({
@@ -611,6 +634,9 @@ program
   .description("Sync locally-redacted Warm summaries with the configured shared team store (git_repo or s3) and rebuild index")
   .option("-r, --repo <path>", "Repository path", ".")
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { ContextIndexDb } = await import("../core/index-db.js");
+    const { createWarmStore } = await import("../core/store.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const warm = createWarmStore(repoRoot, config);
@@ -634,7 +660,9 @@ program
   .option("--markdown", "Render as GitHub-flavored Markdown (PR comment / CI summary)", false)
   .option("--html", "Render as standalone HTML report", false)
   .option("--json", "Render as JSON", false)
-  .action((opts) => {
+  .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { buildTeamReport, renderTeamReportHtml, renderTeamReportMarkdown, renderTeamReportText } = await import("../core/team-view.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const report = buildTeamReport(repoRoot, config);
@@ -650,8 +678,9 @@ program
   .option("-r, --repo <path>", "Repository path", ".")
   .option("--http <port>", "Run lightweight HTTP JSON-RPC MCP server on this port (for Grok Bot / remote assistants)")
   .option("--host <host>", "Bind host for --http mode", "127.0.0.1")
-  .option("--token <bearer>", "Optional Bearer auth token for --http mode (or set DOWEL_MCP_TOKEN)")
+  .option("--token <bearer>", "Bearer auth token, required with --http (or set DOWEL_MCP_TOKEN)")
   .action(async (opts) => {
+    const { startMcpHttpServer, startMcpStdioServer } = await import("../runtime/mcp-server.js");
     const repoRoot = path.resolve(opts.repo);
     if (opts.http) {
       const handle = await startMcpHttpServer({
@@ -679,6 +708,9 @@ program
   .description("Show local index stats, active lessons, and checks")
   .option("-r, --repo <path>", "Repository path", ".")
   .action(async (opts) => {
+    const { loadConfig } = await import("../core/config.js");
+    const { ContextIndexDb } = await import("../core/index-db.js");
+    const { loadAllChecks } = await import("../engine/check-generator.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const db = new ContextIndexDb(repoRoot, config);
