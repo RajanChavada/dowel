@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import http from "node:http";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -455,10 +456,46 @@ export interface HttpMcpHandle {
   close: () => Promise<void>;
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+
+/**
+ * Resolves the request body, or `null` once it exceeds `limit` bytes. The remainder is drained
+ * unbuffered rather than the socket destroyed, so the client reads the 413 instead of a reset.
+ */
+function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer | null> {
+  return new Promise((resolve, reject) => {
+    if (Number(req.headers["content-length"]) > limit) {
+      req.resume();
+      resolve(null);
+      return;
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    const onData = (chunk: Buffer): void => {
+      size += chunk.length;
+      if (size > limit) {
+        req.off("data", onData);
+        req.off("end", onEnd);
+        req.resume();
+        resolve(null);
+        return;
+      }
+      chunks.push(chunk);
+    };
+    const onEnd = (): void => resolve(Buffer.concat(chunks));
+    req.on("data", onData);
+    req.on("end", onEnd);
+    req.once("error", reject);
+  });
+}
+
 /**
  * Lightweight zero-dependency MCP HTTP JSON-RPC 2.0 server (`POST /mcp`, `GET /health`).
  * Enables cloud assistants (such as xAI Grok Bot VMs) or remote Hermes profiles to query
  * coding history/enforcement reports and submit candidate lessons or live swarm notes.
+ * Every request needs the Bearer token. Requests carrying `Origin` (browsers) are refused, and a
+ * loopback bind also refuses any `Host` other than itself (DNS rebinding).
  */
 export async function startMcpHttpServer(options: {
   repoRoot: string;
@@ -466,40 +503,41 @@ export async function startMcpHttpServer(options: {
   host?: string;
   token?: string;
 }): Promise<HttpMcpHandle> {
+  const authToken = options.token || process.env.DOWEL_MCP_TOKEN;
+  if (!authToken) throw new Error("--http needs --token or DOWEL_MCP_TOKEN");
+  const expectedAuth = Buffer.from(`Bearer ${authToken}`);
   const absRoot = path.resolve(options.repoRoot);
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? 4318;
-  const authToken = options.token ?? process.env.DOWEL_MCP_TOKEN;
+  const loopback = LOOPBACK_HOSTS.has(host.toLowerCase());
+  let allowedHosts = new Set<string>();
   const tools = buildContextMcpTools(absRoot);
   const byName = new Map(tools.map((t) => [t.name, t]));
 
   const sendJson = (res: http.ServerResponse, status: number, payload: unknown): void => {
-    res.writeHead(status, {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    });
+    res.writeHead(status, { "Content-Type": "application/json" });
     res.end(JSON.stringify(payload));
   };
 
-  const server = http.createServer(async (req, res) => {
-    if (req.method === "OPTIONS") {
-      res.writeHead(204, {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Content-Type, Authorization",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      });
-      res.end();
+  const isAuthorized = (header: string | undefined): boolean => {
+    const given = Buffer.from(header ?? "");
+    return given.length === expectedAuth.length && crypto.timingSafeEqual(given, expectedAuth);
+  };
+
+  const handleRequest = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+    if (req.headers.origin !== undefined) {
+      sendJson(res, 403, { error: "Forbidden: requests with an Origin header are not accepted" });
       return;
     }
 
-    if (authToken) {
-      const header = req.headers.authorization ?? "";
-      if (header !== `Bearer ${authToken}`) {
-        sendJson(res, 401, { error: "Unauthorized: invalid or missing Bearer token" });
-        return;
-      }
+    if (loopback && !allowedHosts.has((req.headers.host ?? "").toLowerCase())) {
+      sendJson(res, 403, { error: "Forbidden: Host header does not match this loopback server" });
+      return;
+    }
+
+    if (!isAuthorized(req.headers.authorization)) {
+      sendJson(res, 401, { error: "Unauthorized: invalid or missing Bearer token" });
+      return;
     }
 
     if (req.method === "GET" && req.url === "/health") {
@@ -515,11 +553,14 @@ export async function startMcpHttpServer(options: {
     }
 
     if (req.method === "POST" && (req.url === "/mcp" || req.url === "/")) {
-      const chunks: Buffer[] = [];
-      for await (const c of req) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+      const raw = await readBody(req, MAX_BODY_BYTES);
+      if (!raw) {
+        sendJson(res, 413, { error: "Payload too large: request body exceeds 1 MiB" });
+        return;
+      }
       let body: { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
       try {
-        body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        body = JSON.parse(raw.toString("utf8"));
       } catch {
         sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
         return;
@@ -586,6 +627,11 @@ export async function startMcpHttpServer(options: {
     }
 
     sendJson(res, 404, { error: "Not found. Use GET /health or POST /mcp." });
+  };
+
+  // A client that drops mid-body rejects the read; close that one connection instead of the bridge.
+  const server = http.createServer((req, res) => {
+    handleRequest(req, res).catch(() => res.destroy());
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -594,6 +640,7 @@ export async function startMcpHttpServer(options: {
   });
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : port;
+  allowedHosts = new Set(["127.0.0.1", "localhost", "[::1]"].map((h) => `${h}:${actualPort}`));
   const url = `http://${host}:${actualPort}/mcp`;
 
   return {
