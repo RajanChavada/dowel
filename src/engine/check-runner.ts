@@ -2,9 +2,22 @@ import fs from "node:fs";
 import path from "node:path";
 import picomatch from "picomatch";
 import type ts from "typescript";
-import { CheckViolation, DeclarativeCheck } from "../core/schemas.js";
+import { CheckRuleSpec, CheckViolation, DeclarativeCheck } from "../core/schemas.js";
 import { requireTypeScript } from "../core/typescript.js";
 import { loadAllChecks } from "./check-generator.js";
+
+type TypeScript = typeof import("typescript");
+type AstRule = Extract<CheckRuleSpec, { type: "ast_forbid_call" | "ast_forbid_import" | "ast_forbid_instanceof" | "ast_forbid_node" }>;
+
+/** The rule types that parse code, so need typescript. */
+const AST_RULE_TYPES: ReadonlySet<string> = new Set<AstRule["type"]>([
+  "ast_forbid_call",
+  "ast_forbid_import",
+  "ast_forbid_instanceof",
+  "ast_forbid_node",
+]);
+
+const isAstRule = (rule: CheckRuleSpec): rule is AstRule => AST_RULE_TYPES.has(rule.type);
 
 function walkFiles(dir: string, repoRoot: string, out: string[]): void {
   if (!fs.existsSync(dir)) return;
@@ -30,14 +43,13 @@ function getLineNumber(content: string, offset: number): number {
 }
 
 function runAstForbidCall(
+  ts: TypeScript,
   check: DeclarativeCheck,
-  repoRoot: string,
   relFile: string,
   content: string,
   callee: string,
   insideFunctionMatching?: string,
 ): CheckViolation[] {
-  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const fnRe = insideFunctionMatching ? new RegExp(insideFunctionMatching) : null;
@@ -79,13 +91,12 @@ function runAstForbidCall(
 }
 
 function runAstForbidImport(
+  ts: TypeScript,
   check: DeclarativeCheck,
-  repoRoot: string,
   relFile: string,
   content: string,
   modulePattern: string,
 ): CheckViolation[] {
-  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const re = new RegExp(modulePattern);
@@ -115,13 +126,12 @@ function runAstForbidImport(
 }
 
 function runAstForbidInstanceof(
+  ts: TypeScript,
   check: DeclarativeCheck,
-  repoRoot: string,
   relFile: string,
   content: string,
   classPattern: string,
 ): CheckViolation[] {
-  const ts = requireTypeScript(repoRoot);
   const violations: CheckViolation[] = [];
   const sf = ts.createSourceFile(relFile, content, ts.ScriptTarget.Latest, true);
   const re = new RegExp(classPattern);
@@ -154,14 +164,13 @@ function runAstForbidInstanceof(
 }
 
 function runAstForbidNode(
+  ts: TypeScript,
   check: DeclarativeCheck,
-  repoRoot: string,
   relFile: string,
   content: string,
   kind: string,
   textPattern: string,
 ): CheckViolation[] {
-  const ts = requireTypeScript(repoRoot);
   const targetKind = (ts.SyntaxKind as unknown as Record<string, ts.SyntaxKind | undefined>)[kind];
   if (typeof targetKind !== "number") {
     throw new Error(`Check ${check.id}: unknown ts.SyntaxKind "${kind}"`);
@@ -231,13 +240,24 @@ function runPairedTestRequire(
   ];
 }
 
-/** Why typescript cannot load for `repoRoot`, or null when it can. */
-function typescriptUnavailable(repoRoot: string): string | null {
+function loadTypeScript(repoRoot: string): TypeScript | Error {
   try {
-    requireTypeScript(repoRoot);
-    return null;
+    return requireTypeScript(repoRoot);
   } catch (err) {
-    return err instanceof Error ? err.message : String(err);
+    return err instanceof Error ? err : new Error(String(err));
+  }
+}
+
+function runAstRule(ts: TypeScript, check: DeclarativeCheck, rule: AstRule, relFile: string, content: string): CheckViolation[] {
+  switch (rule.type) {
+    case "ast_forbid_call":
+      return runAstForbidCall(ts, check, relFile, content, rule.callee, rule.insideFunctionMatching);
+    case "ast_forbid_import":
+      return runAstForbidImport(ts, check, relFile, content, rule.modulePattern);
+    case "ast_forbid_instanceof":
+      return runAstForbidInstanceof(ts, check, relFile, content, rule.classPattern);
+    case "ast_forbid_node":
+      return runAstForbidNode(ts, check, relFile, content, rule.kind, rule.textPattern);
   }
 }
 
@@ -262,75 +282,49 @@ export function evaluateChecksOnFiles(
   }
 
   const violations: CheckViolation[] = [];
-  // probed once, at the first in-scope AST rule, so a run that parses no code never loads typescript
-  let unavailable: string | null | undefined;
+  const read = (relFile: string): string => fs.readFileSync(path.join(repoRoot, relFile), "utf8");
+  // loaded once, at the first AST rule with a file in scope, so a run that parses no code never loads typescript
+  let typescript: TypeScript | Error | undefined;
 
   for (const check of checks) {
     const matchScope = picomatch(check.scope, { dot: true });
     const matchExclude = check.exclude.length > 0 ? picomatch(check.exclude, { dot: true }) : () => false;
+    const inScope = files.filter((f) => matchScope(f) && !matchExclude(f));
+    if (inScope.length === 0) continue;
+    const rule = check.rule;
 
-    for (const relFile of files) {
-      if (!matchScope(relFile) || matchExclude(relFile)) continue;
-      if (onSkip && check.rule.type.startsWith("ast_")) {
-        if (unavailable === undefined) unavailable = typescriptUnavailable(repoRoot);
-        if (unavailable) {
-          onSkip(check.id, unavailable);
-          break;
-        }
+    if (isAstRule(rule)) {
+      const ts = (typescript ??= loadTypeScript(repoRoot));
+      if (ts instanceof Error) {
+        if (!onSkip) throw ts;
+        onSkip(check.id, ts.message);
+        continue;
       }
-      const fullPath = path.join(repoRoot, relFile);
-      const content = fs.readFileSync(fullPath, "utf8");
+      for (const relFile of inScope) violations.push(...runAstRule(ts, check, rule, relFile, read(relFile)));
+      continue;
+    }
 
-      switch (check.rule.type) {
-        case "regex_forbid": {
-          const flags = check.rule.flags.includes("g") ? check.rule.flags : `${check.rule.flags}g`;
-          const re = new RegExp(check.rule.pattern, flags);
-          let m: RegExpExecArray | null;
-          while ((m = re.exec(content)) !== null) {
-            violations.push({
-              checkId: check.id,
-              lessonId: check.lessonId,
-              file: relFile,
-              line: getLineNumber(content, m.index),
-              severity: check.severity,
-              message: check.rule.message,
-              fixHint: check.rule.fixHint,
-              sourceRef: check.sourceRef,
-            });
-            if (m[0].length === 0) re.lastIndex++;
-          }
-          break;
-        }
-        case "ast_forbid_call": {
-          violations.push(
-            ...runAstForbidCall(check, repoRoot, relFile, content, check.rule.callee, check.rule.insideFunctionMatching),
-          );
-          break;
-        }
-        case "ast_forbid_import": {
-          violations.push(...runAstForbidImport(check, repoRoot, relFile, content, check.rule.modulePattern));
-          break;
-        }
-        case "ast_forbid_instanceof": {
-          violations.push(...runAstForbidInstanceof(check, repoRoot, relFile, content, check.rule.classPattern));
-          break;
-        }
-        case "ast_forbid_node": {
-          violations.push(...runAstForbidNode(check, repoRoot, relFile, content, check.rule.kind, check.rule.textPattern));
-          break;
-        }
-        case "paired_test_require": {
-          violations.push(
-            ...runPairedTestRequire(
-              check,
-              repoRoot,
-              relFile,
-              check.rule.testFileSuffix,
-              check.rule.requiredPatternInTest,
-            ),
-          );
-          break;
-        }
+    for (const relFile of inScope) {
+      if (rule.type === "paired_test_require") {
+        violations.push(...runPairedTestRequire(check, repoRoot, relFile, rule.testFileSuffix, rule.requiredPatternInTest));
+        continue;
+      }
+      const content = read(relFile);
+      const flags = rule.flags.includes("g") ? rule.flags : `${rule.flags}g`;
+      const re = new RegExp(rule.pattern, flags);
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(content)) !== null) {
+        violations.push({
+          checkId: check.id,
+          lessonId: check.lessonId,
+          file: relFile,
+          line: getLineNumber(content, m.index),
+          severity: check.severity,
+          message: rule.message,
+          fixHint: rule.fixHint,
+          sourceRef: check.sourceRef,
+        });
+        if (m[0].length === 0) re.lastIndex++;
       }
     }
   }

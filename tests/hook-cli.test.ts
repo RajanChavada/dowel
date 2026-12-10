@@ -78,7 +78,7 @@ describe("dowel hook through the built CLI", () => {
     const entries = fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(entries.map((e) => e.phase)).toEqual(["start", "end"]);
     expect(entries[1]).toMatchObject({ event: "pre-tool", exitCode: 0 });
-    expect(lines[0]).toBe(`[dowel] hook skipped after an internal error: ${entries[1].skipped}`);
+    expect(lines[0]).toBe(`[dowel] ${entries[1].skipped}`);
   });
 
   it("still blocks a violating Edit with exit 2, and a garbage payload exits 0", () => {
@@ -128,7 +128,7 @@ describe("dowel hook through the built CLI", () => {
     expect(out).toEqual({ regex: ["no-todo"], afterRegex: false, ast: ["no-console"], afterAst: true });
   });
 
-  it("with no typescript anywhere, regex rules still block and an AST rule is reported, never passed silently", () => {
+  it("with no typescript anywhere, regex rules still block and an AST rule is reported as not run, never passed silently", () => {
     // An install whose dist cannot reach a typescript, as in a bundle that keeps typescript external.
     const install = tmpDir("ctx-no-ts-install-");
     fs.cpSync(path.join(root, "dist"), path.join(install, "dist"), { recursive: true });
@@ -145,9 +145,13 @@ describe("dowel hook through the built CLI", () => {
     expect(regexDenied.status).toBe(2);
     expect(regexDenied.stderr).toContain("DENIED [no-todo] src/a.ts:1");
 
-    const astHook = run(cli, ["hook", "post-tool"], astRepo, editPayload(astRepo, "src/a.ts"));
+    const log = path.join(astRepo, "hook.jsonl");
+    const astHook = run(cli, ["hook", "post-tool"], astRepo, editPayload(astRepo, "src/a.ts"), { CTX_HOOK_LOG: log });
+    const skipped = `no-console not run: typescript is not installed in ${astRepo} or alongside dowel`;
     expect(astHook.status).toBe(0);
-    expect(stderrLines(astHook.stderr)).toEqual([`[dowel] hook skipped after an internal error: typescript is not installed in ${astRepo} or alongside dowel`]);
+    expect(stderrLines(astHook.stderr)).toEqual([`[dowel] ${skipped}`]);
+    const end = JSON.parse(fs.readFileSync(log, "utf8").trim().split("\n").at(-1)!);
+    expect(end).toMatchObject({ event: "post-tool", phase: "end", exitCode: 0, skipped });
 
     const ciCheck = run(cli, ["check", "--repo", astRepo], astRepo);
     expect(ciCheck.status).toBe(1);

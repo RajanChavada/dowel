@@ -26,38 +26,57 @@ interface RosterEntry {
 
 const ROSTER_DIR = "roster.d";
 
+/** `roster.json` as dowel writes it: a snapshot of `roster.d/` for readers of the file, never read back. */
+interface DerivedRoster extends SwarmRoster {
+  _derived: true;
+}
+
+const isRosterEntry = (e: unknown): e is RosterEntry => {
+  const entry = e as Partial<RosterEntry> | null;
+  return (
+    typeof entry?.agent === "string" &&
+    typeof entry.joinedAt === "string" &&
+    Array.isArray(entry.owns) &&
+    entry.owns.every((p) => typeof p === "string")
+  );
+};
+
 /**
  * The roster at `rosterPath`: every `roster.d/` entry over a hand-written or legacy `roster.json`.
- * An agent listed in both keeps its `roster.d` entry.
+ * An agent listed in both keeps its `roster.d` entry. A `roster.json` dowel derived is ignored,
+ * so removing an entry file removes that agent.
  */
 export function readRoster(rosterPath: string): SwarmRoster {
-  const agents: SwarmRoster["agents"] = {};
-  const legacy = readJson(rosterPath) as Partial<SwarmRoster> | null;
-  for (const [agent, entry] of Object.entries(legacy?.agents ?? {})) {
-    if (Array.isArray(entry?.owns)) agents[agent] = { owns: entry.owns };
+  // no prototype: an agent named "__proto__" or "constructor" is an ordinary key
+  const agents: SwarmRoster["agents"] = Object.create(null);
+  const file = readJson(rosterPath) as Partial<DerivedRoster> | null;
+  if (!file?._derived) {
+    for (const [agent, entry] of Object.entries(file?.agents ?? {})) {
+      if (Array.isArray(entry?.owns)) agents[agent] = { owns: entry.owns };
+    }
   }
   const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
   const entries = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
     .filter((name) => name.endsWith(".json"))
-    .map((name) => readJson(path.join(dir, name)) as Partial<RosterEntry> | null)
-    .filter((e): e is RosterEntry => typeof e?.agent === "string" && Array.isArray(e.owns))
-    .sort((a, b) => String(a.joinedAt).localeCompare(String(b.joinedAt)) || a.agent.localeCompare(b.agent));
+    .map((name) => readJson(path.join(dir, name)))
+    .filter(isRosterEntry)
+    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.agent.localeCompare(b.agent));
   for (const e of entries) agents[e.agent] = { owns: e.owns };
   return { agents };
 }
 
-/** Adds `agent` by writing only its own entry, then refreshes `roster.json` for readers of the file itself. */
+/**
+ * Adds `agent` by writing only its own entry. A missing or derived `roster.json` is then replaced by a fresh
+ * snapshot, which a racing join can leave one agent behind; a hand-written one is left as written.
+ */
 export function joinRoster(rosterPath: string, agent: string, owns: string[]): void {
   const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
   fs.mkdirSync(dir, { recursive: true });
   const entry: RosterEntry = { agent, owns, joinedAt: new Date().toISOString() };
   writeFileAtomic(path.join(dir, rosterEntryFile(agent)), JSON.stringify(entry, null, 2) + "\n");
-  // A racing join can rename an older view over this one, so rewrite until the file holds every entry.
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const roster = readRoster(rosterPath);
-    if (JSON.stringify(readJson(rosterPath)) === JSON.stringify(roster)) break;
-    writeFileAtomic(rosterPath, JSON.stringify(roster, null, 2) + "\n");
-  }
+  if (fs.existsSync(rosterPath) && (readJson(rosterPath) as Partial<DerivedRoster> | null)?._derived !== true) return;
+  const snapshot: DerivedRoster = { ...readRoster(rosterPath), _derived: true };
+  writeFileAtomic(rosterPath, JSON.stringify(snapshot, null, 2) + "\n");
 }
 
 /** A name that stays inside `roster.d/`; the hash of the exact agent keeps distinct agents apart, even on case-insensitive disks. */
@@ -99,13 +118,11 @@ export interface RoutedSeamError extends SeamError {
   snippets: SeamSnippet[];
 }
 
-const posixRel = (p: string): string => p.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-
 /** `owned` covers itself and what sits under it as a path segment: `src/api` owns `src/api/x.ts`, not `src/api-client.ts`. */
 function ownsPath(owned: string, file: string): boolean {
-  const dir = posixRel(owned).replace(/\/+$/, "");
+  const dir = relPath(owned).replace(/\/+$/, "");
   if (dir === "" || dir === ".") return true;
-  const rel = posixRel(file);
+  const rel = relPath(file);
   return rel === dir || rel.startsWith(dir + "/");
 }
 
@@ -129,7 +146,7 @@ function relPath(raw: string, root?: string): string {
     if (file.startsWith(realRoot + path.sep)) file = path.relative(realRoot, file);
     else if (file.startsWith(root + path.sep)) file = path.relative(root, file);
   }
-  return file.replace(/\\/g, "/").replace(/^\.\//, "");
+  return file.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
 }
 
 function isRepoPythonFrame(file: string): boolean {
@@ -433,7 +450,7 @@ export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster
  * Inspects a TypeScript source file via Compiler API and returns exported class names
  * (e.g., custom Error classes like `RefundConflictError` or `SchemaValidationError`).
  */
-export function extractExportedClassNames(filePath: string, source: string, fromDir?: string): string[] {
+export function extractExportedClassNames(filePath: string, source: string, fromDir: string): string[] {
   const ts = requireTypeScript(fromDir);
   const sf = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true);
   const names: string[] = [];
@@ -531,6 +548,8 @@ export function findMissingBarrelExports(options: {
 /**
  * Runs once per agent and swarm run, at the agent's first finish: publish, wait for the others,
  * typecheck + optional extra checks + barrel export check on the shadow merge, return this agent's errors.
+ * A barrel check that cannot run (no typescript to parse with) is reported in `barrelSkipped`, never thrown,
+ * so the compiler's errors still reach the agent.
  */
 export async function seamRepairRound(opts: {
   ws: string;
@@ -540,7 +559,7 @@ export async function seamRepairRound(opts: {
   extraCommands?: string[];
   barrelFile?: string;
   waitSeconds: number;
-}): Promise<{ checked: boolean; errors: RoutedSeamError[] }> {
+}): Promise<{ checked: boolean; errors: RoutedSeamError[]; barrelSkipped?: string }> {
   const { ws, rosterPath, agent, command } = opts;
   const roster = readRoster(rosterPath);
   const seamDir = path.join(path.dirname(rosterPath), "seam");
@@ -574,16 +593,13 @@ export async function seamRepairRound(opts: {
     }
 
     // 2. Public barrel completeness check (catches newly added Error classes omitted from src/index.ts)
+    let barrelSkipped: string | undefined;
     if (opts.barrelFile) {
-      routed.push(
-        ...findMissingBarrelExports({
-          shadowDir: shadow,
-          baseWs: ws,
-          barrelFile: opts.barrelFile,
-          roster,
-          agent,
-        }),
-      );
+      try {
+        routed.push(...findMissingBarrelExports({ shadowDir: shadow, baseWs: ws, barrelFile: opts.barrelFile, roster, agent }));
+      } catch (err) {
+        barrelSkipped = err instanceof Error ? err.message : String(err);
+      }
     }
 
     // 3. Optional extra shadow-merge commands (e.g., fast existing baseline tests) if typecheck passed
@@ -613,7 +629,7 @@ export async function seamRepairRound(opts: {
       }
     }
 
-    return { checked: true, errors: routed };
+    return { checked: true, errors: routed, ...(barrelSkipped !== undefined && { barrelSkipped }) };
   } finally {
     fs.rmSync(shadow, { recursive: true, force: true });
   }

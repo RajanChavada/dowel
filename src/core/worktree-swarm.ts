@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { getContextDir } from "./config.js";
+import { CONTEXT_DIR_NAME, getContextDir } from "./config.js";
 import { joinRoster } from "./seam.js";
 
 export interface ActiveSwarmBinding {
@@ -82,7 +82,7 @@ export function discoverGitWorktrees(repoRoot: string): GitWorktreeEntry[] {
  * - Worktree-free mode (`sharedStateDir`): stores shared state in any user-chosen shared folder so tools
  *   not using `git worktree` (e.g., separate clones, SwarmPane, Glassmux, Orca, Graft) work identically.
  * Writes `.context/swarm.active.json` so `ctx note` and `ctx hook` work automatically with zero env vars,
- * and lists it in the repo's `info/exclude` so it never shows up as a change to commit.
+ * and ignores it in the repo's `info/exclude` so it never shows up as a change to commit.
  */
 export function joinWorktreeSwarm(options: {
   repoRoot: string;
@@ -119,32 +119,30 @@ export function joinWorktreeSwarm(options: {
   const bindingPath = getSwarmBindingPath(absRoot);
   fs.mkdirSync(path.dirname(bindingPath), { recursive: true });
   fs.writeFileSync(bindingPath, JSON.stringify(binding, null, 2) + "\n", "utf8");
-  excludeFromGit(absRoot, bindingPath);
+  excludeFromGit(absRoot);
   return binding;
 }
 
-/** Lists `file` once in the repo's `info/exclude` (shared by all its worktrees). Does nothing outside git. */
-function excludeFromGit(repoRoot: string, file: string): void {
-  let top: string;
+/** Every binding file at any depth, as one pattern, so no folder name is ever read as a glob. */
+const BINDING_EXCLUDE = `**/${CONTEXT_DIR_NAME}/${BINDING_FILENAME}`;
+
+/** Lists the binding files once in the repo's `info/exclude` (shared by all its worktrees). Does nothing outside git. */
+function excludeFromGit(repoRoot: string): void {
   let exclude: string;
   try {
-    [top, exclude] = execFileSync("git", ["rev-parse", "--show-toplevel", "--git-path", "info/exclude"], {
+    exclude = execFileSync("git", ["rev-parse", "--git-path", "info/exclude"], {
       cwd: repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-    })
-      .trim()
-      .split(/\r?\n/);
+    }).trim();
   } catch {
     return;
   }
-  const rel = path.relative(top, fs.realpathSync(file)).split(path.sep).join("/");
-  if (!rel || rel.startsWith("../")) return;
   const excludePath = path.resolve(fs.realpathSync(repoRoot), exclude);
   const current = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, "utf8") : "";
-  if (current.split(/\r?\n/).some((line) => line.trim() === rel)) return;
+  if (current.split(/\r?\n/).includes(BINDING_EXCLUDE)) return;
   fs.mkdirSync(path.dirname(excludePath), { recursive: true });
-  fs.appendFileSync(excludePath, `${current && !current.endsWith("\n") ? "\n" : ""}${rel}\n`, "utf8");
+  fs.appendFileSync(excludePath, `${current && !current.endsWith("\n") ? "\n" : ""}${BINDING_EXCLUDE}\n`, "utf8");
 }
 
 export function loadActiveSwarmBinding(repoRoot: string): ActiveSwarmBinding | null {

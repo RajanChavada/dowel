@@ -1,22 +1,33 @@
 # dowel
 
-**Enforced coordination and guardrails for parallel coding agents.**
+**Blocks the edits that break your repo's rules, and proves parallel agents' work compiles together before they say done.**
 
 [![Node >= 22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests: 132 passing](https://img.shields.io/badge/tests-132%20passing-brightgreen)](tests/)
+[![Tests: 166 passing](https://img.shields.io/badge/tests-166%20passing-brightgreen)](tests/)
 [![MCP: stdio + HTTP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-purple)](#agent--assistant-integrations)
 
-Like a wooden dowel pin joining two boards, **`dowel`** keeps parallel coding agents aligned at the seams before they merge—and enforces repo rules deterministically instead of hoping agents read prose.
+Like a wooden dowel pin joining two boards, **`dowel`** holds parallel coding agents together at the seams before they merge. It enforces repo rules deterministically instead of hoping agents read prose.
 
-- **Zero always-on prompt bloat** — nothing is injected until a peer changes an interface.
-- **Zero middleware or vector DBs** — plain Markdown, YAML, JSONL, and local SQLite visible in `git diff`.
-- **Works across your stack** — Claude Code (native plugin + hooks), Codex CLI, Cursor, Nous Hermes, and cloud Grok Bot over MCP.
+- **Enforced, not suggested.** Zero-LLM AST, regex, and paired-test rules deny a violating edit in the hook (exit 2), block shell workarounds of an open denial, and fail the CI gate.
+- **Proof before merge.** At `Stop`, each agent's owned files are merged with its peers' work in a scratch copy and typechecked. The agent gets back only the errors in its own files, once.
+- **Zero tokens on a pass.** Nothing is injected until a rule fails or a peer changes an interface. Everything is plain Markdown, YAML, JSONL, and local SQLite visible in `git diff`.
+
+In Claude Code, the self-contained plugin needs no npm install:
+
+```text
+/plugin marketplace add RajanChavada/dowel
+/plugin install dowel@dowel
+```
+
+Or install the CLI and wire a repo:
 
 ```bash
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz
-dowel init --ci                            # wires hooks, MCP config, .context/, and GitHub CI gate
+npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.3/rajanc-dowel-0.1.3.tgz
+dowel init --ci   # .context/, Claude Code hooks, MCP config, and the GitHub CI gate
 ```
+
+**What v0.1.3 enforces:** Claude Code blocks edits and holds `Stop`, through the plugin or `dowel init`. Codex CLI, Cursor, and GitHub Copilot get the MCP tools and the CI gate, but their hooks are not wired yet, so nothing blocks inside those hosts before CI. Multi-host hook normalization ships in v0.2.0.
 
 ### 30-Second Demo
 
@@ -48,7 +59,7 @@ Running multiple coding agents in parallel fails in four predictable ways:
         │         (zero-idle-cost blackboard, collapsed per author)
         ▼
   ┌───────────────────────────────────────────────────────────────────────────────┐
-  │  Stop & PreToolUse Guardrails (Zero LLM tokens on pass)                       │
+  │  Claude Code hooks + CI gate (Zero LLM tokens on pass)                        │
   │   1. Shadow-Merge Seam Check   → tsc / mypy / pyright / barrel / smoke tests  │
   │   2. Deterministic Repo Checks → AST / regex / paired-test rules + CI gate    │
   │   3. Denial Memory             → hint-free blocks + Bash workaround blocking  │
@@ -58,17 +69,18 @@ Running multiple coding agents in parallel fails in four predictable ways:
         ▼
   Git-diffable .context/ + Local SQLite FTS5 + Shared Team Store (Git / S3)
         │
-        └─► 7-tool MCP Bridge (stdio for Claude/Codex/Cursor/Hermes · HTTP for Grok Bot)
+        └─► 7-tool MCP Bridge (stdio for Claude/Codex/Cursor/Copilot/Hermes · HTTP for Grok Bot)
 ```
 
 ### Core Capabilities
 
-1. **Zero-Idle-Cost Swarm Blackboard (`dowel note`)** — Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
-2. **Shadow-Merge Seam Verification** — At `Stop`, `dowel` waits for peers' first pass, shadow-merges owned files, runs your typechecker/compiler (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) plus public barrel and optional smoke checks, and routes *only* errors in that agent's owned files (with peer snippets) back for one bounded repair round. Clean merges spend **`$0` tokens**.
+1. **Shadow-Merge Seam Verification** — At `Stop`, `dowel` waits for peers' first pass, shadow-merges owned files, runs your typechecker/compiler (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) plus public barrel and optional smoke checks, and routes *only* errors in that agent's owned files (with peer snippets) back for one bounded repair round. Clean merges spend **`$0` tokens**.
+2. **Deterministic Rules, Enforced in Hooks and CI** — Zero-LLM AST, regex, and paired-test rules in `.context/checks/` deny a violating edit in `PostToolUse`, hold `Stop` until they pass, and fail `dowel check` in CI. AST rules use the project's own `typescript`. A hook that cannot load it still enforces every other rule and reports the AST rules it did not run (`[dowel] <rule> not run: <reason>`); `dowel check` fails instead of skipping.
 3. **Denial Memory & Hint-Free Enforcement** — Hook denials print `DENIED [ruleId] file:line — message` with **no `Fix:` hint or alternative tool suggestion** (research shows hint lines raise agent bypass rates from `3–30%` to `46–100%`). Open denials live in an append-only `denials.jsonl` ledger (shared across swarm agents), label repeats as `REPEAT DENIAL (attempt N, ...)`, block Bash shell workarounds (`>`, `>>`, `tee`, `sed -i`, `perl -i`, `cp`/`mv`, inline scripts) in `PreToolUse`, and auto-resolve once the rule passes.
 4. **Baton Test-Count Regression Guard (`dowel guard`)** — Re-runs a pinned test command at `Stop` and rejects turns where passing tests drop or skipped tests increase.
-5. **Deterministic Rules & Verbatim Memory** — Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and zero-LLM AST/regex checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
-6. **Assistant MCP Bridge (`dowel mcp`)** — Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via Bearer-auth `--http`) without polluting coding prompts.
+5. **Zero-Idle-Cost Swarm Blackboard (`dowel note`)** — Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
+6. **Verbatim Memory** — Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and candidate checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
+7. **Assistant MCP Bridge (`dowel mcp`)** — Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to coding hosts and personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via token-authenticated `--http`) without polluting coding prompts.
 
 ---
 
@@ -129,9 +141,18 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 
 ### 1. Install
 
+For Claude Code only, the plugin is enough. It runs its own bundled CLI with the `node` (22.5 or later) on your `PATH`:
+
+```text
+/plugin marketplace add RajanChavada/dowel
+/plugin install dowel@dowel
+```
+
+For the CLI (CI gate, swarms, other hosts):
+
 ```bash
 # From the GitHub release (npm install -g @rajanc/dowel works once npm finishes its review):
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz
+npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.3/rajanc-dowel-0.1.3.tgz
 
 # Or from source:
 git clone https://github.com/RajanChavada/dowel.git && cd dowel
@@ -143,8 +164,10 @@ npm install && npm run build && npm link
 ### 2. Initialize a Repository
 
 ```bash
-dowel init --ci      # scaffolds .context/, wires Claude/Codex/Cursor hooks & MCP, adds CI gate
+dowel init --ci      # scaffolds .context/, wires Claude Code hooks, MCP config for Claude Code and Cursor, adds CI gate
 ```
+
+Use the plugin or `dowel init`'s Claude Code hooks in a repo, not both: each wires the same hooks, so every hook would run twice.
 
 Teammates joining a repo that already has `.context/config.yaml` only need:
 
@@ -179,13 +202,23 @@ dowel swarm status
 
 ## Agent & Assistant Integrations
 
-| Tool | Setup |
-| :--- | :--- |
-| **Claude Code** | Ships as a native plugin (`.claude-plugin/plugin.json`, `hooks/hooks.json`, `skills/dowel-swarm/`, `commands/dowel-team.md`) or wire per-repo via `dowel init`. |
-| **Codex CLI** | `codex mcp add dowel -- dowel mcp --repo .` and capture sessions with `dowel capture --agent codex`. |
-| **Cursor** | Configured via `dowel init`; capture transcripts with `dowel capture --agent cursor`. |
-| **Nous Hermes** | `hermes mcp add dowel --command dowel --args mcp -r /path/to/repo` |
-| **xAI Grok Bot / Remote** | Run the zero-dependency Bearer-auth HTTP JSON-RPC bridge:<br>`DOWEL_MCP_TOKEN=your-secret dowel mcp --repo . --http 4318` |
+| Tool | What works in v0.1.3 | Setup |
+| :--- | :--- | :--- |
+| **Claude Code** | Hooks deny violating edits and shell workarounds and hold an unfinished `Stop`; MCP tools. | Plugin: `/plugin marketplace add RajanChavada/dowel`, then `/plugin install dowel@dowel`. The marketplace file `.claude-plugin/marketplace.json` points at `plugin/`: manifest `plugin/.claude-plugin/plugin.json`, hooks `plugin/hooks/hooks.json`, bundled CLI `plugin/dist/cli.mjs`, skill `plugin/skills/dowel-swarm/`, command `plugin/commands/dowel-team.md`. Or per repo: `dowel init`. |
+| **Codex CLI** | MCP tools and the CI gate; transcript capture. | `codex mcp add dowel -- dowel mcp --repo .`, and `dowel capture --agent codex`. |
+| **Cursor** | MCP tools and the CI gate; transcript capture. | `dowel init` writes `.cursor/mcp.json`; `dowel capture --agent cursor`. |
+| **GitHub Copilot** | MCP tools and the CI gate. | Add `dowel mcp --repo .` as a stdio MCP server in Copilot's MCP settings. |
+| **Nous Hermes** | MCP tools. | `hermes mcp add dowel --command dowel --args mcp -r /path/to/repo` |
+| **xAI Grok Bot / Remote** | MCP tools over HTTP. | `DOWEL_MCP_TOKEN=your-secret dowel mcp --repo . --http 4318` (see below). |
+
+Codex CLI, Cursor, and Copilot hooks are not wired in v0.1.3, so an edit in those hosts is not blocked as it happens. The CI gate (`dowel init --ci` writes `.github/workflows/dowel-gate.yml`) runs the same rules before merge. Multi-host hook normalization ships in v0.2.0.
+
+### HTTP bridge (`dowel mcp --http`)
+
+- It will not start without a token: pass `--token <bearer>` or set `DOWEL_MCP_TOKEN`. Every request, `/health` included, needs `Authorization: Bearer <token>`.
+- It rejects cross-origin requests: any request with an `Origin` header (a browser) gets `403`.
+- A request that arrives over loopback must name a loopback `Host` (`127.0.0.1`, `localhost` or `[::1]`) with the bound port, or it gets `403`. This blocks DNS rebinding whatever `--host` you bind.
+- It binds `127.0.0.1` unless you pass `--host`, and answers a body over 1 MiB with `413`.
 
 ### Exposed MCP Tools (`7` total)
 
@@ -229,7 +262,7 @@ storage:
 
 | Category | Command | Description |
 | :--- | :--- | :--- |
-| **Setup** | `dowel init [--ci]` | Scaffold `.context/`, wire agent hooks & MCP, build SQLite index, optional CI workflow. |
+| **Setup** | `dowel init [--ci]` | Scaffold `.context/`, wire Claude Code hooks and MCP config (Claude Code, Cursor), build SQLite index, optional CI workflow. |
 | | `dowel join` | Zero-config setup for teammates cloning a `dowel`-enabled repo. |
 | | `dowel status` | Show local index stats, active lessons, and deterministic checks. |
 | **Swarms** | `dowel swarm spawn <agent>` | Create a disk-light git worktree (symlinked `node_modules`/`.venv`) and join the swarm. |
@@ -243,7 +276,7 @@ storage:
 | | `dowel history [query]` | Query Warm episodic history (`--depth index \| timeline \| detail`). |
 | | `dowel sync` | Sync locally-redacted Warm summaries with `git_repo` or `s3` team store. |
 | | `dowel team [--markdown \| --html]` | Render team summary of enforced checks, lessons, expiry, and scorecard. |
-| **MCP Bridge** | `dowel mcp [--http <port>]` | Run the 7-tool MCP server (`stdio` default, or Bearer-auth HTTP JSON-RPC). |
+| **MCP Bridge** | `dowel mcp [--http <port> --token <bearer>]` | Run the 7-tool MCP server (`stdio` default, or HTTP JSON-RPC that requires `--token` or `DOWEL_MCP_TOKEN`). |
 | **Evaluation** | `dowel backtest` / `replay` / `oracle` | Stage A commit backtesting and Stage B held-out PR replay harnesses. |
 
 ---

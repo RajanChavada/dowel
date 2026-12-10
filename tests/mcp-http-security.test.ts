@@ -3,7 +3,7 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ContextConfigSchema, saveConfig } from "../src/core/config.js";
 import { joinWorktreeSwarm } from "../src/core/worktree-swarm.js";
 import { HttpMcpHandle, startMcpHttpServer } from "../src/runtime/mcp-server.js";
@@ -20,11 +20,18 @@ interface RawResponse {
 
 function rawRequest(
   port: number,
-  opts: { method?: string; path?: string; headers?: Record<string, string>; chunks?: Buffer[] },
+  opts: { host?: string; method?: string; path?: string; headers?: Record<string, string>; setHost?: boolean; chunks?: Buffer[] },
 ): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const req = http.request(
-      { host: "127.0.0.1", port, method: opts.method ?? "GET", path: opts.path ?? "/health", headers: opts.headers },
+      {
+        host: opts.host ?? "127.0.0.1",
+        port,
+        method: opts.method ?? "GET",
+        path: opts.path ?? "/health",
+        headers: opts.headers,
+        setHost: opts.setHost ?? true,
+      },
       (res) => {
         let body = "";
         res.setEncoding("utf8");
@@ -62,6 +69,7 @@ describe("MCP HTTP bridge lockdown", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await handle?.close();
     handle = undefined;
     process.env = { ...savedEnv };
@@ -124,6 +132,33 @@ describe("MCP HTTP bridge lockdown", () => {
     expect(await status(`evil.example:${handle.port}`)).toBe(403);
     expect(await status(`127.0.0.1:${handle.port + 1}`)).toBe(403);
     expect(await status("127.0.0.1")).toBe(403);
+    expect((await rawRequest(handle.port, { headers: { Authorization: AUTH }, setHost: false })).status).toBe(403);
+  });
+
+  it("enforces the loopback Host by the socket the request arrived on, whatever --host spelled", async () => {
+    handle = await startMcpHttpServer({ repoRoot: repo, port: 0, host: "localhost.", token: TOKEN });
+    const bound = (handle.server.address() as net.AddressInfo).address;
+    expect(["127.0.0.1", "::1"]).toContain(bound);
+    const status = async (headers: Record<string, string>) => (await rawRequest(handle!.port, { host: bound, headers })).status;
+
+    expect(await status({ Host: `localhost.:${handle.port}` })).toBe(403);
+    expect(await status({ Host: `localhost.:${handle.port}`, Authorization: AUTH })).toBe(403);
+    expect(await status({ Host: `evil.example:${handle.port}`, Authorization: AUTH })).toBe(403);
+    expect(await status({ Host: `localhost:${handle.port}`, Authorization: AUTH })).toBe(200);
+  });
+
+  it("answers a handler fault with a 500 and one stderr line, not a reset connection", async () => {
+    handle = await startMcpHttpServer({ repoRoot: repo, port: 0, token: TOKEN });
+    // /health reads the config on every request, so a config broken after start makes the handler throw
+    fs.writeFileSync(path.join(repo, ".context", "config.yaml"), "guard: 5\n");
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await rawRequest(handle.port, { headers: { Authorization: AUTH } });
+
+    expect(res.status).toBe(500);
+    expect(JSON.parse(res.body)).toEqual({ error: "Internal server error" });
+    expect(stderr).toHaveBeenCalledTimes(1);
+    expect(stderr.mock.calls[0][0]).toMatch(/^\[dowel\] MCP HTTP GET \/health failed: \S/);
   });
 
   it("requires the Bearer token on every route before routing, /health included", async () => {
@@ -160,8 +195,9 @@ describe("MCP HTTP bridge lockdown", () => {
     expect(list.status).toBe(200);
   });
 
-  it("survives a client that disconnects mid-body", async () => {
+  it("survives a client that disconnects mid-body, without logging it as a fault", async () => {
     handle = await startMcpHttpServer({ repoRoot: repo, port: 0, token: TOKEN });
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
     await new Promise<void>((resolve) => {
       const socket = net.connect(handle!.port, "127.0.0.1", () => {
         socket.write(
@@ -178,5 +214,6 @@ describe("MCP HTTP bridge lockdown", () => {
 
     const health = await fetch(`http://127.0.0.1:${handle.port}/health`, { headers: { Authorization: AUTH } });
     expect(health.status).toBe(200);
+    expect(stderr).not.toHaveBeenCalled();
   });
 });

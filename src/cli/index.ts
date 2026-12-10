@@ -5,7 +5,8 @@ import { Command } from "commander";
 import type { MinedPr } from "../capture/github-pr.js";
 import type { HotBlackboardNote } from "../core/store.js";
 import type { ReplayOptions } from "../eval/replay.js";
-import type { ClaudeHookPayload } from "../runtime/hooks.js";
+import { logHookEvent } from "../runtime/hook-log.js";
+import type { ClaudeHookPayload, HookExecutionResult } from "../runtime/hooks.js";
 import { VERSION } from "../version.js";
 
 // Every command imports what it needs inside its action: hooks run on each tool call, so startup is their cost.
@@ -19,7 +20,7 @@ program
 
 program
   .command("init")
-  .description("Onboard a repository: scaffold .context/, wire agent hooks & MCP, build local SQLite index")
+  .description("Onboard a repository: scaffold .context/, wire Claude Code hooks and MCP config, build local SQLite index")
   .option("-r, --repo <path>", "Repository path", ".")
   .option("--ci", "Also create .github/workflows/dowel-gate.yml", false)
   .option("--provider <provider>", "LLM provider: none | api | claude-cli | codex-cli", "none")
@@ -465,26 +466,30 @@ program
   .description("Internal entrypoint for Claude Code lifecycle hooks (reads JSON from stdin)")
   .argument("<event>", "pre-tool | post-tool | stop")
   .action(async (event: "pre-tool" | "post-tool" | "stop") => {
-    let logHookEvent: ((entry: Record<string, unknown>) => void) | undefined;
+    logHookEvent({ event, phase: "start" });
+    let res: HookExecutionResult;
     try {
-      const hooks = await import("../runtime/hooks.js");
-      logHookEvent = hooks.logHookEvent;
-      logHookEvent({ event, phase: "start" });
+      const { handleClaudeHook } = await import("../runtime/hooks.js");
       const raw = fs.readFileSync(0, "utf8").trim();
-      const payload: ClaudeHookPayload = raw ? (JSON.parse(raw) as ClaudeHookPayload) : {};
-      const res = await hooks.handleClaudeHook(event, payload);
-      if (res.stdout) process.stdout.write(res.stdout + "\n");
-      if (res.stderr) process.stderr.write(res.stderr);
-      process.exitCode = res.exitCode;
-      // ms since process start, so node startup and module loading are part of the measured latency
-      logHookEvent({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: res.exitCode, ...res.injected });
+      res = await handleClaudeHook(event, raw ? (JSON.parse(raw) as ClaudeHookPayload) : {});
     } catch (err) {
       // Some hosts block every tool call on a non-zero hook exit, so a dowel fault must never stop the agent.
       const message = (err instanceof Error ? err.message : String(err)).replace(/\s*\n\s*/g, " ");
-      process.stderr.write(`[dowel] hook skipped after an internal error: ${message}\n`);
-      process.exitCode = 0;
-      logHookEvent?.({ event, phase: "end", ms: Math.round(process.uptime() * 1000), exitCode: 0, skipped: message });
+      res = { exitCode: 0, skipped: `hook skipped after an internal error: ${message}` };
     }
+    if (res.stdout) process.stdout.write(res.stdout + "\n");
+    if (res.stderr) process.stderr.write(res.stderr);
+    if (res.skipped) process.stderr.write(`[dowel] ${res.skipped}\n`);
+    process.exitCode = res.exitCode;
+    // ms since process start, so node startup and module loading are part of the measured latency
+    logHookEvent({
+      event,
+      phase: "end",
+      ms: Math.round(process.uptime() * 1000),
+      exitCode: res.exitCode,
+      ...res.injected,
+      ...(res.skipped && { skipped: res.skipped }),
+    });
   });
 
 program
@@ -528,6 +533,7 @@ swarmCmd
   .option("-r, --repo <path>", "Worktree or workspace path", ".")
   .action(async (opts) => {
     const { joinWorktreeSwarm } = await import("../core/worktree-swarm.js");
+    const { readRoster } = await import("../core/seam.js");
     const binding = joinWorktreeSwarm({
       repoRoot: opts.repo,
       swarmId: opts.name,
@@ -535,8 +541,10 @@ swarmCmd
       owns: opts.owns,
       sharedStateDir: opts.sharedState,
     });
+    const agents = Object.keys(readRoster(binding.rosterPath).agents);
     console.log(`Joined swarm "${binding.swarmId}" as agent "${binding.agent}".`);
     console.log(`  Owns       : ${binding.owns.join(", ")}`);
+    console.log(`  Agents     : ${agents.length} (${agents.join(", ")})`);
     console.log(`  Blackboard : ${binding.blackboardPath}`);
     console.log(`  Roster     : ${binding.rosterPath}`);
   });

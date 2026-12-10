@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
-import { ownerOf, parseTypecheckErrors, readRoster, routeSeamErrors, SwarmRoster } from "../src/core/seam.js";
+import { joinRoster, ownerOf, parseTypecheckErrors, readRoster, routeSeamErrors, SwarmRoster } from "../src/core/seam.js";
 import { requireTypeScript } from "../src/core/typescript.js";
 import { joinWorktreeSwarm } from "../src/core/worktree-swarm.js";
 
@@ -75,22 +75,60 @@ describe("swarm roster under concurrent joins", () => {
       agents: Object.fromEntries(Array.from({ length: lanes }, (_, n) => [`lane${n}`, { owns: [`src/l${n}/`] }])),
     };
     const rosterPaths = Array.from({ length: trials }, (_, t) => path.join(base, "shared", `race-${t}`, "roster.json"));
-    expect(rosterPaths.map(readRoster)).toEqual(Array(trials).fill(everyLane));
-    // `swarm join` prints roster.json as the roster, so the file itself must hold every lane too.
-    expect(rosterPaths.map((p) => JSON.parse(fs.readFileSync(p, "utf8")))).toEqual(Array(trials).fill(everyLane));
+    const rosters = rosterPaths.map(readRoster);
+    expect(rosters.reduce((n, r) => n + Object.keys(r.agents).length, 0)).toBe(lanes * trials);
+    expect(rosters).toEqual(Array(trials).fill(everyLane));
   });
 
-  it("reads a hand-written roster.json together with joined agents, and an agent's own join wins", () => {
+  it("reads a hand-written roster.json together with joined agents, an agent's own join wins, and the file stays as written", () => {
     const base = tmpDir("ctx-roster-union-");
     const shared = path.join(base, "shared");
     const rosterPath = path.join(shared, "s", "roster.json");
     fs.mkdirSync(path.dirname(rosterPath), { recursive: true });
-    fs.writeFileSync(rosterPath, JSON.stringify({ agents: { core: { owns: ["old/"] }, api: { owns: ["src/api/"] } } }));
+    const handWritten = JSON.stringify({ agents: { core: { owns: ["old/"] }, api: { owns: ["src/api/"] } } });
+    fs.writeFileSync(rosterPath, handWritten);
 
     const binding = joinWorktreeSwarm({ repoRoot: path.join(base, "core"), swarmId: "s", agent: "core", owns: ["src/core/"], sharedStateDir: shared });
 
     expect(binding.rosterPath).toBe(rosterPath);
     expect(readRoster(rosterPath)).toEqual({ agents: { core: { owns: ["src/core/"] }, api: { owns: ["src/api/"] } } });
+    expect(fs.readFileSync(rosterPath, "utf8")).toBe(handWritten);
+  });
+
+  it("keeps an agent named __proto__ or constructor as an ordinary agent, from a legacy roster.json or a join", () => {
+    const base = tmpDir("ctx-roster-proto-");
+    const legacyPath = path.join(base, "legacy", "roster.json");
+    fs.mkdirSync(path.dirname(legacyPath), { recursive: true });
+    fs.writeFileSync(legacyPath, '{"agents":{"__proto__":{"owns":["known/"]},"api":{"owns":["src/api/"]}}}');
+
+    const legacy = readRoster(legacyPath);
+    expect(Object.keys(legacy.agents).sort()).toEqual(["__proto__", "api"]);
+    expect(ownerOf(legacy, "known/file.ts")).toBe("__proto__");
+
+    const joinedPath = path.join(base, "joined", "roster.json");
+    for (const [i, agent] of ["__proto__", "constructor", "api"].entries()) joinRoster(joinedPath, agent, [`dir${i}/`]);
+
+    const joined = readRoster(joinedPath);
+    expect(Object.keys(joined.agents).sort()).toEqual(["__proto__", "api", "constructor"]);
+    expect(ownerOf(joined, "dir0/a.ts")).toBe("__proto__");
+    expect(ownerOf(joined, "dir1/a.ts")).toBe("constructor");
+    expect(ownerOf(readRoster(path.join(base, "none", "roster.json")), "x.ts")).toBeNull();
+    expect(readRoster(path.join(base, "none", "roster.json")).agents.constructor).toBeUndefined();
+    expect(({} as Record<string, unknown>).owns).toBeUndefined();
+  });
+
+  it("drops an agent as soon as its roster.d entry is deleted, though roster.json still lists it", () => {
+    const base = tmpDir("ctx-roster-leave-");
+    const rosterPath = path.join(base, "s", "roster.json");
+    joinRoster(rosterPath, "api", ["src/api/"]);
+    joinRoster(rosterPath, "ui", ["web/"]);
+    const entryDir = path.join(base, "s", "roster.d");
+    const uiEntry = fs.readdirSync(entryDir).find((f) => JSON.parse(fs.readFileSync(path.join(entryDir, f), "utf8")).agent === "ui")!;
+
+    fs.rmSync(path.join(entryDir, uiEntry));
+
+    expect(Object.keys(JSON.parse(fs.readFileSync(rosterPath, "utf8")).agents).sort()).toEqual(["api", "ui"]);
+    expect(readRoster(rosterPath)).toEqual({ agents: { api: { owns: ["src/api/"] } } });
   });
 
   it("gives every distinct agent name its own entry inside roster.d and keeps the exact name", () => {
@@ -141,7 +179,7 @@ describe("swarm join keeps its binding file out of git status", () => {
   const git = (cwd: string, ...args: string[]): string =>
     execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.excludesFile=/dev/null", ...args], { cwd, encoding: "utf8" });
 
-  it("lists .context/swarm.active.json once in info/exclude across rejoins, worktrees and sub-folders", () => {
+  it("ignores .context/swarm.active.json with one info/exclude line across rejoins, worktrees and sub-folders", () => {
     const base = tmpDir("ctx-exclude-");
     const main = path.join(base, "repo");
     const peer = path.join(base, "peer");
@@ -160,10 +198,29 @@ describe("swarm join keeps its binding file out of git status", () => {
 
     expect(fs.existsSync(path.join(main, ".context", "swarm.active.json"))).toBe(true);
     expect(fs.existsSync(path.join(main, "packages", "api", ".context", "swarm.active.json"))).toBe(true);
-    expect(git(main, "status", "--porcelain")).toBe("?? notes.txt\n");
-    expect(git(peer, "status", "--porcelain")).toBe("");
+    expect(git(main, "status", "--porcelain", "--untracked-files=all")).toBe("?? notes.txt\n");
+    expect(git(peer, "status", "--porcelain", "--untracked-files=all")).toBe("");
     const exclude = fs.readFileSync(path.join(main, ".git", "info", "exclude"), "utf8").split("\n");
-    expect(exclude.filter((line) => line === ".context/swarm.active.json")).toHaveLength(1);
+    expect(exclude.filter((line) => line.includes("swarm.active.json"))).toEqual(["**/.context/swarm.active.json"]);
+  });
+
+  it("keeps the binding out of git status in a folder whose name reads as a glob, like app/[id]", () => {
+    const base = tmpDir("ctx-exclude-glob-");
+    const main = path.join(base, "repo");
+    const peer = path.join(base, "peer");
+    git(base, "init", "-q", "-b", "main", main);
+    git(main, "commit", "-q", "--allow-empty", "-m", "init");
+    git(main, "worktree", "add", "-q", "-b", "peer", peer);
+
+    for (const dir of [path.join(peer, "app", "[id]"), path.join(main, "app", "(group)", "*star")]) {
+      fs.mkdirSync(dir, { recursive: true });
+      joinWorktreeSwarm({ repoRoot: dir, swarmId: "s", agent: "api", owns: ["src/"] });
+      joinWorktreeSwarm({ repoRoot: dir, swarmId: "s", agent: "api", owns: ["src/"] });
+      expect(fs.existsSync(path.join(dir, ".context", "swarm.active.json"))).toBe(true);
+    }
+
+    expect(git(peer, "status", "--porcelain", "--untracked-files=all")).toBe("");
+    expect(git(main, "status", "--porcelain", "--untracked-files=all")).toBe("");
   });
 });
 

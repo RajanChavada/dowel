@@ -457,7 +457,8 @@ export interface HttpMcpHandle {
 }
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+/** Socket addresses that mean the connection arrived over loopback, whatever name the server was bound by. */
+const LOOPBACK_ADDRESSES = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 /**
  * Resolves the request body, or `null` once it exceeds `limit` bytes. The remainder is drained
@@ -465,11 +466,6 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
  */
 function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
-    if (Number(req.headers["content-length"]) > limit) {
-      req.resume();
-      resolve(null);
-      return;
-    }
     const chunks: Buffer[] = [];
     let size = 0;
     const onData = (chunk: Buffer): void => {
@@ -495,7 +491,7 @@ function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer | nu
  * Enables cloud assistants (such as xAI Grok Bot VMs) or remote Hermes profiles to query
  * coding history/enforcement reports and submit candidate lessons or live swarm notes.
  * Every request needs the Bearer token. Requests carrying `Origin` (browsers) are refused, and a
- * loopback bind also refuses any `Host` other than itself (DNS rebinding).
+ * request that arrived over loopback also needs a loopback `Host` with this port (DNS rebinding).
  */
 export async function startMcpHttpServer(options: {
   repoRoot: string;
@@ -509,8 +505,6 @@ export async function startMcpHttpServer(options: {
   const absRoot = path.resolve(options.repoRoot);
   const host = options.host ?? "127.0.0.1";
   const port = options.port ?? 4318;
-  const loopback = LOOPBACK_HOSTS.has(host.toLowerCase());
-  let allowedHosts = new Set<string>();
   const tools = buildContextMcpTools(absRoot);
   const byName = new Map(tools.map((t) => [t.name, t]));
 
@@ -530,9 +524,13 @@ export async function startMcpHttpServer(options: {
       return;
     }
 
-    if (loopback && !allowedHosts.has((req.headers.host ?? "").toLowerCase())) {
-      sendJson(res, 403, { error: "Forbidden: Host header does not match this loopback server" });
-      return;
+    const { localAddress, localPort } = req.socket;
+    if (localAddress && LOOPBACK_ADDRESSES.has(localAddress)) {
+      const givenHost = (req.headers.host ?? "").toLowerCase();
+      if (!["127.0.0.1", "localhost", "[::1]"].some((name) => givenHost === `${name}:${localPort}`)) {
+        sendJson(res, 403, { error: "Forbidden: Host header does not match this loopback server" });
+        return;
+      }
     }
 
     if (!isAuthorized(req.headers.authorization)) {
@@ -629,9 +627,18 @@ export async function startMcpHttpServer(options: {
     sendJson(res, 404, { error: "Not found. Use GET /health or POST /mcp." });
   };
 
-  // A client that drops mid-body rejects the read; close that one connection instead of the bridge.
-  const server = http.createServer((req, res) => {
-    handleRequest(req, res).catch(() => res.destroy());
+  // requireHostHeader off: a request with no Host reaches the loopback check and gets its 403, not the parser's 400
+  const server = http.createServer({ requireHostHeader: false }, (req, res) => {
+    handleRequest(req, res).catch((err: unknown) => {
+      // a client that hung up mid-body has no one left to answer
+      if ((err as NodeJS.ErrnoException)?.code === "ECONNRESET") {
+        res.destroy();
+        return;
+      }
+      console.error(`[dowel] MCP HTTP ${req.method} ${req.url} failed: ${err instanceof Error ? err.message : String(err)}`);
+      if (res.headersSent) res.destroy();
+      else sendJson(res, 500, { error: "Internal server error" });
+    });
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -640,7 +647,6 @@ export async function startMcpHttpServer(options: {
   });
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr ? addr.port : port;
-  allowedHosts = new Set(["127.0.0.1", "localhost", "[::1]"].map((h) => `${h}:${actualPort}`));
   const url = `http://${host}:${actualPort}/mcp`;
 
   return {

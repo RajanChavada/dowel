@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Bundles the CLI into plugin/dist/cli.mjs so a marketplace install runs with no npm install.
+// Bundles the CLI into plugin/dist/cli.mjs (or the path given as the first argument) so a marketplace install runs with no npm install.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,7 @@ import { build } from "esbuild";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const plugin = path.join(root, "plugin");
-const outfile = path.join(plugin, "dist", "cli.mjs");
+const outfile = process.argv[2] ? path.resolve(process.argv[2]) : path.join(plugin, "dist", "cli.mjs");
 const MAX_BUNDLE = 1024 * 1024;
 const MAX_FILE = 5 * 1024 * 1024;
 

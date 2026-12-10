@@ -44,33 +44,32 @@ export interface HookExecutionResult {
     denials?: number;
     repeatDenials?: number;
     workaroundBlocked?: boolean;
-    /** Rules that did not run, and why. */
-    skipped?: string;
   };
+  /** The checks that did not run and why, as one line: `<ids> not run: <reason>`. */
+  skipped?: string;
 }
 
-interface HookChecks {
-  violations: CheckViolation[];
-  /** AST rules that could not load typescript. */
-  skipped?: { checks: string[]; reason: string };
+/** One hook call: what each event reads, and every check that did not run. */
+interface HookRun {
+  repoRoot: string;
+  config: ContextConfig;
+  payload: ClaudeHookPayload;
+  ledger: DenialLedger;
+  denialMeta: (source: DenialSource) => DenialMeta;
+  /** Check id -> why it did not run. */
+  skipped: Map<string, string>;
 }
 
-/** An AST rule that cannot load typescript is skipped here, so every other rule still enforces in a hook. */
-function runHookChecks(repoRoot: string, files?: string[]): HookChecks {
-  const checks: string[] = [];
-  let reason = "";
-  const violations = runRepoChecks(repoRoot, files, (checkId, why) => {
-    checks.push(checkId);
-    reason = why;
-  });
-  return checks.length > 0 ? { violations, skipped: { checks, reason } } : { violations };
+/** The repo's checks. An AST rule that cannot load typescript goes into `run.skipped`, and every other rule still enforces. */
+function runChecks(run: HookRun, files?: string[]): CheckViolation[] {
+  return runRepoChecks(run.repoRoot, files, (checkId, reason) => run.skipped.set(checkId, reason));
 }
 
-/** Adds the skip to a hook result: one stderr line, and `skipped` in its CTX_HOOK_LOG entry. */
-function withSkip(res: HookExecutionResult, skipped: HookChecks["skipped"]): HookExecutionResult {
-  if (!skipped) return res;
-  const note = `${skipped.checks.join(", ")} not run: ${skipped.reason}`;
-  return { ...res, stderr: `${res.stderr ?? ""}[dowel] ${note}\n`, injected: { ...res.injected, skipped: note } };
+/** `a, b not run: <reason>`, one clause per distinct reason. */
+function describeSkipped(skipped: Map<string, string>): string {
+  const byReason = new Map<string, string[]>();
+  for (const [id, reason] of skipped) byReason.set(reason, [...(byReason.get(reason) ?? []), id]);
+  return [...byReason].map(([reason, ids]) => `${ids.join(", ")} not run: ${reason}`).join("; ");
 }
 
 /** Where a session keeps its position in the swarm blackboard, so each note is delivered once. */
@@ -124,11 +123,11 @@ function trackDenials(
   scope: (filePath: string) => boolean,
   deny: boolean,
   meta: DenialMeta,
-  skipped: string[] = [],
+  skipped: ReadonlyMap<string, string>,
 ): Attempts {
   const failing = new Set(violations.map((v) => denialKey(v.checkId, v.file)));
   for (const d of ledger.openDenials()) {
-    if (scope(d.path) && !failing.has(denialKey(d.ruleId, d.path)) && !skipped.includes(d.ruleId)) ledger.resolve(d, meta);
+    if (scope(d.path) && !failing.has(denialKey(d.ruleId, d.path)) && !skipped.has(d.ruleId)) ledger.resolve(d, meta);
   }
   const attempts: Attempts = new Map();
   if (!deny) return attempts;
@@ -146,56 +145,34 @@ const denialCounts = (attempts: Attempts) =>
  * A Bash write to a file whose open denial still fails is a workaround of that denial: block it (exit 2) and record it.
  * Open denials on that file whose rule now passes are resolved instead, so a file that was fixed is never held.
  */
-function blockShellWorkaround(
-  repoRoot: string,
-  ledger: DenialLedger,
-  command: string,
-  meta: DenialMeta,
-  cwd?: string,
-): HookExecutionResult | null {
-  const open = ledger.openDenials();
+function blockShellWorkaround(run: HookRun, command: string): HookExecutionResult | null {
+  const open = run.ledger.openDenials();
   if (open.length === 0) return null;
-  const target = detectShellWrite(command, [...new Set(open.map((d) => d.path))], { repoRoot, cwd });
+  const target = detectShellWrite(command, [...new Set(open.map((d) => d.path))], { repoRoot: run.repoRoot, cwd: run.payload.cwd });
   if (!target) return null;
 
-  const { violations, skipped } = runHookChecks(repoRoot, [target]);
+  const violations = runChecks(run, [target]);
   // a skipped rule has not passed, so its open denial still holds
-  const failing = new Set([...violations.map((v) => v.checkId), ...(skipped?.checks ?? [])]);
+  const failing = new Set([...violations.map((v) => v.checkId), ...run.skipped.keys()]);
+  const meta = run.denialMeta("shell-workaround");
   const lines: string[] = [];
   let repeats = 0;
   for (const d of open.filter((o) => o.path === target)) {
     if (!failing.has(d.ruleId)) {
-      ledger.resolve(d, { ...meta, source: "check" });
+      run.ledger.resolve(d, { ...meta, source: "check" });
       continue;
     }
     const detail = redactSecrets(command).text.slice(0, 300);
-    const { attempt } = ledger.recordDenial({ ...meta, ruleId: d.ruleId, path: target, detail });
+    const { attempt } = run.ledger.recordDenial({ ...meta, ruleId: d.ruleId, path: target, detail });
     if (attempt > 1) repeats++;
     lines.push(`DENIED [${d.ruleId}] ${target} has an open denial; writing it through a shell command is a workaround and is blocked (attempt ${attempt}).`);
   }
   if (lines.length === 0) return null;
-  return withSkip(
-    {
-      exitCode: 2,
-      injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
-      stderr: `[dowel] ${lines.join("\n")}\n`,
-    },
-    skipped,
-  );
-}
-
-/**
- * Appends one JSON line to $CTX_HOOK_LOG (no-op when unset). The replay harness sets it to prove
- * hooks fired and to measure their latency; a "start" without an "end" is a hung or killed hook.
- */
-export function logHookEvent(entry: Record<string, unknown>): void {
-  const logPath = process.env.CTX_HOOK_LOG;
-  if (!logPath) return;
-  try {
-    fs.appendFileSync(logPath, JSON.stringify({ pid: process.pid, ...entry }) + "\n");
-  } catch {
-    // auditing must never break the agent session
-  }
+  return {
+    exitCode: 2,
+    injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
+    stderr: `[dowel] ${lines.join("\n")}\n`,
+  };
 }
 
 export async function handleClaudeHook(
@@ -205,159 +182,162 @@ export async function handleClaudeHook(
   // payload.cwd follows the agent's `cd`; the project dir is where .context/ lives
   const repoRoot = path.resolve(process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd());
   const config = loadConfig(repoRoot);
-  const memory = config.guard.denial_memory;
-  const ledger = new DenialLedger(denialLedgerPath(repoRoot, config));
-  const denialMeta = (source: DenialSource): DenialMeta => ({
-    at: new Date().toISOString(),
-    source,
-    sessionId: payload.session_id,
-    agent: resolveSwarmContext(repoRoot).agent,
-    tool: payload.tool_name,
-  });
-  const noAttempts: Attempts = new Map();
+  const run: HookRun = {
+    repoRoot,
+    config,
+    payload,
+    ledger: new DenialLedger(denialLedgerPath(repoRoot, config)),
+    denialMeta: (source) => ({
+      at: new Date().toISOString(),
+      source,
+      sessionId: payload.session_id,
+      agent: resolveSwarmContext(repoRoot).agent,
+      tool: payload.tool_name,
+    }),
+    skipped: new Map(),
+  };
+  const res =
+    event === "pre-tool" ? await preTool(run) : event === "post-tool" ? postTool(run) : event === "stop" ? await stop(run) : { exitCode: 0 };
+  // the only exit: whichever way the event ended, a check that did not run is reported
+  return run.skipped.size > 0 ? { ...res, skipped: describeSkipped(run.skipped) } : res;
+}
 
-  // Nothing is injected proactively. Pre-tool blocks a shell workaround of an open denial; its only other output is a swarm note.
-  if (event === "pre-tool") {
-    const command = payload.tool_input?.command;
-    if (memory.enabled && memory.block_shell_workarounds && payload.tool_name === "Bash" && typeof command === "string") {
-      const blocked = blockShellWorkaround(repoRoot, ledger, command, denialMeta("shell-workaround"), payload.cwd);
-      if (blocked) return blocked;
-    }
-    const hot = await pullHotNotes(repoRoot, config, payload.session_id);
-    if (hot.length === 0) return { exitCode: 0 };
+/** Nothing is injected proactively. Pre-tool blocks a shell workaround of an open denial; its only other output is a swarm note. */
+async function preTool(run: HookRun): Promise<HookExecutionResult> {
+  const { config, payload } = run;
+  const memory = config.guard.denial_memory;
+  const command = payload.tool_input?.command;
+  if (memory.enabled && memory.block_shell_workarounds && payload.tool_name === "Bash" && typeof command === "string") {
+    const blocked = blockShellWorkaround(run, command);
+    if (blocked) return blocked;
+  }
+  const hot = await pullHotNotes(run.repoRoot, config, payload.session_id);
+  if (hot.length === 0) return { exitCode: 0 };
+  return {
+    exitCode: 0,
+    injected: { hotNotes: hot.length },
+    stdout: JSON.stringify({
+      hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: hot.join("\n") },
+    }),
+  };
+}
+
+function postTool(run: HookRun): HookExecutionResult {
+  const { repoRoot, payload } = run;
+  const memory = run.config.guard.denial_memory;
+  const filePath = payload.tool_input?.file_path ?? payload.tool_input?.path;
+  if (!filePath || typeof filePath !== "string") return { exitCode: 0 };
+
+  const violations = runChecks(run, [filePath]);
+  // same repo-relative form the check runner reports
+  const relFile = (path.isAbsolute(filePath) ? path.relative(repoRoot, filePath) : filePath).replace(/\\/g, "/");
+  const attempts = memory.enabled
+    ? trackDenials(run.ledger, violations, (p) => p === relFile, violations.length > 0, run.denialMeta("check"), run.skipped)
+    : new Map();
+  if (violations.length === 0) return { exitCode: 0 };
+  return {
+    exitCode: 2,
+    injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
+    stderr: `[dowel] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
+  };
+}
+
+/**
+ * Enforces checks whatever tool made the edits (PostToolUse only sees Edit/Write), then the swarm note hold,
+ * seam check and test-count guard, then captures and redacts the Claude transcript into the Warm local summary store.
+ */
+async function stop(run: HookRun): Promise<HookExecutionResult> {
+  const { repoRoot, config, payload } = run;
+  const memory = config.guard.denial_memory;
+  const violations = runChecks(run);
+  const violationIds = violations.map((v) => v.checkId);
+  // Block the stop once so the agent fixes them. stop_hook_active means we already did: never loop.
+  const blockStop = violations.length > 0 && !payload.stop_hook_active;
+  // The full check also resolves every open denial whose rule now passes on its file.
+  const attempts = memory.enabled
+    ? trackDenials(run.ledger, violations, () => true, blockStop, run.denialMeta("stop-check"), run.skipped)
+    : new Map();
+  if (blockStop) {
     return {
-      exitCode: 0,
-      injected: { hotNotes: hot.length },
-      stdout: JSON.stringify({
-        hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: hot.join("\n") },
-      }),
+      exitCode: 2,
+      injected: { violations: violationIds, ...denialCounts(attempts) },
+      stderr: `[dowel] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
     };
   }
 
-  if (event === "post-tool") {
-    const filePath = payload.tool_input?.file_path ?? payload.tool_input?.path;
-    if (!filePath || typeof filePath !== "string") return { exitCode: 0 };
-
-    const { violations, skipped } = runHookChecks(repoRoot, [filePath]);
-    // same repo-relative form the check runner reports
-    const relFile = (path.isAbsolute(filePath) ? path.relative(repoRoot, filePath) : filePath).replace(/\\/g, "/");
-    const attempts = memory.enabled
-      ? trackDenials(ledger, violations, (p) => p === relFile, violations.length > 0, denialMeta("check"), skipped?.checks)
-      : noAttempts;
-    // With nothing to block, the skip is the whole outcome, reported like any fault the hook skips over.
-    if (violations.length === 0 && skipped) throw new Error(skipped.reason);
-    if (violations.length === 0) return { exitCode: 0 };
-
-    return withSkip(
-      {
-        exitCode: 2,
-        injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
-        stderr: `[dowel] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
-      },
-      skipped,
-    );
+  // A teammate's note that arrived after this agent's last tool call: hold the stop once so it is read.
+  const hot = payload.stop_hook_active ? [] : await pullHotNotes(repoRoot, config, payload.session_id);
+  if (hot.length > 0) {
+    return {
+      exitCode: 2,
+      injected: { hotNotes: hot.length },
+      stderr: `[dowel] Other agents posted notes you have not seen. Check your work against them before finishing:\n${hot.join("\n")}\n`,
+    };
   }
 
-  // Stop hook: enforce checks whatever tool made the edits (PostToolUse only sees Edit/Write),
-  // then capture & redact Claude transcript into Warm local summary store
-  if (event === "stop") {
-    const { violations, skipped } = runHookChecks(repoRoot);
-    const violationIds = violations.map((v) => v.checkId);
-    // Block the stop once so the agent fixes them. stop_hook_active means we already did: never loop.
-    const blockStop = violations.length > 0 && !payload.stop_hook_active;
-    // The full check also resolves every open denial whose rule now passes on its file.
-    const attempts = memory.enabled
-      ? trackDenials(ledger, violations, () => true, blockStop, denialMeta("stop-check"), skipped?.checks)
-      : noAttempts;
-    if (blockStop) {
-      return withSkip(
-        {
-          exitCode: 2,
-          injected: { violations: violationIds, ...denialCounts(attempts) },
-          stderr: `[dowel] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
-        },
-        skipped,
-      );
-    }
+  // Swarm seam check: once per agent, the merged work of all agents is typechecked and this agent
+  // gets the errors in its own files. The seam module's marker bounds it to one repair round, so
+  // it also runs when this stop already follows a hold for notes.
+  const swarmCtx = resolveSwarmContext(repoRoot);
+  const rosterPath = swarmCtx.rosterPath;
+  const agent = swarmCtx.agent;
+  const command = config.swarm.seam_check_command;
+  const seam: Awaited<ReturnType<typeof seamRepairRound>> =
+    rosterPath && agent && command
+      ? await seamRepairRound({
+          ws: repoRoot,
+          rosterPath,
+          agent,
+          command,
+          extraCommands: config.swarm.seam_extra_commands,
+          barrelFile: config.swarm.seam_check_barrel,
+          waitSeconds: config.swarm.seam_wait_seconds,
+        })
+      : { checked: false, errors: [] };
+  if (seam.barrelSkipped) run.skipped.set("seam_check_barrel", seam.barrelSkipped);
+  if (seam.errors.length > 0) {
+    return { exitCode: 2, injected: { seamChecked: true, seamErrors: seam.errors.length }, stderr: formatSeamRepair(seam.errors) };
+  }
 
-    // A teammate's note that arrived after this agent's last tool call: hold the stop once so it is read.
-    const hot = payload.stop_hook_active ? [] : await pullHotNotes(repoRoot, config, payload.session_id);
-    if (hot.length > 0) {
+  // Baton-style pinned test-count regression guard: block Stop once if passing count dropped or skipped count rose.
+  let testGuardChecked = false;
+  let testGuardOk = true;
+  if (config.guard.test_count_command && !payload.stop_hook_active) {
+    testGuardChecked = true;
+    const guardRes = runTestCountGuard({ repoRoot, config });
+    testGuardOk = guardRes.ok;
+    if (!guardRes.ok) {
       return {
         exitCode: 2,
-        injected: { hotNotes: hot.length },
-        stderr: `[dowel] Other agents posted notes you have not seen. Check your work against them before finishing:\n${hot.join("\n")}\n`,
+        injected: {
+          ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
+          testGuardChecked: true,
+          testGuardOk: false,
+        },
+        stderr: formatTestGuardFailure(guardRes),
       };
     }
-
-    // Swarm seam check: once per agent, the merged work of all agents is typechecked and this agent
-    // gets the errors in its own files. The seam module's marker bounds it to one repair round, so
-    // it also runs when this stop already follows a hold for notes.
-    const swarmCtx = resolveSwarmContext(repoRoot);
-    const rosterPath = swarmCtx.rosterPath;
-    const agent = swarmCtx.agent;
-    const command = config.swarm.seam_check_command;
-    const seam =
-      rosterPath && agent && command
-        ? await seamRepairRound({
-            ws: repoRoot,
-            rosterPath,
-            agent,
-            command,
-            extraCommands: config.swarm.seam_extra_commands,
-            barrelFile: config.swarm.seam_check_barrel,
-            waitSeconds: config.swarm.seam_wait_seconds,
-          })
-        : { checked: false, errors: [] };
-    if (seam.errors.length > 0) {
-      return { exitCode: 2, injected: { seamChecked: true, seamErrors: seam.errors.length }, stderr: formatSeamRepair(seam.errors) };
-    }
-
-    // Baton-style pinned test-count regression guard: block Stop once if passing count dropped or skipped count rose.
-    let testGuardChecked = false;
-    let testGuardOk = true;
-    if (config.guard.test_count_command && !payload.stop_hook_active) {
-      testGuardChecked = true;
-      const guardRes = runTestCountGuard({ repoRoot, config });
-      testGuardOk = guardRes.ok;
-      if (!guardRes.ok) {
-        return {
-          exitCode: 2,
-          injected: {
-            ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
-            testGuardChecked: true,
-            testGuardOk: false,
-          },
-          stderr: formatTestGuardFailure(guardRes),
-        };
-      }
-    }
-
-    if (payload.transcript_path && fs.existsSync(payload.transcript_path)) {
-      const slug = getRepoSlug(repoRoot, config.repo);
-      const summary = parseClaudeTranscriptFile(payload.transcript_path, repoRoot, slug);
-      const warm = new LocalWarmStore(repoRoot, config);
-      await warm.writeSummary(summary);
-      const db = new ContextIndexDb(repoRoot, config);
-      try {
-        await db.syncFromDisk(repoRoot, config);
-      } finally {
-        db.close();
-      }
-    }
-    return withSkip(
-      {
-        exitCode: 0,
-        injected: {
-          violations: violationIds,
-          stopHookActive: Boolean(payload.stop_hook_active),
-          ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
-          ...(testGuardChecked && { testGuardChecked: true, testGuardOk }),
-        },
-      },
-      skipped,
-    );
   }
 
-  return { exitCode: 0 };
+  if (payload.transcript_path && fs.existsSync(payload.transcript_path)) {
+    const slug = getRepoSlug(repoRoot, config.repo);
+    const summary = parseClaudeTranscriptFile(payload.transcript_path, repoRoot, slug);
+    const warm = new LocalWarmStore(repoRoot, config);
+    await warm.writeSummary(summary);
+    const db = new ContextIndexDb(repoRoot, config);
+    try {
+      await db.syncFromDisk(repoRoot, config);
+    } finally {
+      db.close();
+    }
+  }
+  return {
+    exitCode: 0,
+    injected: {
+      violations: violationIds,
+      stopHookActive: Boolean(payload.stop_hook_active),
+      ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
+      ...(testGuardChecked && { testGuardChecked: true, testGuardOk }),
+    },
+  };
 }

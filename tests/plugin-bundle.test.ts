@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -58,16 +58,37 @@ describe("Claude Code plugin bundle", () => {
     return repo;
   };
 
-  const run = (cli: string, args: string[], repo: string, payload?: object) => {
+  const hookEnv = (repo: string): NodeJS.ProcessEnv => {
     const env: NodeJS.ProcessEnv = { ...process.env, CTX_HOME: path.join(repo, ".home"), CTX_HOOK_LOG: path.join(repo, "hook.jsonl"), NODE_PATH: "" };
     delete env.CLAUDE_PROJECT_DIR;
-    const input = payload ? JSON.stringify({ session_id: "s1", cwd: repo, ...payload }) : undefined;
-    return spawnSync(process.execPath, [cli, ...args], { cwd: repo, input, env, encoding: "utf8" });
+    delete env.CTX_BLACKBOARD;
+    delete env.CTX_SWARM_ROSTER;
+    delete env.CTX_AGENT;
+    return env;
   };
+  const hookInput = (repo: string, payload?: object) => (payload ? JSON.stringify({ session_id: "s1", cwd: repo, ...payload }) : undefined);
+  const run = (cli: string, args: string[], repo: string, payload?: object) =>
+    spawnSync(process.execPath, [cli, ...args], { cwd: repo, input: hookInput(repo, payload), env: hookEnv(repo), encoding: "utf8" });
+  /** `run` without blocking, for hooks that wait on each other. */
+  const runAsync = (cli: string, args: string[], repo: string, payload?: object) =>
+    new Promise<{ status: number | null; stderr: string }>((resolve, reject) => {
+      const child = spawn(process.execPath, [cli, ...args], { cwd: repo, env: hookEnv(repo), stdio: ["pipe", "ignore", "pipe"] });
+      let stderr = "";
+      child.stderr.setEncoding("utf8").on("data", (c: string) => (stderr += c));
+      child.once("error", reject);
+      child.once("close", (status) => resolve({ status, stderr }));
+      child.stdin.end(hookInput(repo, payload));
+    });
   const edit = (repo: string, rel: string) => ({ tool_name: "Edit", tool_input: { file_path: path.join(repo, rel) } });
   const lastLogEnd = (repo: string) =>
     fs.readFileSync(path.join(repo, "hook.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((e) => e.phase === "end").at(-1);
   const stderrLines = (stderr: string) => stderr.split("\n").filter(Boolean);
+
+  it("is the build of the current source (run `npm run build:plugin` when this fails)", () => {
+    const rebuilt = path.join(tmpDir("dowel-plugin-build-"), "cli.mjs");
+    execFileSync(process.execPath, [path.join(root, "scripts", "build-plugin.mjs"), rebuilt], { cwd: root, stdio: "ignore" });
+    expect(fs.readFileSync(rebuilt).equals(fs.readFileSync(bundle))).toBe(true);
+  });
 
   it("fits the plugin limits: the bundle under 1 MiB and every file under plugin/ under 5 MiB", () => {
     expect(fs.statSync(bundle).size).toBeLessThan(1024 * 1024);
@@ -138,5 +159,76 @@ describe("Claude Code plugin bundle", () => {
     const shell = run(cli, ["hook", "pre-tool"], repo, { tool_name: "Bash", tool_input: { command: "sed -i '' 's/1/2/' src/a.ts" } });
     expect(shell.status).toBe(2);
     expect(shell.stderr).toContain("DENIED [no-console] src/a.ts has an open denial");
+  });
+
+  it("reports a skipped AST rule however the hook ends: a hold for a note, a test-count hold, a fixed shell write", () => {
+    const cli = installedCopy();
+    const skippedIn = (repo: string) => `no-console not run: typescript is not installed in ${repo} or alongside dowel`;
+    const expectSkipReported = (res: { status: number | null; stderr: string }, repo: string, event: string, status: number) => {
+      expect(res.status).toBe(status);
+      expect(stderrLines(res.stderr).at(-1)).toBe(`[dowel] ${skippedIn(repo)}`);
+      expect(lastLogEnd(repo)).toMatchObject({ event, exitCode: status, skipped: skippedIn(repo) });
+    };
+
+    // Stop held once for a teammate's unread note
+    const noteRepo = scratchRepo([astCheck], { "src/a.ts": "export const a = 1;\n" });
+    const shared = tmpDir("dowel-plugin-shared-");
+    const join = (agent: string) => run(cli, ["swarm", "join", "--name", "s", "--agent", agent, "--owns", "src/", "--repo", noteRepo, "--shared-state", shared], noteRepo);
+    expect(join("writer").status).toBe(0);
+    expect(run(cli, ["note", "The sample API is ready.", "--repo", noteRepo], noteRepo).status).toBe(0);
+    expect(join("reader").status).toBe(0);
+    const noteHold = run(cli, ["hook", "stop"], noteRepo, {});
+    expect(noteHold.stderr).toContain("Other agents posted notes you have not seen");
+    expectSkipReported(noteHold, noteRepo, "stop", 2);
+    expect(lastLogEnd(noteRepo)).toMatchObject({ hotNotes: 1 });
+
+    // Stop held by a failing pinned test command
+    const guardRepo = scratchRepo([astCheck], { "src/a.ts": "export const a = 1;\n", ".context/config.yaml": "guard:\n  test_count_command: \"false\"\n" });
+    const guardHold = run(cli, ["hook", "stop"], guardRepo, {});
+    expectSkipReported(guardHold, guardRepo, "stop", 2);
+    expect(lastLogEnd(guardRepo)).toMatchObject({ testGuardChecked: true, testGuardOk: false });
+
+    // PreToolUse re-checks an open regex denial after its file was fixed: nothing to block, the skip is still reported
+    const shellRepo = scratchRepo([regexCheck, astCheck], { "src/a.ts": "// TODO\n" });
+    expect(run(cli, ["hook", "post-tool"], shellRepo, edit(shellRepo, "src/a.ts")).status).toBe(2);
+    fs.writeFileSync(path.join(shellRepo, "src", "a.ts"), "export const a = 1;\n");
+    const fixedWrite = run(cli, ["hook", "pre-tool"], shellRepo, { tool_name: "Bash", tool_input: { command: "echo clean > src/a.ts" } });
+    expect(stderrLines(fixedWrite.stderr)).toHaveLength(1);
+    expectSkipReported(fixedWrite, shellRepo, "pre-tool", 0);
+  });
+
+  it("in a swarm without typescript, the barrel owner's Stop still gets the shadow merge's compiler error", async () => {
+    const cli = installedCopy();
+    const shared = tmpDir("dowel-plugin-seam-");
+    // the compiler the agents' repo runs: a real tsc from outside both repos, so the plugin itself still has no typescript
+    const tsc = [process.execPath, path.join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit", "--skipLibCheck", "--pretty", "false", "src/index.ts"];
+    const config = [
+      "swarm:",
+      `  seam_check_command: ${JSON.stringify(tsc.map((a) => JSON.stringify(a)).join(" "))}`,
+      "  seam_check_barrel: src/index.ts",
+      "  seam_wait_seconds: 15",
+      "",
+    ].join("\n");
+    const lane = (agent: string, owns: string) => {
+      const repo = scratchRepo([], {
+        "src/index.ts": "export const value: number = 'not a number';\n",
+        "src/model.ts": "export class ExampleError {}\n",
+        ".context/config.yaml": config,
+      });
+      expect(run(cli, ["swarm", "join", "--name", "s", "--agent", agent, "--owns", owns, "--repo", repo, "--shared-state", shared], repo).status).toBe(0);
+      return repo;
+    };
+    const barrel = lane("barrel", "src/index.ts");
+    const peer = lane("peer", "src/model.ts");
+
+    const [barrelStop, peerStop] = await Promise.all([runAsync(cli, ["hook", "stop"], barrel, {}), runAsync(cli, ["hook", "stop"], peer, {})]);
+
+    const skipped = `seam_check_barrel not run: typescript is not installed in ${barrel} or alongside dowel`;
+    expect(barrelStop.status).toBe(2);
+    expect(barrelStop.stderr).toContain("src/index.ts(1): error TS2322");
+    expect(barrelStop.stderr).not.toContain("internal error");
+    expect(stderrLines(barrelStop.stderr).at(-1)).toBe(`[dowel] ${skipped}`);
+    expect(lastLogEnd(barrel)).toMatchObject({ event: "stop", exitCode: 2, seamChecked: true, seamErrors: 1, skipped });
+    expect(peerStop).toEqual({ status: 0, stderr: "" });
   });
 });
