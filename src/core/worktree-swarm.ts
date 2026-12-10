@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { getContextDir } from "./config.js";
-import { SwarmRoster } from "./seam.js";
+import { joinRoster } from "./seam.js";
 
 export interface ActiveSwarmBinding {
   swarmId: string;
@@ -81,7 +81,8 @@ export function discoverGitWorktrees(repoRoot: string): GitWorktreeEntry[] {
  * - Default (git worktree mode): stores shared blackboard & roster under `<git-common-dir>/ctx-swarm/<swarmId>/`.
  * - Worktree-free mode (`sharedStateDir`): stores shared state in any user-chosen shared folder so tools
  *   not using `git worktree` (e.g., separate clones, SwarmPane, Glassmux, Orca, Graft) work identically.
- * Writes `.context/swarm.active.json` so `ctx note` and `ctx hook` work automatically with zero env vars.
+ * Writes `.context/swarm.active.json` so `ctx note` and `ctx hook` work automatically with zero env vars,
+ * and lists it in the repo's `info/exclude` so it never shows up as a change to commit.
  */
 export function joinWorktreeSwarm(options: {
   repoRoot: string;
@@ -99,17 +100,7 @@ export function joinWorktreeSwarm(options: {
 
   const blackboardPath = path.join(swarmDir, "blackboard.jsonl");
   const rosterPath = path.join(swarmDir, "roster.json");
-
-  let roster: SwarmRoster = { agents: {} };
-  if (fs.existsSync(rosterPath)) {
-    try {
-      roster = JSON.parse(fs.readFileSync(rosterPath, "utf8")) as SwarmRoster;
-    } catch {
-      roster = { agents: {} };
-    }
-  }
-  roster.agents[options.agent] = { owns: options.owns };
-  fs.writeFileSync(rosterPath, JSON.stringify(roster, null, 2) + "\n", "utf8");
+  joinRoster(rosterPath, options.agent, options.owns);
 
   if (!fs.existsSync(blackboardPath)) {
     fs.writeFileSync(blackboardPath, "", "utf8");
@@ -128,7 +119,32 @@ export function joinWorktreeSwarm(options: {
   const bindingPath = getSwarmBindingPath(absRoot);
   fs.mkdirSync(path.dirname(bindingPath), { recursive: true });
   fs.writeFileSync(bindingPath, JSON.stringify(binding, null, 2) + "\n", "utf8");
+  excludeFromGit(absRoot, bindingPath);
   return binding;
+}
+
+/** Lists `file` once in the repo's `info/exclude` (shared by all its worktrees). Does nothing outside git. */
+function excludeFromGit(repoRoot: string, file: string): void {
+  let top: string;
+  let exclude: string;
+  try {
+    [top, exclude] = execFileSync("git", ["rev-parse", "--show-toplevel", "--git-path", "info/exclude"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .trim()
+      .split(/\r?\n/);
+  } catch {
+    return;
+  }
+  const rel = path.relative(top, fs.realpathSync(file)).split(path.sep).join("/");
+  if (!rel || rel.startsWith("../")) return;
+  const excludePath = path.resolve(fs.realpathSync(repoRoot), exclude);
+  const current = fs.existsSync(excludePath) ? fs.readFileSync(excludePath, "utf8") : "";
+  if (current.split(/\r?\n/).some((line) => line.trim() === rel)) return;
+  fs.mkdirSync(path.dirname(excludePath), { recursive: true });
+  fs.appendFileSync(excludePath, `${current && !current.endsWith("\n") ? "\n" : ""}${rel}\n`, "utf8");
 }
 
 export function loadActiveSwarmBinding(repoRoot: string): ActiveSwarmBinding | null {
