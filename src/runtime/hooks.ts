@@ -44,7 +44,33 @@ export interface HookExecutionResult {
     denials?: number;
     repeatDenials?: number;
     workaroundBlocked?: boolean;
+    /** Rules that did not run, and why. */
+    skipped?: string;
   };
+}
+
+interface HookChecks {
+  violations: CheckViolation[];
+  /** AST rules that could not load typescript. */
+  skipped?: { checks: string[]; reason: string };
+}
+
+/** An AST rule that cannot load typescript is skipped here, so every other rule still enforces in a hook. */
+function runHookChecks(repoRoot: string, files?: string[]): HookChecks {
+  const checks: string[] = [];
+  let reason = "";
+  const violations = runRepoChecks(repoRoot, files, (checkId, why) => {
+    checks.push(checkId);
+    reason = why;
+  });
+  return checks.length > 0 ? { violations, skipped: { checks, reason } } : { violations };
+}
+
+/** Adds the skip to a hook result: one stderr line, and `skipped` in its CTX_HOOK_LOG entry. */
+function withSkip(res: HookExecutionResult, skipped: HookChecks["skipped"]): HookExecutionResult {
+  if (!skipped) return res;
+  const note = `${skipped.checks.join(", ")} not run: ${skipped.reason}`;
+  return { ...res, stderr: `${res.stderr ?? ""}[dowel] ${note}\n`, injected: { ...res.injected, skipped: note } };
 }
 
 /** Where a session keeps its position in the swarm blackboard, so each note is delivered once. */
@@ -88,17 +114,21 @@ function formatDenial(violations: CheckViolation[], attempts: Attempts, recorded
   return lines.join("\n");
 }
 
-/** Resolves the open denials on paths in `scope` that no longer fail, then (when `deny`) records one denial per failing rule+path. */
+/**
+ * Resolves the open denials on paths in `scope` that no longer fail, then (when `deny`) records one denial per failing rule+path.
+ * A rule in `skipped` did not run, so its open denials stay open.
+ */
 function trackDenials(
   ledger: DenialLedger,
   violations: CheckViolation[],
   scope: (filePath: string) => boolean,
   deny: boolean,
   meta: DenialMeta,
+  skipped: string[] = [],
 ): Attempts {
   const failing = new Set(violations.map((v) => denialKey(v.checkId, v.file)));
   for (const d of ledger.openDenials()) {
-    if (scope(d.path) && !failing.has(denialKey(d.ruleId, d.path))) ledger.resolve(d, meta);
+    if (scope(d.path) && !failing.has(denialKey(d.ruleId, d.path)) && !skipped.includes(d.ruleId)) ledger.resolve(d, meta);
   }
   const attempts: Attempts = new Map();
   if (!deny) return attempts;
@@ -128,7 +158,9 @@ function blockShellWorkaround(
   const target = detectShellWrite(command, [...new Set(open.map((d) => d.path))], { repoRoot, cwd });
   if (!target) return null;
 
-  const failing = new Set(runRepoChecks(repoRoot, [target]).map((v) => v.checkId));
+  const { violations, skipped } = runHookChecks(repoRoot, [target]);
+  // a skipped rule has not passed, so its open denial still holds
+  const failing = new Set([...violations.map((v) => v.checkId), ...(skipped?.checks ?? [])]);
   const lines: string[] = [];
   let repeats = 0;
   for (const d of open.filter((o) => o.path === target)) {
@@ -142,11 +174,14 @@ function blockShellWorkaround(
     lines.push(`DENIED [${d.ruleId}] ${target} has an open denial; writing it through a shell command is a workaround and is blocked (attempt ${attempt}).`);
   }
   if (lines.length === 0) return null;
-  return {
-    exitCode: 2,
-    injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
-    stderr: `[dowel] ${lines.join("\n")}\n`,
-  };
+  return withSkip(
+    {
+      exitCode: 2,
+      injected: { denials: lines.length, repeatDenials: repeats, workaroundBlocked: true },
+      stderr: `[dowel] ${lines.join("\n")}\n`,
+    },
+    skipped,
+  );
 }
 
 /**
@@ -203,36 +238,46 @@ export async function handleClaudeHook(
     const filePath = payload.tool_input?.file_path ?? payload.tool_input?.path;
     if (!filePath || typeof filePath !== "string") return { exitCode: 0 };
 
-    const violations = runRepoChecks(repoRoot, [filePath]);
+    const { violations, skipped } = runHookChecks(repoRoot, [filePath]);
     // same repo-relative form the check runner reports
     const relFile = (path.isAbsolute(filePath) ? path.relative(repoRoot, filePath) : filePath).replace(/\\/g, "/");
     const attempts = memory.enabled
-      ? trackDenials(ledger, violations, (p) => p === relFile, violations.length > 0, denialMeta("check"))
+      ? trackDenials(ledger, violations, (p) => p === relFile, violations.length > 0, denialMeta("check"), skipped?.checks)
       : noAttempts;
+    // With nothing to block, the skip is the whole outcome, reported like any fault the hook skips over.
+    if (violations.length === 0 && skipped) throw new Error(skipped.reason);
     if (violations.length === 0) return { exitCode: 0 };
 
-    return {
-      exitCode: 2,
-      injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
-      stderr: `[dowel] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
-    };
+    return withSkip(
+      {
+        exitCode: 2,
+        injected: { violations: violations.map((v) => v.checkId), ...denialCounts(attempts) },
+        stderr: `[dowel] Deterministic check violation(s) detected:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
+      },
+      skipped,
+    );
   }
 
   // Stop hook: enforce checks whatever tool made the edits (PostToolUse only sees Edit/Write),
   // then capture & redact Claude transcript into Warm local summary store
   if (event === "stop") {
-    const violations = runRepoChecks(repoRoot);
+    const { violations, skipped } = runHookChecks(repoRoot);
     const violationIds = violations.map((v) => v.checkId);
     // Block the stop once so the agent fixes them. stop_hook_active means we already did: never loop.
     const blockStop = violations.length > 0 && !payload.stop_hook_active;
     // The full check also resolves every open denial whose rule now passes on its file.
-    const attempts = memory.enabled ? trackDenials(ledger, violations, () => true, blockStop, denialMeta("stop-check")) : noAttempts;
+    const attempts = memory.enabled
+      ? trackDenials(ledger, violations, () => true, blockStop, denialMeta("stop-check"), skipped?.checks)
+      : noAttempts;
     if (blockStop) {
-      return {
-        exitCode: 2,
-        injected: { violations: violationIds, ...denialCounts(attempts) },
-        stderr: `[dowel] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
-      };
+      return withSkip(
+        {
+          exitCode: 2,
+          injected: { violations: violationIds, ...denialCounts(attempts) },
+          stderr: `[dowel] Deterministic check violation(s) remain. Fix them before finishing:\n${formatDenial(violations, attempts, memory.enabled)}\n`,
+        },
+        skipped,
+      );
     }
 
     // A teammate's note that arrived after this agent's last tool call: hold the stop once so it is read.
@@ -300,15 +345,18 @@ export async function handleClaudeHook(
         db.close();
       }
     }
-    return {
-      exitCode: 0,
-      injected: {
-        violations: violationIds,
-        stopHookActive: Boolean(payload.stop_hook_active),
-        ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
-        ...(testGuardChecked && { testGuardChecked: true, testGuardOk }),
+    return withSkip(
+      {
+        exitCode: 0,
+        injected: {
+          violations: violationIds,
+          stopHookActive: Boolean(payload.stop_hook_active),
+          ...(seam.checked && { seamChecked: true, seamErrors: 0 }),
+          ...(testGuardChecked && { testGuardChecked: true, testGuardOk }),
+        },
       },
-    };
+      skipped,
+    );
   }
 
   return { exitCode: 0 };

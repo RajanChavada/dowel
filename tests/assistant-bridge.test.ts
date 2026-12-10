@@ -190,19 +190,24 @@ describe("Dowel Assistant MCP Bridge (Hermes stdio + Grok Bot HTTP) & Claude Cod
   });
 
   it("ships valid Claude Code Plugin manifest, hooks.json, skill, and slash command", () => {
-    const root = process.cwd();
+    const root = path.join(process.cwd(), "plugin");
     const plugin = JSON.parse(fs.readFileSync(path.join(root, ".claude-plugin", "plugin.json"), "utf8")) as {
       name: string;
-      hooks: string;
-      mcpServers: Record<string, { command: string }>;
+      hooks?: unknown;
+      mcpServers: Record<string, { command: string; args: string[] }>;
     };
     expect(plugin.name).toBe("dowel");
-    expect(plugin.mcpServers.dowel.command).toBe("dowel");
+    expect(plugin.hooks).toBeUndefined();
+    expect(plugin.mcpServers.dowel.command).toBe("node");
+    expect(plugin.mcpServers.dowel.args[0]).toBe("${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs");
 
     const hooks = JSON.parse(fs.readFileSync(path.join(root, "hooks", "hooks.json"), "utf8")) as {
-      hooks: Record<string, unknown[]>;
+      hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>;
     };
     expect(Object.keys(hooks.hooks).sort()).toEqual(["PostToolUse", "PreToolUse", "Stop"]);
+    for (const entry of Object.values(hooks.hooks).flat()) {
+      for (const h of entry.hooks) expect(h.command).toMatch(/^node "\$\{CLAUDE_PLUGIN_ROOT\}\/dist\/cli\.mjs" hook /);
+    }
     expect(fs.existsSync(path.join(root, "skills", "dowel-swarm", "SKILL.md"))).toBe(true);
     expect(fs.existsSync(path.join(root, "commands", "dowel-team.md"))).toBe(true);
   });

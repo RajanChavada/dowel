@@ -3,6 +3,7 @@
   "version": "0.1.2",
   "description": "Keep parallel coding agents aligned before they merge: zero-idle-cost seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
   "license": "MIT",
+  "homepage": "https://github.com/RajanChavada/dowel",
   "repository": "https://github.com/RajanChavada/dowel",
   "author": {
     "name": "Rajan Chavada",
@@ -16,11 +17,10 @@
     "mcp",
     "test-guard"
   ],
-  "hooks": "./hooks/hooks.json",
   "mcpServers": {
     "dowel": {
-      "command": "dowel",
-      "args": ["mcp", "--repo", "."]
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs", "mcp", "--repo", "${CLAUDE_PROJECT_DIR}"]
     }
   }
 }

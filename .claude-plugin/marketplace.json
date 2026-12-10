@@ -1,0 +1,17 @@
+{
+  "name": "dowel",
+  "description": "dowel: deterministic repo rules, seam checks and test-count guards for parallel coding agents.",
+  "owner": {
+    "name": "Rajan Chavada",
+    "url": "https://github.com/RajanChavada"
+  },
+  "plugins": [
+    {
+      "name": "dowel",
+      "source": "./plugin",
+      "description": "Blocks edits that break your repo's deterministic rules, and proves parallel agents' work fits together before they stop.",
+      "category": "development",
+      "tags": ["guardrails", "parallel-agents", "seam-check", "mcp"]
+    }
+  ]
+}

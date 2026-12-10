@@ -231,10 +231,25 @@ function runPairedTestRequire(
   ];
 }
 
+/** Why typescript cannot load for `repoRoot`, or null when it can. */
+function typescriptUnavailable(repoRoot: string): string | null {
+  try {
+    requireTypeScript(repoRoot);
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
+  }
+}
+
+/**
+ * Without `onSkip`, an AST rule that cannot load typescript throws. With it, that rule is reported to `onSkip`
+ * and skipped, and every other rule still runs.
+ */
 export function evaluateChecksOnFiles(
   repoRoot: string,
   checks: DeclarativeCheck[],
   targetFiles?: string[],
+  onSkip?: (checkId: string, reason: string) => void,
 ): CheckViolation[] {
   let files: string[];
   if (targetFiles && targetFiles.length > 0) {
@@ -247,6 +262,8 @@ export function evaluateChecksOnFiles(
   }
 
   const violations: CheckViolation[] = [];
+  // probed once, at the first in-scope AST rule, so a run that parses no code never loads typescript
+  let unavailable: string | null | undefined;
 
   for (const check of checks) {
     const matchScope = picomatch(check.scope, { dot: true });
@@ -254,6 +271,13 @@ export function evaluateChecksOnFiles(
 
     for (const relFile of files) {
       if (!matchScope(relFile) || matchExclude(relFile)) continue;
+      if (onSkip && check.rule.type.startsWith("ast_")) {
+        if (unavailable === undefined) unavailable = typescriptUnavailable(repoRoot);
+        if (unavailable) {
+          onSkip(check.id, unavailable);
+          break;
+        }
+      }
       const fullPath = path.join(repoRoot, relFile);
       const content = fs.readFileSync(fullPath, "utf8");
 
@@ -314,7 +338,11 @@ export function evaluateChecksOnFiles(
   return violations;
 }
 
-export function runRepoChecks(repoRoot: string, targetFiles?: string[]): CheckViolation[] {
+export function runRepoChecks(
+  repoRoot: string,
+  targetFiles?: string[],
+  onSkip?: (checkId: string, reason: string) => void,
+): CheckViolation[] {
   const checks = loadAllChecks(repoRoot);
-  return evaluateChecksOnFiles(repoRoot, checks, targetFiles);
+  return evaluateChecksOnFiles(repoRoot, checks, targetFiles, onSkip);
 }

@@ -29,14 +29,11 @@
     "access": "public"
   },
   "type": "module",
+  "mcpName": "io.github.RajanChavada/dowel",
   "files": [
     "dist",
     "README.md",
-    "LICENSE",
-    ".claude-plugin",
-    "hooks",
-    "skills",
-    "commands"
+    "LICENSE"
   ],
   "bin": {
     "dowel": "dist/cli/index.js",
@@ -47,6 +44,7 @@
   },
   "scripts": {
     "build": "tsc && chmod +x dist/cli/index.js",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "dev": "tsx src/cli/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -68,6 +66,7 @@
   "devDependencies": {
     "@types/node": "^22.13.0",
     "@types/picomatch": "^4.0.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.3",
     "vitest": "^3.0.8"
   }

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dowel hook pre-tool"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs\" hook pre-tool"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dowel hook post-tool"
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs\" hook post-tool"
           }
         ]
       }
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "dowel hook stop",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs\" hook stop",
             "timeout": 900
           }
         ]
