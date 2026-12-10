@@ -196,10 +196,16 @@ export async function handleClaudeHook(
     }),
     skipped: new Map(),
   };
-  const res =
-    event === "pre-tool" ? await preTool(run) : event === "post-tool" ? postTool(run) : event === "stop" ? await stop(run) : { exitCode: 0 };
-  // the only exit: whichever way the event ended, a check that did not run is reported
-  return run.skipped.size > 0 ? { ...res, skipped: describeSkipped(run.skipped) } : res;
+  try {
+    const res =
+      event === "pre-tool" ? await preTool(run) : event === "post-tool" ? postTool(run) : event === "stop" ? await stop(run) : { exitCode: 0 };
+    // the only exit: whichever way the event ended, a check that did not run is reported
+    return run.skipped.size > 0 ? { ...res, skipped: describeSkipped(run.skipped) } : res;
+  } catch (err) {
+    if (run.skipped.size === 0) throw err;
+    const msg = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").trim();
+    return { exitCode: 0, skipped: `${describeSkipped(run.skipped)}; hook skipped after an internal error: ${msg}` };
+  }
 }
 
 /** Nothing is injected proactively. Pre-tool blocks a shell workaround of an open denial; its only other output is a swarm note. */
