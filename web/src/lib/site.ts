@@ -1,5 +1,5 @@
 export const REPO = 'https://github.com/RajanChavada/dowel';
-export const VERSION = '0.1.2';
+export const VERSION = '0.2.0';
 export const RELEASE = `${REPO}/releases/tag/v${VERSION}`;
 export const INSTALL = `npm install -g ${REPO}/releases/download/v${VERSION}/rajanc-dowel-${VERSION}.tgz`;
 export const SOURCE_INSTALL = `git clone ${REPO}.git && cd dowel\nnpm install && npm run build && npm link`;

@@ -12,7 +12,7 @@ dowel works with any coding agent that can run a shell command, but not every ag
 dowel needs Node.js 22.5 or newer.
 
 ```bash
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz
+npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
 ```
 
 The package name `@rajanc/dowel` will work once npm finishes reviewing it. Until then, install from the release as above.

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build, pages, posts } from './helpers';
 
-const INSTALL = 'npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.2/rajanc-dowel-0.1.2.tgz';
+const INSTALL = 'npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz';
 const TABS = [['Overview', ''], ['Use Cases', 'use-cases/'], ['Quickstart', 'quickstart/'], ['Benchmarks', 'benchmarks/'], ['Blog', 'blog/']];
 const MISSING = 'no/such/page/';
 

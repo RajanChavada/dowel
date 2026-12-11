@@ -34,6 +34,8 @@ dowel init --ci   # .context/, Claude Code and Codex CLI hooks, MCP config, and 
 [![Watch the 30-second dowel launch demo](docs/assets/dowel-demo-poster.png)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)
 
 > **[Watch / download the full 30s 60fps demo (`docs/assets/dowel-launch.mp4`)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)**. Two Claude Code agents pass `tsc` separately, the merge breaks, then `dowel` catches the exact error with the peer's new type attached before the agent can say done.
+>
+> **New in v0.2.0:** **[Watch the 28s v0.2.0 highlight film (`docs/assets/v0.2.0/dowel-v020-launch.mp4`)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/v0.2.0/dowel-v020-launch.mp4)** covering `dowel audit` (3/3 real broken paths), effect-level shell denials (24/24 routes held), and pre-compile seam collision checks (0 `tsc` runs before the catch).
 
 ---
 
