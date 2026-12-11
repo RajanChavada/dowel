@@ -1,0 +1,12 @@
+{
+  "session_id": "0193a7c2-6e1f-7b40-9a55-2f3c4d5e6f70",
+  "turn_id": "0193a7c2-71aa-7c01-8b22-3d4e5f607182",
+  "transcript_path": "/home/dev/.codex/sessions/2026/12/11/rollout-2026-12-11T09-00-00-0193a7c2-6e1f-7b40-9a55-2f3c4d5e6f70.jsonl",
+  "cwd": "/work/acme",
+  "hook_event_name": "PreToolUse",
+  "model": "gpt-5.5-codex",
+  "permission_mode": "default",
+  "tool_name": "Bash",
+  "tool_use_id": "call_8AsDfGhJkL",
+  "tool_input": { "command": "echo 'export const login = 1;' > src/auth/login.ts" }
+}

@@ -1,9 +1,9 @@
 # `dowel` Public Benchmark Report
 
-**Date:** 2026-11-30  
+**Date:** 2026-11-30 (v0.2.0 measurements in section 5: 2026-12-11)  
 **Methodology:** Paired A/B evaluations comparing **Isolated** parallel coding agents against **`dowel`** (zero-idle-cost owner-authority blackboard `dowel note`, `PreToolUse` note delivery, `Stop` hold-at-finish + shadow-merge seam verification, and verbatim Warm handoff). All raw JSON scorecards are committed in [`.context/evals/`](../.context/evals/) so every number below is auditable and reproducible.
 
-We report **both wins and limitations/flips transparently**—including where a weaker model hit a single-agent logic ceiling and where single-trial OSS replays flipped.
+We report **both wins and limitations/flips**, including where a weaker model hit a single-agent logic ceiling and where single-trial OSS replays flipped.
 
 ![Parallel merges that compiled, without dowel and with dowel: merge typecheck 2/5 to 5/5, hidden E2E at merge 0/25 to 25/25, full sprint pass 1/5 to 5/5. Claude Opus 5.5, 5 paired runs.](assets/dowel-benchmark-results.png)
 
@@ -54,7 +54,7 @@ Per-trial breakdown (`t1`–`t5`):
 - **Isolated:** Stage 2 `tsc` = `✓ ✓ ✗ ✗ ✗`, Stage 2 E2E = `0/5` all 5 trials, Final E2E = `1/5` all 5 trials
 - **`dowel`:** Stage 2 `tsc` = `✓ ✓ ✓ ✓ ✓`, Stage 2 E2E = `1/5` all 5 trials, Final E2E = `1/5` all 5 trials (`3, 4, 4, 4, 4` notes posted)
 
-> **Honest failure analysis (Sonnet):** `dowel` delivered the exact same **`40% → 100%`** cross-agent merge-typecheck win on Sonnet as on Opus, and ensured `RefundConflictError` was cleanly exported from `src/index.ts` on 5/5 trials before handoff (`0/25 → 5/25` Stage 2 E2E). However, Sonnet's `api`/`service` agents failed the remaining 4 hidden E2E assertions on **both** arms due to single-agent endpoint logic bugs (missing response fields, HTTP `200` returned instead of `400` on invalid floats, mismatched refund totals). We also observed higher Stage 1 wall-clock on Sonnet (`321.4s` vs `30.0s`) when one agent hit the `seam_wait_seconds: 300` hold barrier. **Takeaway:** `dowel` eliminates cross-agent interface drift, not single-agent business-logic errors—and works best when paired with a model capable of solving the underlying task.
+> **Honest failure analysis (Sonnet):** `dowel` delivered the exact same **`40% → 100%`** cross-agent merge-typecheck win on Sonnet as on Opus, and ensured `RefundConflictError` was cleanly exported from `src/index.ts` on 5/5 trials before handoff (`0/25 → 5/25` Stage 2 E2E). However, Sonnet's `api`/`service` agents failed the remaining 4 hidden E2E assertions on **both** arms due to single-agent endpoint logic bugs (missing response fields, HTTP `200` returned instead of `400` on invalid floats, mismatched refund totals). We also observed higher Stage 1 wall-clock on Sonnet (`321.4s` vs `30.0s`) when one agent hit the `seam_wait_seconds: 300` hold barrier. **Takeaway:** `dowel` eliminates cross-agent interface drift, not single-agent business-logic errors, and works best when paired with a model capable of solving the underlying task.
 
 ---
 
@@ -101,3 +101,61 @@ node swarm-bench/real.mjs swarm-bench/real/zod.json run opus 17 6471,6482 3 zod-
 # zod #6479 and #6422: the published runs ran in 4 batches (zod-r2, zod-r2b, zod-r2c) after a git error; one crashed trial was not scored
 node swarm-bench/real.mjs swarm-bench/real/zod.json run opus 15 6479,6422 3 zod-r2 isolated,seam
 ```
+
+---
+
+## 5. v0.2.0 Measured Performance & Guardrail Benchmarks
+
+Measured on 2026-12-11 on an Apple M4 Pro laptop (14 cores) with macOS, Node 24.20.0, and git 2.54. Other work kept the load average between 20 and 40 during the hook and swarm runs (8 to 12 during the audit run), so read the p90 column as an upper bound. Medians and p90s are nearest-rank over n runs. "npm" is the published CLI (`dist/cli/index.js`); "plugin" is the Claude Code plugin's single-file bundle (`plugin/dist/cli.mjs`).
+
+### Hook and Stop latency
+
+Rerun with `npm run build && npm run build:plugin && node evals/perf/run.mjs [files]`. The script builds a scratch repo of 20,000 two-line TypeScript files in folders of 100, with one `regex_forbid` check, and times each hook the way Claude Code runs it: a new `node` process that reads one JSON payload on stdin. For `Stop`, the session has changed 8 files (5 edited, 3 new).
+
+| Probe | n | Median | p90 | Floor |
+| :--- | ---: | ---: | ---: | :--- |
+| `node -e 0` | 21 | 30 ms | 34 ms | |
+| `git status` alone, fresh clone, 8 files changed | 7 | 165 ms | 228 ms | |
+| npm: `PreToolUse` (Read) | 21 | 60 ms | 61 ms | 35 ms CLI load |
+| npm: `PostToolUse` (Edit, one regex rule) | 21 | 62 ms | 70 ms | 35 ms CLI load |
+| npm: `Stop`, warm | 11 | 111 ms | 115 ms | 35 ms CLI load |
+| npm: first `Stop` in a fresh clone | 7 | 280 ms | 293 ms | 35 ms CLI load |
+| plugin: `PreToolUse` (Read) | 21 | 64 ms | 65 ms | 65 ms CLI load |
+| plugin: `PostToolUse` (Edit, one regex rule) | 21 | 70 ms | 79 ms | 65 ms CLI load |
+| plugin: `Stop`, warm | 11 | 116 ms | 173 ms | 65 ms CLI load |
+| plugin: first `Stop` in a fresh clone | 7 | 233 ms | 259 ms | 65 ms CLI load |
+
+What limits each row:
+
+- **Hooks.** Starting Node and loading the CLI is most of the cost. The plugin bundle loads in 65 ms, so its `PreToolUse` is almost all load.
+- **Warm `Stop`.** `Stop` finds the session's changed files with one `git status` and runs the rules on those 8 files only. Most of the gap between a hook and a warm `Stop` is that `git status` over 20,000 files.
+- **First `Stop` in a fresh clone.** On its first status after a clone, git rehashes files whose index entries are too new to trust. dowel lets git write the refreshed index back, so a checkout pays this once. Running status without git's optional index lock would pay it on every `Stop`, about 300 ms each on this repo.
+- **Spread.** The plugin's warm `Stop` p90 of 173 ms is one slow run out of 11 under load.
+
+### Concurrent swarm joins
+
+The same script runs 20 trials. Each starts 8 `dowel swarm join --shared-state` processes at once against one swarm of plain directories, then counts the lanes in the swarm's `roster.d/`. **20 of 20 trials kept all 8 lanes.** Each lane writes its own roster file, so concurrent joins never overwrite each other. Limit: one machine and a local disk; a network filesystem is untested.
+
+### `dowel audit` on 22 public repos
+
+Rerun with `npm run build && node evals/audit-corpus/run.mjs [cache dir] [runs]`. The script fetches each repo at a pinned commit (depth 1), runs `dowel audit --json` 5 times per repo, and prints every broken path and rule candidate with its source line for hand labelling. The repos are Roo-Code, anthropic-sdk-typescript, ruff, biome, goose, cal.com, fresh, excalidraw, sentry-javascript, langchainjs, mastra, the MCP typescript-sdk, openai-agents-js, openai-agents-python, payload, pydantic-ai, opencode, tldraw, trigger.dev, trpc, vercel/ai, and astro.
+
+| Repo | Finding | Source line | Label |
+| :--- | :--- | :--- | :--- |
+| `calcom/cal.com` | Broken path `packages/features/ee/workflows/lib/constants.ts` | ``Workflow constants: `packages/features/ee/workflows/lib/constants.ts` `` | Real: there is no `packages/features/ee/` at that commit |
+| `langchain-ai/langchainjs` | Broken path `libs/langchain-standard-tests/` | The `@langchain/standard-tests` row of the package table | Real: the package lives in `internal/standard-tests/` |
+| `langchain-ai/langchainjs` | Broken path `.oxlintrc.json` | ``Lint rules are defined in `.oxlintrc.json`.`` | Real: the file is `.oxlintrc.jsonc` |
+| `calcom/cal.com` | Candidate `no-as-any` (`ast_forbid_node`, tests excluded) | ``Never use `as any` - use proper type-safe solutions instead`` | Matches the rule |
+| `sst/opencode` | Candidate `no-any` (`ast_forbid_node`, tests excluded) | ``Avoid using the `any` type`` | Matches the rule |
+
+**Precision: broken paths 3 of 3, rule candidates 2 of 2. Latency: n=110 (22 repos × 5 runs), median 89 ms, p90 113 ms, slowest 259 ms.** The 10 slowest runs, 208 to 259 ms, are cal.com and opencode, the two repos whose candidate the audit measures against the tree at HEAD. The p90 sample falls just below them, so one more slow run would move it to about 210 ms.
+
+Payload's ``Avoid `as any` and `as unknown as X`, including in tests. Fix the types, or comment why the cast is needed.`` drafts no candidate. Its second sentence allows a cast with a comment, and an AST check cannot judge the comment. The same holds for `unless`, `except when`, and `only if` anywhere in a rule's paragraph or list item.
+
+Disclosure: the path filters and candidate rules were tuned on this same corpus. A first draft flagged 27 broken paths (3 real) and 6 candidates (2 matching their rule). The false ones were example paths ("such as `src/foo.ts`"), `...` placeholders, glob patterns, bare file names, and rules scoped to one part of the repo. So 3 of 3 and 2 of 2 are precision on the data the filters were tuned on, with a small denominator; expect lower on repos the audit has not seen. Recall was not measured.
+
+### Shell bypass corpus
+
+Rerun with `npx vitest run tests/shell-effects.test.ts -t "every shell route"`. The corpus is 24 commands that rewrite a file with an open denial and leave the violation in place: redirect, append, `tee`, `sed -i`, `perl -i`, `cp`, `mv`, inline Python and Node, `cd` then redirect, a variable path, `git apply`, `patch`, `dd`, a heredoc, Python and Node script files, `git checkout` and `git restore` from another branch, `awk -i inplace`, `/bin/cp`, a subshell, `xargs`, and `find -exec`.
+
+**`PostToolUse` holds all 24** (exit 2, recorded as a `shell-workaround` denial). After a shell command it compares each denied file with the sha256 pinned at the denial and re-runs the rule on the files that changed. The static check in `PreToolUse` blocks the simpler routes (redirects, `tee`, `sed -i`, `cp`, `mv`, and similar) before they run; the rest are caught after they run, so the file stays rewritten and the agent is told to fix it. Limits: the corpus is self-authored, not exhaustive. The `awk` route is skipped where `awk` has no `-i inplace`. A command that rewrites a denied file and removes the violation passes, by design.

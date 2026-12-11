@@ -1,0 +1,20 @@
+{
+  "conversation_id": "c0ffee00-1111-4222-8333-444455556666",
+  "generation_id": "9a8b7c6d-0000-4000-8000-000000000001",
+  "model": "composer-2",
+  "model_id": "composer-2",
+  "hook_event_name": "postToolUse",
+  "cursor_version": "2.4.0",
+  "workspace_roots": ["/work/acme"],
+  "user_email": null,
+  "transcript_path": "/home/dev/.cursor/projects/work-acme/agent-transcripts/c0ffee00-1111-4222-8333-444455556666.jsonl",
+  "tool_name": "StrReplace",
+  "tool_input": {
+    "path": "/work/acme/src/auth/login.ts",
+    "old_string": "Boolean(jwt)",
+    "new_string": "(console.log(jwt), true)"
+  },
+  "tool_output": "{\"success\":true}",
+  "duration": 41,
+  "tool_use_id": "toolu_cursor_02"
+}

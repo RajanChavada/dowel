@@ -3,10 +3,11 @@ import path from "node:path";
 import { ContextConfig, getLocalHomeDir, loadConfig } from "./config.js";
 import { resolveSwarmContext } from "./worktree-swarm.js";
 
-export type DenialSource = "check" | "stop-check" | "shell-workaround";
+export type DenialSource = "check" | "stop-check" | "shell-workaround" | "rule-integrity";
 
 export interface DenialRecord {
-  kind: "denied" | "resolved";
+  /** `observed`: a warning check that would have denied. It never opens a denial. */
+  kind: "denied" | "resolved" | "observed";
   /** ISO time. */
   at: string;
   sessionId?: string;
@@ -19,6 +20,8 @@ export interface DenialRecord {
   /** Denied records: 1 + the denials of this rule on this path since it was last resolved. */
   attempt?: number;
   detail?: string;
+  /** sha256 of the file's bytes when denied. Absent when the file did not exist, and on records written before it was kept. */
+  sha?: string;
 }
 
 export type DenialMeta = Pick<DenialRecord, "at" | "source" | "sessionId" | "agent" | "tool">;
@@ -35,7 +38,7 @@ export function denialLedgerPath(repoRoot: string, config?: ContextConfig): stri
 export class DenialLedger {
   constructor(readonly file: string) {}
 
-  read(): DenialRecord[] {
+  read(kinds: ReadonlyArray<DenialRecord["kind"]> = ["denied", "resolved"]): DenialRecord[] {
     if (!fs.existsSync(this.file)) return [];
     return fs
       .readFileSync(this.file, "utf8")
@@ -43,11 +46,15 @@ export class DenialLedger {
       .flatMap((line) => {
         try {
           const r = JSON.parse(line) as DenialRecord;
-          return (r.kind === "denied" || r.kind === "resolved") && typeof r.ruleId === "string" && typeof r.path === "string" ? [r] : [];
+          return kinds.includes(r.kind) && typeof r.ruleId === "string" && typeof r.path === "string" ? [r] : [];
         } catch {
           return []; // a torn or blank line is skipped
         }
       });
+  }
+
+  observe(rec: Omit<DenialRecord, "kind" | "attempt">): void {
+    this.append({ ...rec, kind: "observed" });
   }
 
   append(rec: DenialRecord): void {
@@ -139,6 +146,12 @@ function splitShell(command: string): ShellSegment[] {
   return segments;
 }
 
+const COMMAND_WRAPPERS = new Set(["sudo", "env", "command", "exec", "nohup", "time"]);
+const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
+
+/** The index of the word a simple command runs, past wrappers (`sudo`, `env`) and `NAME=value` assignments; -1 for none. */
+const commandStart = (words: string[]): number => words.findIndex((w) => !COMMAND_WRAPPERS.has(w) && !ENV_ASSIGNMENT.test(w));
+
 const INTERPRETERS = new Set(["python", "node", "ruby", "perl", "bun", "deno"]);
 const COPIERS = new Set(["cp", "mv", "install", "rsync", "ln"]);
 const WRITE_CALL = /write|append|open\([^)]*,\s*['"][wax>+]/i;
@@ -159,7 +172,7 @@ export function detectShellWrite(command: string, paths: string[], opts: { repoR
     const redirected = firstHit(redirects);
     if (redirected) return redirected;
 
-    const start = words.findIndex((w) => w !== "sudo" && !/^[A-Za-z_]\w*=/.test(w));
+    const start = commandStart(words);
     if (start < 0) continue;
     const name = path.basename(words[start]);
     const args = words.slice(start + 1);
@@ -182,4 +195,28 @@ export function detectShellWrite(command: string, paths: string[], opts: { repoR
     }
   }
   return null;
+}
+
+/** Global git options whose value is the next word. */
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"]);
+/** Subcommands that write or apply the stash stack. A bare `git stash`, or one followed by an option, is `push`. */
+const MUTATING_STASH = new Set(["push", "save", "pop", "apply", "drop", "clear", "branch", "store"]);
+
+/**
+ * The directories whose repository each `git stash` in `command` writes or applies the stash stack of: `cwd`, moved by
+ * each `-C <path>` before `stash` in turn. Empty when none does; `list`, `show` and `create` only read.
+ */
+export function mutatingGitStashTargets(command: string, cwd: string): string[] {
+  // ponytail: same word scan as detectShellWrite, so `(git stash)`, `sh -c "git stash"` and a `cd` before it are missed
+  return splitShell(command).flatMap(({ words }) => {
+    let i = commandStart(words);
+    if (i < 0 || path.basename(words[i]) !== "git") return [];
+    let dir = cwd;
+    for (i++; words[i]?.startsWith("-"); i++) {
+      if (words[i] === "-C" && words[i + 1] !== undefined) dir = path.resolve(dir, words[i + 1]);
+      if (GIT_VALUE_OPTIONS.has(words[i])) i++;
+    }
+    const sub = words[i + 1];
+    return words[i] === "stash" && (sub === undefined || sub.startsWith("-") || MUTATING_STASH.has(sub)) ? [dir] : [];
+  });
 }

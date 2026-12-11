@@ -1,0 +1,16 @@
+{
+  "session_id": "3f2b9c4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f",
+  "transcript_path": "/home/dev/.claude/projects/-work-acme/3f2b9c4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f.jsonl",
+  "cwd": "/work/acme",
+  "permission_mode": "default",
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Edit",
+  "tool_input": {
+    "file_path": "/work/acme/src/auth/login.ts",
+    "old_string": "export const login = (jwt: string) => Boolean(jwt);",
+    "new_string": "export const login = (jwt: string) => {\n  console.log(jwt);\n};",
+    "replace_all": false
+  },
+  "tool_response": { "filePath": "/work/acme/src/auth/login.ts", "success": true },
+  "tool_use_id": "toolu_01ABCDEFGHJKLMNPQRSTUVWX"
+}

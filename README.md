@@ -4,7 +4,7 @@
 
 [![Node >= 22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests: 166 passing](https://img.shields.io/badge/tests-166%20passing-brightgreen)](tests/)
+[![Tests: 313 passing](https://img.shields.io/badge/tests-313%20passing-brightgreen)](tests/)
 [![MCP: stdio + HTTP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-purple)](#agent--assistant-integrations)
 
 Like a wooden dowel pin joining two boards, **`dowel`** holds parallel coding agents together at the seams before they merge. It enforces repo rules deterministically instead of hoping agents read prose.
@@ -23,17 +23,17 @@ In Claude Code, the self-contained plugin needs no npm install:
 Or install the CLI and wire a repo:
 
 ```bash
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.3/rajanc-dowel-0.1.3.tgz
-dowel init --ci   # .context/, Claude Code hooks, MCP config, and the GitHub CI gate
+npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
+dowel init --ci   # .context/, Claude Code and Codex CLI hooks, MCP config, and the GitHub CI gate
 ```
 
-**What v0.1.3 enforces:** Claude Code blocks edits and holds `Stop`, through the plugin or `dowel init`. Codex CLI, Cursor, and GitHub Copilot get the MCP tools and the CI gate, but their hooks are not wired yet, so nothing blocks inside those hosts before CI. Multi-host hook normalization ships in v0.2.0.
+**What v0.2.0 enforces:** In Claude Code, through the plugin or `dowel init`, hooks block a violating edit and hold `Stop` once when the session's changes break a rule, so the agent fixes them. A violation left on the retry ends the turn with a `systemMessage`, never a loop. That path is live-verified. `dowel init` also writes Codex CLI hooks, and the hook runtime reads Codex CLI, Cursor, and GitHub Copilot payloads, but those three hosts are payload-verified only: tested against payloads in each host's documented shape, not yet observed in a live session. The CI gate runs the same rules for every host. See [host support](#agent--assistant-integrations).
 
 ### 30-Second Demo
 
 [![Watch the 30-second dowel launch demo](docs/assets/dowel-demo-poster.png)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)
 
-> **[Watch / download the full 30s 60fps demo (`docs/assets/dowel-launch.mp4`)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)** — Two Claude Code agents pass `tsc` separately, the merge breaks, then `dowel` catches the exact error with the peer's new type attached before the agent can say done.
+> **[Watch / download the full 30s 60fps demo (`docs/assets/dowel-launch.mp4`)](https://github.com/RajanChavada/dowel/raw/main/docs/assets/dowel-launch.mp4)**. Two Claude Code agents pass `tsc` separately, the merge breaks, then `dowel` catches the exact error with the peer's new type attached before the agent can say done.
 
 ---
 
@@ -74,19 +74,32 @@ Running multiple coding agents in parallel fails in four predictable ways:
 
 ### Core Capabilities
 
-1. **Shadow-Merge Seam Verification** — At `Stop`, `dowel` waits for peers' first pass, shadow-merges owned files, runs your typechecker/compiler (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) plus public barrel and optional smoke checks, and routes *only* errors in that agent's owned files (with peer snippets) back for one bounded repair round. Clean merges spend **`$0` tokens**.
-2. **Deterministic Rules, Enforced in Hooks and CI** — Zero-LLM AST, regex, and paired-test rules in `.context/checks/` deny a violating edit in `PostToolUse`, hold `Stop` until they pass, and fail `dowel check` in CI. AST rules use the project's own `typescript`. A hook that cannot load it still enforces every other rule and reports the AST rules it did not run (`[dowel] <rule> not run: <reason>`); `dowel check` fails instead of skipping.
-3. **Denial Memory & Hint-Free Enforcement** — Hook denials print `DENIED [ruleId] file:line — message` with **no `Fix:` hint or alternative tool suggestion** (research shows hint lines raise agent bypass rates from `3–30%` to `46–100%`). Open denials live in an append-only `denials.jsonl` ledger (shared across swarm agents), label repeats as `REPEAT DENIAL (attempt N, ...)`, block Bash shell workarounds (`>`, `>>`, `tee`, `sed -i`, `perl -i`, `cp`/`mv`, inline scripts) in `PreToolUse`, and auto-resolve once the rule passes.
-4. **Baton Test-Count Regression Guard (`dowel guard`)** — Re-runs a pinned test command at `Stop` and rejects turns where passing tests drop or skipped tests increase.
-5. **Zero-Idle-Cost Swarm Blackboard (`dowel note`)** — Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
-6. **Verbatim Memory** — Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and candidate checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
-7. **Assistant MCP Bridge (`dowel mcp`)** — Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to coding hosts and personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via token-authenticated `--http`) without polluting coding prompts.
+1. **Shadow-Merge Seam Verification:** At `Stop`, `dowel` waits for peers' first pass, shadow-merges owned files, runs your typechecker/compiler (`tsc`, `mypy`, `pyright`, Python tracebacks, monorepo `cd <pkg>` paths) plus public barrel and optional smoke checks, and routes *only* errors in that agent's owned files (with peer snippets) back for one bounded repair round. Before the typecheck it reports two lanes changing the same file, a lane changing a file another lane owns, and two new migrations taking the same number. Clean merges spend **`$0` tokens**.
+2. **Deterministic Rules, Enforced in Hooks and CI:** Zero-LLM AST, regex, and paired-test rules in `.context/checks/` deny a violating edit in `PostToolUse` and fail `dowel check` in CI on the whole tree. If a file the session changed breaks a rule, `Stop` holds once so the agent fixes it. It never holds twice: if a violation remains on the retry, the agent finishes and dowel prints a `systemMessage` saying it finished without full proof. AST rules use the project's own `typescript`. A hook that cannot load it still enforces every other rule and reports the AST rules it did not run (`[dowel] <rule> not run: <reason>`); `dowel check` fails instead of skipping.
+3. **Denial Memory & Hint-Free Enforcement:** Hook denials print `DENIED [ruleId] file:line — message` with **no `Fix:` hint or alternative tool suggestion** (research shows hint lines raise agent bypass rates from `3–30%` to `46–100%`). Open denials live in an append-only `denials.jsonl` ledger (shared across swarm agents), label repeats as `REPEAT DENIAL (attempt N, ...)`, block Bash shell workarounds (`>`, `>>`, `tee`, `sed -i`, `perl -i`, `cp`/`mv`, inline scripts) in `PreToolUse`, hold any later shell command that rewrites a denied file and leaves the violation, and auto-resolve once the rule passes.
+4. **Baton Test-Count Regression Guard (`dowel guard`):** Re-runs a pinned test command at `Stop` and rejects turns where passing tests drop or skipped tests increase. A new branch compares against the baseline of the commit it forked from.
+5. **Zero-Idle-Cost Swarm Blackboard (`dowel note`):** Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
+6. **Verbatim Memory:** Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and candidate checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
+7. **Assistant MCP Bridge (`dowel mcp`):** Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to coding hosts and personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via token-authenticated `--http`) without polluting coding prompts.
+
+### What's New in v0.2.0
+
+- **`Stop` checks what the session changed.** dowel records a baseline when the session starts, so `Stop` runs the rules on the files the session changed and passes over old violations in files it never touched. `dowel check` and CI still check the whole tree.
+- **Rule integrity.** `Stop` holds once if a check in `.context/checks/`, `.context/config.yaml`, or the hooks in `.claude/settings.json` or `.codex/hooks.json` changed during the session: a rule deleted, weakened, or switched from `error` to `warning`, or a hook removed.
+- **`severity: warning` now observes.** A warning check records an observed event and never blocks, opens a denial, or holds a shell command. `dowel check` exits 1 only on an `error` violation, and `dowel status` counts observed events per rule. Before v0.2.0 a warning blocked like an error, so a check you marked `warning` by hand stops blocking after you upgrade.
+- **Shell commands are judged by their effect.** Every denial pins the sha256 of the file's bytes. After a shell command, dowel re-checks this session's denied files whose bytes changed and holds the command if the violation is still there, whatever route wrote the file.
+- **Seam clashes before the typecheck.** The seam check reports `CTX_SEAM_COLLISION` (two lanes changed the same file), `CTX_SEAM_OWNERSHIP` (a lane changed a file another lane owns), and `CTX_SEAM_MIGRATION_DUP` (two new migrations take the same number) before any compiler output. `--owns` is optional and defaults to the files the checkout changes.
+- **No silent finish.** A seam command that cannot run (a missing binary, a crash, a timeout) fails the seam check instead of passing it. When `Stop` lets an agent finish without full proof (a rule or the test guard still failing after its one block, a peer that never published, rule files changed, an internal error), it prints `{"systemMessage":"[dowel] Finished without full proof: ..."}`. An orchestrator should read that line as "not proven", never as "passed".
+- **Test guard on new branches.** A new branch or a detached HEAD compares against the newest stored baseline from a commit it descends from, so a lane that deletes a test before its first `Stop` is caught.
+- **`dowel audit`.** Checks `AGENTS.md`, `CLAUDE.md`, Cursor rules, and Copilot instructions for broken paths, missing `npm run` scripts, duplicated lines, and checks that never run, and turns backticked rules such as "never use `as any`" into `warning` candidate checks. `--write` writes only candidates with zero violations at HEAD. Broken paths and missing scripts exit 1, so it works as a CI lint.
+- **More hosts.** `dowel init` and `dowel join` write Codex CLI hooks (`.codex/hooks.json`, matching `Bash` and `apply_patch`) and give `Stop` a 900 s timeout. The `dowel` hooks that v0.1.2 and v0.1.3 wrote are upgraded in place to this release's matchers and `Stop` timeout. A pre-rename `ctx hook stop` entry is kept as written, without the new timeout. The hook runtime reads Codex CLI, Cursor, and Copilot payloads.
+- **Worktree safety.** A `git stash` that writes or applies the stash stack in a linked worktree is blocked, because every worktree of the repo shares that stack. `swarm spawn` and `swarm join` name the ignored env files a lane lacks, without reading or copying them.
 
 ---
 
 ## Benchmarks
 
-Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips transparently—full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
+Every feature in `dowel` is kept or killed via paired A/B evaluations. We publish wins, limitations, and single-trial flips. Full methodology and per-trial data live in **[docs/BENCHMARKS.md](docs/BENCHMARKS.md)** and [`.context/evals/`](.context/evals/).
 
 ![Same sprint, 5 runs each way across Claude Opus 5.5 and Claude Sonnet](docs/assets/dowel-benchmark-results.png)
 
@@ -135,6 +148,25 @@ Three parallel agents (`data`, `service`, `api`) build a feature with a mid-flig
 
 > **What we killed:** Proactive pre-tool prose lesson injection was removed after 18 held-out `sindresorhus/ky` PR replays showed **`+15.8%` token cost**, **`0%` hidden-test lift**, and **`0/9` review comments prevented**.
 
+### v0.2.0 Measured Performance & Guardrail Benchmarks
+
+Measured on 2026-12-11 on an Apple M4 Pro laptop (Node 24.20.0, git 2.54) while other work kept the load average between 20 and 40 (8 to 12 for the audit row). Each row links to its method and rerun command in [docs/BENCHMARKS.md](docs/BENCHMARKS.md#5-v020-measured-performance--guardrail-benchmarks). Where two numbers appear, the first is the npm CLI and the second is the Claude Code plugin's bundled CLI.
+
+| Probe | n | Median | p90 | Floor |
+| :--- | ---: | ---: | ---: | :--- |
+| [`PreToolUse` hook (Read)](docs/BENCHMARKS.md#hook-and-stop-latency) | 21 each | 60 / 64 ms | 61 / 65 ms | Node start 30 ms; CLI load 35 / 65 ms |
+| [`PostToolUse` hook (Edit, one regex rule)](docs/BENCHMARKS.md#hook-and-stop-latency) | 21 each | 62 / 70 ms | 70 / 79 ms | Same |
+| [`Stop`, 20,000-file repo, 8 files changed](docs/BENCHMARKS.md#hook-and-stop-latency) | 11 each | 111 / 116 ms | 115 / 173 ms | Same |
+| [First `Stop` in a fresh clone of that repo](docs/BENCHMARKS.md#hook-and-stop-latency) | 7 each | 280 / 233 ms | 293 / 259 ms | `git status` alone: 165 ms median, 228 ms p90 |
+| [`dowel audit` on 22 public repos](docs/BENCHMARKS.md#dowel-audit-on-22-public-repos) | 110 (22 × 5) | 89 ms | 113 ms | Slowest run 259 ms |
+
+| Guardrail | Result | Limit |
+| :--- | :--- | :--- |
+| [Audit broken paths that are real](docs/BENCHMARKS.md#dowel-audit-on-22-public-repos) | 3 of 3 | The audit's filters were tuned on this corpus |
+| [Audit rule candidates that match the rule's intent](docs/BENCHMARKS.md#dowel-audit-on-22-public-repos) | 2 of 2 | Same |
+| [Shell routes that rewrite a denied file and are held](docs/BENCHMARKS.md#shell-bypass-corpus) | 24 of 24 | Self-authored corpus; most routes are caught after the command runs, not before |
+| [Trials where 8 lanes joining one swarm at once all land in the roster](docs/BENCHMARKS.md#concurrent-swarm-joins) | 20 of 20 | One machine, plain directories |
+
 ---
 
 ## Quickstart
@@ -152,7 +184,7 @@ For the CLI (CI gate, swarms, other hosts):
 
 ```bash
 # From the GitHub release (npm install -g @rajanc/dowel works once npm finishes its review):
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.1.3/rajanc-dowel-0.1.3.tgz
+npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
 
 # Or from source:
 git clone https://github.com/RajanChavada/dowel.git && cd dowel
@@ -166,6 +198,8 @@ npm install && npm run build && npm link
 ```bash
 dowel init --ci      # scaffolds .context/, wires Claude Code hooks, MCP config for Claude Code and Cursor, adds CI gate
 ```
+
+Where Codex CLI is installed, or the repo already has `.codex/`, `dowel init` also writes `.codex/hooks.json`. Codex loads it once you trust it in `/hooks`.
 
 Use the plugin or `dowel init`'s Claude Code hooks in a repo, not both: each wires the same hooks, so every hook would run twice.
 
@@ -198,20 +232,27 @@ dowel note "Added RefundConflictError (HTTP 409) in src/types/models.ts; re-expo
 dowel swarm status
 ```
 
+#### Parallel lanes checklist
+
+1. `dowel swarm spawn` gives each lane its tracked files plus symlinked `node_modules`, `.venv`, and `venv`. Nothing else.
+2. dowel never copies or links `.env` files. `swarm spawn` and `swarm join` name the ignored env files a lane lacks. Copy what each lane needs, or let your orchestrator's setup step do it.
+3. Give each lane its own dev-server port and database. dowel does not launch your app.
+4. Make `test_count_command` run without secrets. Otherwise a lane with no `.env` can fail the `Stop` test guard for environment reasons rather than code.
+
 ---
 
 ## Agent & Assistant Integrations
 
-| Tool | What works in v0.1.3 | Setup |
-| :--- | :--- | :--- |
-| **Claude Code** | Hooks deny violating edits and shell workarounds and hold an unfinished `Stop`; MCP tools. | Plugin: `/plugin marketplace add RajanChavada/dowel`, then `/plugin install dowel@dowel`. The marketplace file `.claude-plugin/marketplace.json` points at `plugin/`: manifest `plugin/.claude-plugin/plugin.json`, hooks `plugin/hooks/hooks.json`, bundled CLI `plugin/dist/cli.mjs`, skill `plugin/skills/dowel-swarm/`, command `plugin/commands/dowel-team.md`. Or per repo: `dowel init`. |
-| **Codex CLI** | MCP tools and the CI gate; transcript capture. | `codex mcp add dowel -- dowel mcp --repo .`, and `dowel capture --agent codex`. |
-| **Cursor** | MCP tools and the CI gate; transcript capture. | `dowel init` writes `.cursor/mcp.json`; `dowel capture --agent cursor`. |
-| **GitHub Copilot** | MCP tools and the CI gate. | Add `dowel mcp --repo .` as a stdio MCP server in Copilot's MCP settings. |
-| **Nous Hermes** | MCP tools. | `hermes mcp add dowel --command dowel --args mcp -r /path/to/repo` |
-| **xAI Grok Bot / Remote** | MCP tools over HTTP. | `DOWEL_MCP_TOKEN=your-secret dowel mcp --repo . --http 4318` (see below). |
+| Tool | Hooks in v0.2.0 | What works | Setup |
+| :--- | :--- | :--- | :--- |
+| **Claude Code** | Live-verified | Hooks deny violating edits and shell workarounds and hold an unfinished `Stop`; MCP tools. | Plugin: `/plugin marketplace add RajanChavada/dowel`, then `/plugin install dowel@dowel`. The marketplace file `.claude-plugin/marketplace.json` points at `plugin/`: manifest `plugin/.claude-plugin/plugin.json`, hooks `plugin/hooks/hooks.json`, bundled CLI `plugin/dist/cli.mjs`, skill `plugin/skills/dowel-swarm/`, command `plugin/commands/dowel-team.md`. Or per repo: `dowel init`. |
+| **Codex CLI** | Payload-verified | Hooks on `Bash` commands, `apply_patch` edits, and `Stop`; MCP tools and the CI gate; transcript capture. | `dowel init` writes `.codex/hooks.json` (trust it in `/hooks`); `codex mcp add dowel -- dowel mcp --repo .`; `dowel capture --agent codex`. |
+| **Cursor** | Payload-verified | The hook runtime reads Cursor's shell, edit, and stop payloads, but dowel writes no Cursor hook file. MCP tools and the CI gate; transcript capture. | `dowel init` writes `.cursor/mcp.json`; `dowel capture --agent cursor`. |
+| **GitHub Copilot** | Payload-verified | The hook runtime reads Copilot's shell, edit, and stop payloads, but dowel writes no Copilot hook file. MCP tools and the CI gate. | Add `dowel mcp --repo .` as a stdio MCP server in Copilot's MCP settings. |
+| **Nous Hermes** | None | MCP tools. | `hermes mcp add dowel --command dowel --args mcp -r /path/to/repo` |
+| **xAI Grok Bot / Remote** | None | MCP tools over HTTP. | `DOWEL_MCP_TOKEN=your-secret dowel mcp --repo . --http 4318` (see below). |
 
-Codex CLI, Cursor, and Copilot hooks are not wired in v0.1.3, so an edit in those hosts is not blocked as it happens. The CI gate (`dowel init --ci` writes `.github/workflows/dowel-gate.yml`) runs the same rules before merge. Multi-host hook normalization ships in v0.2.0.
+Live-verified means dowel's hooks have run in real sessions of that host. Payload-verified means the hook runtime is tested against payloads in the shape that host documents (`tests/fixtures/hooks/`), but no live session has been observed yet. In particular, whether Cursor and Copilot honor a `Stop` exit 2 is unconfirmed. The CI gate (`dowel init --ci` writes `.github/workflows/dowel-gate.yml`) runs the same rules before merge for every host.
 
 ### HTTP bridge (`dowel mcp --http`)
 
@@ -256,13 +297,32 @@ storage:
   warm_path: "git@github.com:org/team-dowel-warm.git"
 ```
 
+### Recipe: keep tests from mocking your own modules
+
+Save as `.context/checks/no-internal-mocks.check.yaml`. It flags `vi.mock`, `vi.doMock`, and `jest.mock` calls whose module path is relative or uses an `@/` or `~/` alias, and leaves package and `node:` mocks alone.
+
+```yaml
+id: no-internal-mocks
+lessonId: no-internal-mocks
+description: Mock the network edge, not your own modules
+scope: ["**/*.test.ts", "**/*.spec.ts", "**/*.test.tsx"]
+exclude: []   # required: the default exclude skips test files
+rule:
+  type: ast_forbid_node
+  kind: CallExpression
+  textPattern: "^(?:vi|jest)\\.(?:do)?[mM]ock\\(\\s*(?:import\\(\\s*)?['\"`](?:\\.{1,2}/|@/|~/)"
+  message: This test mocks an internal module. Mock the network or process edge instead.
+```
+
+Keep `exclude: []`. The default exclude (`**/*.test.ts`, `**/*.spec.ts`, `**/dist/**`) removes every file this check targets, so without it the check passes silently. `dowel audit` reports a check like that as one that never runs. Mocking internal modules is a reasonable choice in many codebases, so this ships as a recipe, not a default.
+
 ---
 
 ## CLI Reference
 
 | Category | Command | Description |
 | :--- | :--- | :--- |
-| **Setup** | `dowel init [--ci]` | Scaffold `.context/`, wire Claude Code hooks and MCP config (Claude Code, Cursor), build SQLite index, optional CI workflow. |
+| **Setup** | `dowel init [--ci]` | Scaffold `.context/`, wire Claude Code and Codex CLI hooks and MCP config (Claude Code, Cursor), build SQLite index, optional CI workflow. |
 | | `dowel join` | Zero-config setup for teammates cloning a `dowel`-enabled repo. |
 | | `dowel status` | Show local index stats, active lessons, and deterministic checks. |
 | **Swarms** | `dowel swarm spawn <agent>` | Create a disk-light git worktree (symlinked `node_modules`/`.venv`) and join the swarm. |
@@ -271,6 +331,7 @@ storage:
 | | `dowel swarm status` / `leave` | Inspect live swarm bindings/notes or detach from a swarm. |
 | **Enforcement** | `dowel check [files...]` | Run zero-LLM deterministic AST / regex / paired-test rules. |
 | | `dowel guard` | Run the Baton-style pinned test-count regression guard. |
+| | `dowel audit [--write] [--json]` | Audit agent instruction files for broken paths, missing scripts, duplicates, and checks that never run; draft checks from backticked rules. |
 | **Memory & Team** | `dowel capture` | Capture & locally redact Claude Code, Codex, and Cursor transcripts verbatim. |
 | | `dowel distill [--promote]` | Distill recurring verbatim signals & PR reviews into lessons and candidate checks. |
 | | `dowel history [query]` | Query Warm episodic history (`--depth index \| timeline \| detail`). |
@@ -278,6 +339,19 @@ storage:
 | | `dowel team [--markdown \| --html]` | Render team summary of enforced checks, lessons, expiry, and scorecard. |
 | **MCP Bridge** | `dowel mcp [--http <port> --token <bearer>]` | Run the 7-tool MCP server (`stdio` default, or HTTP JSON-RPC that requires `--token` or `DOWEL_MCP_TOKEN`). |
 | **Evaluation** | `dowel backtest` / `replay` / `oracle` | Stage A commit backtesting and Stage B held-out PR replay harnesses. |
+
+---
+
+## dowel and Merge Queues (git-mq)
+
+[git-mq](https://github.com/stefanpenner/git-mq) is a local merge queue that lives in Git refs. It serializes landings, runs `[[gates]]` on each candidate merged onto main, bisects batch failures, blocks direct pushes to main, and reads its gate config from the target branch so a candidate cannot weaken its own gates. That proves fit at landing time.
+
+dowel proves fit earlier, when the agent says it is done, inside the live session. It shadow-merges the parallel lanes' in-progress work, routes each error back to the agent that caused it with the peer's code inline, enforces rules on every edit, and catches deleted tests before the agent finishes. dowel has no queue, no landing, and no bisect.
+
+The two compose. `[[gates]] run = "dowel check"` turns dowel's rules into a landing gate, and dowel's seam check flags lanes changing the same file before landing, where git-mq's impact analysis sees the overlap at landing. Two caveats:
+
+- `dowel check` reads checks from the candidate's own tree, so a candidate can delete a check. Inside a session, rule integrity holds `Stop` for that; at the gate, nothing does yet.
+- `dowel guard` catches a deleted test only when that machine has stored a baseline for a commit the candidate descends from. With no stored baseline it proves only that the tests pass.
 
 ---
 
@@ -320,6 +394,12 @@ node swarm-bench/real.mjs swarm-bench/real/ky.json run opus 6 830 2 my-label iso
 
 # Python greenfield rebuild harness
 node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8
+
+# v0.2.0 hook, Stop, and concurrent swarm-join timings (builds a 20,000-file scratch repo)
+npm run build:plugin && node evals/perf/run.mjs
+
+# dowel audit precision and latency on 22 public repos at pinned commits
+node evals/audit-corpus/run.mjs
 ```
 
 ## License

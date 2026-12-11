@@ -136,12 +136,12 @@ export function buildContextMcpTools(repoRoot: string): McpToolSpec[] {
       },
       execute: async (raw) => {
         const parsed = z.object({ paths: z.array(z.string()).optional() }).parse(raw);
-        const violations = runRepoChecks(absRoot, parsed.paths);
+        const violations = runRepoChecks(absRoot, parsed.paths?.length ? parsed.paths : undefined);
         if (violations.length === 0) {
           return { content: [{ type: "text", text: "PASS: 0 check violations." }] };
         }
         const text = violations
-          .map((v) => `FAIL [${v.checkId}] ${v.file}:${v.line} — ${v.message}${v.fixHint ? ` (Fix: ${v.fixHint})` : ""}`)
+          .map((v) => `${v.severity === "warning" ? "WARN" : "FAIL"} [${v.checkId}] ${v.file}:${v.line} — ${v.message}${v.fixHint ? ` (Fix: ${v.fixHint})` : ""}`)
           .join("\n");
         return { content: [{ type: "text", text }] };
       },

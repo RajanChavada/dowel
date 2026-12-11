@@ -1,0 +1,15 @@
+{
+  "session_id": "0193a7c2-6e1f-7b40-9a55-2f3c4d5e6f70",
+  "turn_id": "0193a7c2-71aa-7c01-8b22-3d4e5f607182",
+  "transcript_path": "/home/dev/.codex/sessions/2026/12/11/rollout-2026-12-11T09-00-00-0193a7c2-6e1f-7b40-9a55-2f3c4d5e6f70.jsonl",
+  "cwd": "/work/acme",
+  "hook_event_name": "PostToolUse",
+  "model": "gpt-5.5-codex",
+  "permission_mode": "default",
+  "tool_name": "apply_patch",
+  "tool_use_id": "call_9QwErTyUiOp",
+  "tool_input": {
+    "command": "*** Begin Patch\n*** Update File: src/api/handler.ts\n@@\n-export const handler = () => 1;\n+// TODO: retry\n+export const handler = () => 1;\n*** Add File: src/api/route.ts\n+export const route = \"TODO\";\n*** Delete File: src/api/old.ts\n*** Update File: src/api/legacy.ts\n*** Move to: src/api/modern.ts\n@@\n-export const legacy = 1;\n+export const modern = 1;\n*** End Patch\n"
+  },
+  "tool_response": "Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess. Updated the following files:\nM src/api/handler.ts\nA src/api/route.ts\nD src/api/old.ts\nM src/api/modern.ts\n"
+}

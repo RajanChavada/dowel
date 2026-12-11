@@ -525,8 +525,7 @@ export function createArmRunner(options: ReplayOptions): (task: ReplayTask, with
 
       const diff = diffAgainstBase(repoRoot, task.baseSha, ws, path.join(root, "git"));
       const violationsByCheck: Record<string, number> = {};
-      // an empty file list would make the runner walk the whole tree, so skip it explicitly
-      for (const v of diff.files.length > 0 ? evaluateChecksOnFiles(ws, checks, diff.files) : []) {
+      for (const v of evaluateChecksOnFiles(ws, checks, diff.files)) {
         violationsByCheck[v.checkId] = (violationsByCheck[v.checkId] ?? 0) + 1;
       }
 

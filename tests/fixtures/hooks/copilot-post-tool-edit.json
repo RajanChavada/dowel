@@ -1,0 +1,13 @@
+{
+  "hook_event_name": "PostToolUse",
+  "session_id": "5b1e7d02-3c4a-4f68-9b0d-1e2f3a4b5c6d",
+  "timestamp": "2026-12-11T14:00:00.000Z",
+  "cwd": "/work/acme",
+  "tool_name": "Edit",
+  "tool_input": {
+    "path": "/work/acme/src/auth/login.ts",
+    "old_str": "Boolean(jwt)",
+    "new_str": "(console.log(jwt), true)"
+  },
+  "tool_result": { "result_type": "success", "text_result_for_llm": "File /work/acme/src/auth/login.ts updated." }
+}

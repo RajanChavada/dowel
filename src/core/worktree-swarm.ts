@@ -1,17 +1,20 @@
 import fs from "node:fs";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { CONTEXT_DIR_NAME, getContextDir } from "./config.js";
+import { git, ignoredEnvFiles, resolveHeadSha } from "./git.js";
 import { joinRoster } from "./seam.js";
 
 export interface ActiveSwarmBinding {
   swarmId: string;
   agent: string;
+  /** Empty when the agent joined without `--owns`: the seam check then treats the files it changed as its own. */
   owns: string[];
   blackboardPath: string;
   rosterPath: string;
   worktreePath: string;
   startedAt: string;
+  /** HEAD when this checkout joined; null outside git or on an unborn HEAD. Absent from bindings written before it was recorded. */
+  baseSha?: string | null;
 }
 
 export interface GitWorktreeEntry {
@@ -32,11 +35,7 @@ export function getSwarmBindingPath(repoRoot: string): string {
  */
 export function resolveGitCommonDir(repoRoot: string): string {
   try {
-    const out = execFileSync("git", ["rev-parse", "--git-common-dir"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    const out = git(repoRoot, ["rev-parse", "--git-common-dir"]).trim();
     const resolved = path.resolve(repoRoot, out);
     return fs.existsSync(resolved) ? fs.realpathSync(resolved) : resolved;
   } catch {
@@ -47,11 +46,7 @@ export function resolveGitCommonDir(repoRoot: string): string {
 /** Lists all git worktrees belonging to this repository via `git worktree list --porcelain`. */
 export function discoverGitWorktrees(repoRoot: string): GitWorktreeEntry[] {
   try {
-    const out = execFileSync("git", ["worktree", "list", "--porcelain"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    const out = git(repoRoot, ["worktree", "list", "--porcelain"]);
     const entries: GitWorktreeEntry[] = [];
     let current: GitWorktreeEntry | null = null;
     for (const rawLine of out.split(/\r?\n/)) {
@@ -88,10 +83,11 @@ export function joinWorktreeSwarm(options: {
   repoRoot: string;
   swarmId: string;
   agent: string;
-  owns: string[];
+  owns?: string[];
   sharedStateDir?: string;
 }): ActiveSwarmBinding {
   const absRoot = path.resolve(options.repoRoot);
+  const owns = options.owns ?? [];
   const safeId = options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "_");
   const swarmDir = options.sharedStateDir
     ? path.resolve(options.sharedStateDir, safeId)
@@ -100,7 +96,7 @@ export function joinWorktreeSwarm(options: {
 
   const blackboardPath = path.join(swarmDir, "blackboard.jsonl");
   const rosterPath = path.join(swarmDir, "roster.json");
-  joinRoster(rosterPath, options.agent, options.owns);
+  joinRoster(rosterPath, options.agent, owns);
 
   if (!fs.existsSync(blackboardPath)) {
     fs.writeFileSync(blackboardPath, "", "utf8");
@@ -109,11 +105,12 @@ export function joinWorktreeSwarm(options: {
   const binding: ActiveSwarmBinding = {
     swarmId: options.swarmId,
     agent: options.agent,
-    owns: options.owns,
+    owns,
     blackboardPath,
     rosterPath,
     worktreePath: absRoot,
     startedAt: new Date().toISOString(),
+    baseSha: resolveHeadSha(absRoot),
   };
 
   const bindingPath = getSwarmBindingPath(absRoot);
@@ -130,11 +127,7 @@ const BINDING_EXCLUDE = `**/${CONTEXT_DIR_NAME}/${BINDING_FILENAME}`;
 function excludeFromGit(repoRoot: string): void {
   let exclude: string;
   try {
-    exclude = execFileSync("git", ["rev-parse", "--git-path", "info/exclude"], {
-      cwd: repoRoot,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    exclude = git(repoRoot, ["rev-parse", "--git-path", "info/exclude"]).trim();
   } catch {
     return;
   }
@@ -164,6 +157,8 @@ export function leaveWorktreeSwarm(repoRoot: string): boolean {
 
 const SYMLINKED_DEP_DIRS = ["node_modules", ".venv", "venv"];
 
+const realPath = (p: string): string => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p));
+
 /**
  * Spawns a disk-light sibling git worktree for a swarm agent:
  * - creates `git worktree add -b <branch> <worktreePath> HEAD`
@@ -174,11 +169,11 @@ export function spawnDiskLightWorktree(options: {
   repoRoot: string;
   swarmId: string;
   agent: string;
-  owns: string[];
+  owns?: string[];
   worktreePath?: string;
   branch?: string;
-}): { binding: ActiveSwarmBinding; worktreePath: string; branch: string; linkedDeps: string[] } {
-  const absRoot = fs.existsSync(options.repoRoot) ? fs.realpathSync(options.repoRoot) : path.resolve(options.repoRoot);
+}): { binding: ActiveSwarmBinding; worktreePath: string; branch: string; linkedDeps: string[]; missingEnvFiles: string[] } {
+  const absRoot = realPath(options.repoRoot);
   const safeSwarm = options.swarmId.replace(/[^a-zA-Z0-9._-]+/g, "-");
   const safeAgent = options.agent.replace(/[^a-zA-Z0-9._-]+/g, "-");
   const branch = options.branch ?? `swarm/${safeSwarm}/${safeAgent}`;
@@ -186,11 +181,7 @@ export function spawnDiskLightWorktree(options: {
     options.worktreePath ?? path.join(path.dirname(absRoot), `${path.basename(absRoot)}-${safeSwarm}-${safeAgent}`),
   );
 
-  execFileSync("git", ["worktree", "add", "-b", branch, targetDir, "HEAD"], {
-    cwd: absRoot,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  git(absRoot, ["worktree", "add", "-b", branch, targetDir, "HEAD"]);
 
   const linkedDeps: string[] = [];
   for (const dep of SYMLINKED_DEP_DIRS) {
@@ -209,7 +200,31 @@ export function spawnDiskLightWorktree(options: {
     owns: options.owns,
   });
 
-  return { binding, worktreePath: targetDir, branch, linkedDeps };
+  return { binding, worktreePath: targetDir, branch, linkedDeps, missingEnvFiles: findMissingIgnoredEnvFiles(targetDir) };
+}
+
+/**
+ * The git-ignored `.env` and `.env.*` files of the main checkout that the checkout holding `dir` lacks, as sorted
+ * names relative to its root. Only names are listed and only existence is checked: no env file is ever opened. Files
+ * inside a folder git ignores whole (`node_modules/`, `dist/`) are left out. Empty for the main checkout and outside git.
+ */
+export function findMissingIgnoredEnvFiles(dir: string): string[] {
+  let laneRoot: string;
+  try {
+    laneRoot = git(dir, ["rev-parse", "--show-toplevel"]).trim();
+  } catch {
+    return [];
+  }
+  const main = discoverGitWorktrees(laneRoot)[0]?.path;
+  if (!main || realPath(main) === realPath(laneRoot)) return [];
+  return ignoredEnvFiles(main).filter((f) => !fs.existsSync(path.join(laneRoot, f)));
+}
+
+/** One line naming the env files a lane lacks, or null when it lacks none. */
+export function formatMissingEnvNotice(missing: string[]): string | null {
+  return missing.length === 0
+    ? null
+    : `The lane lacks ignored env files the main checkout has: ${missing.join(", ")}. dowel never copies or links them.`;
 }
 
 /**
@@ -221,6 +236,8 @@ export function resolveSwarmContext(repoRoot: string): {
   rosterPath?: string;
   agent?: string;
   swarmId?: string;
+  /** HEAD when this checkout joined, from its binding. */
+  baseSha?: string | null;
 } {
   const binding = loadActiveSwarmBinding(repoRoot);
   return {
@@ -228,5 +245,6 @@ export function resolveSwarmContext(repoRoot: string): {
     rosterPath: process.env.CTX_SWARM_ROSTER || binding?.rosterPath,
     agent: process.env.CTX_AGENT || binding?.agent,
     swarmId: binding?.swarmId,
+    baseSha: binding?.baseSha,
   };
 }

@@ -19,19 +19,19 @@ const AST_RULE_TYPES: ReadonlySet<string> = new Set<AstRule["type"]>([
 
 const isAstRule = (rule: CheckRuleSpec): rule is AstRule => AST_RULE_TYPES.has(rule.type);
 
-function walkFiles(dir: string, repoRoot: string, out: string[]): void {
-  if (!fs.existsSync(dir)) return;
+/** The directories `dowel check` never walks. */
+export const SKIPPED_DIRS: ReadonlySet<string> = new Set(["node_modules", ".git", "dist", ".context"]);
+
+/** Every file under `repoRoot` outside `SKIPPED_DIRS`, as repo-relative posix paths: what a whole-tree `dowel check` reads. */
+export function listAllFiles(repoRoot: string, dir = repoRoot, out: string[] = []): string[] {
+  if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "dist" || entry.name === ".context") {
-      continue;
-    }
+    if (SKIPPED_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      walkFiles(full, repoRoot, out);
-    } else if (entry.isFile()) {
-      out.push(path.relative(repoRoot, full).replace(/\\/g, "/"));
-    }
+    if (entry.isDirectory()) listAllFiles(repoRoot, full, out);
+    else if (entry.isFile()) out.push(path.relative(repoRoot, full).split(path.sep).join("/"));
   }
+  return out;
 }
 
 function getLineNumber(content: string, offset: number): number {
@@ -262,8 +262,8 @@ function runAstRule(ts: TypeScript, check: DeclarativeCheck, rule: AstRule, relF
 }
 
 /**
- * Without `onSkip`, an AST rule that cannot load typescript throws. With it, that rule is reported to `onSkip`
- * and skipped, and every other rule still runs.
+ * Runs `checks` on `targetFiles` (undefined: the whole tree; empty: nothing). Without `onSkip`, an AST rule that cannot
+ * load typescript throws. With it, that rule is reported to `onSkip` and skipped, and every other rule still runs.
  */
 export function evaluateChecksOnFiles(
   repoRoot: string,
@@ -271,15 +271,11 @@ export function evaluateChecksOnFiles(
   targetFiles?: string[],
   onSkip?: (checkId: string, reason: string) => void,
 ): CheckViolation[] {
-  let files: string[];
-  if (targetFiles && targetFiles.length > 0) {
-    files = targetFiles
-      .map((f) => (path.isAbsolute(f) ? path.relative(repoRoot, f) : f).replace(/\\/g, "/"))
-      .filter((f) => fs.existsSync(path.join(repoRoot, f)));
-  } else {
-    files = [];
-    walkFiles(repoRoot, repoRoot, files);
-  }
+  const files = targetFiles
+    ? targetFiles
+        .map((f) => (path.isAbsolute(f) ? path.relative(repoRoot, f) : f).replace(/\\/g, "/"))
+        .filter((f) => fs.existsSync(path.join(repoRoot, f)))
+    : listAllFiles(repoRoot);
 
   const violations: CheckViolation[] = [];
   const read = (relFile: string): string => fs.readFileSync(path.join(repoRoot, relFile), "utf8");
@@ -332,11 +328,13 @@ export function evaluateChecksOnFiles(
   return violations;
 }
 
+/** `.context/checks/` on `targetFiles` (undefined: the whole tree; empty: nothing, without loading a check). */
 export function runRepoChecks(
   repoRoot: string,
   targetFiles?: string[],
   onSkip?: (checkId: string, reason: string) => void,
 ): CheckViolation[] {
+  if (targetFiles?.length === 0) return [];
   const checks = loadAllChecks(repoRoot);
   return evaluateChecksOnFiles(repoRoot, checks, targetFiles, onSkip);
 }

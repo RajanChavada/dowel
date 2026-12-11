@@ -1,0 +1,10 @@
+{
+  "session_id": "3f2b9c4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f",
+  "transcript_path": "/home/dev/.claude/projects/-work-acme/3f2b9c4e-5d6a-4b7c-8e9f-0a1b2c3d4e5f.jsonl",
+  "cwd": "/work/acme/src",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": { "command": "sed -i '' 's/jwt/token/' auth/login.ts", "description": "Rename the parameter" },
+  "tool_use_id": "toolu_01BCDEFGHJKLMNPQRSTUVWXY"
+}

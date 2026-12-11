@@ -13,3 +13,8 @@ export function logHookEvent(entry: Record<string, unknown>): void {
     // auditing must never break the agent session
   }
 }
+
+/** The stdout line of a Stop that lets the agent finish without the full proof. Blocking again would loop to the host's cap. */
+export function stopWithoutProof(parts: string[]): string {
+  return JSON.stringify({ systemMessage: `[dowel] Finished without full proof: ${parts.join("; ")}.` });
+}

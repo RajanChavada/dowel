@@ -4,6 +4,13 @@ import path from "node:path";
 import { SessionSignal, SessionSummary, SessionSummarySchema } from "../core/schemas.js";
 import { redactSecrets } from "./redact.js";
 
+const PATCH_HEADER = /\*\*\*\s+(?:(?:Update|Add|Delete)\s+File|Move\s+to):\s+([^\r\n]+)/g;
+
+/** Paths named by `*** Update|Add|Delete File:` and `*** Move to:` headers of an `apply_patch` body, in order, once each. */
+export function patchPaths(text: string): string[] {
+  return [...new Set([...text.matchAll(PATCH_HEADER)].map((m) => m[1].trim()).filter(Boolean))];
+}
+
 const CORRECTION_CUES = [
   /\bdon'?t\b/i,
   /\bstop\s+(?:adding|using|creating|wrapping)/i,
@@ -153,9 +160,7 @@ export function parseCodexTranscriptFile(
     // Extract touched paths from tool/function calls or apply_patch payloads
     if (entry.type === "response_item" && (payload.type === "function_call" || payload.type === "custom_tool_call")) {
       const argStr = typeof payload.arguments === "string" ? payload.arguments : typeof payload.input === "string" ? payload.input : "";
-      for (const m of argStr.matchAll(/\*\*\*\s+(?:Update|Add|Delete)\s+File:\s+([^\r\n]+)/g)) {
-        touchedPaths.add(normalizeRelativePath(m[1].trim(), repoRoot));
-      }
+      for (const p of patchPaths(argStr)) touchedPaths.add(normalizeRelativePath(p, repoRoot));
       try {
         const parsedArgs = JSON.parse(argStr) as Record<string, unknown>;
         const fp = parsedArgs.file_path ?? parsedArgs.path;

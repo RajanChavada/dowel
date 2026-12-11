@@ -1,9 +1,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createHash, randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { isFile, safeFileStem, writeFileAtomic } from "./files.js";
+import { changedFiles, committableEnvFiles, resolveHeadSha } from "./git.js";
+import { ownerOf, ownsPath, readJson, readRoster, type SwarmRoster } from "./roster.js";
+import { parseTypecheckErrors, type SeamError } from "./seam-errors.js";
 import { requireTypeScript } from "./typescript.js";
+
+export { joinRoster, ownerOf, readRoster, type SwarmRoster } from "./roster.js";
+export { parseSeamErrors, parseTypecheckErrors, type SeamError } from "./seam-errors.js";
 
 /**
  * Seam check for swarm runs. Agents work in separate checkouts, so a signature one agent changed
@@ -12,101 +18,38 @@ import { requireTypeScript } from "./typescript.js";
  * compiler errors in its own files, each with the lines of the other agent's file the error points at.
  */
 
-/** Who is in a swarm run and which paths each agent owns. $CTX_SWARM_ROSTER names the JSON file. */
-export interface SwarmRoster {
-  agents: Record<string, { owns: string[] }>;
-}
+const CLASH_CODES = new Set(["CTX_SEAM_COLLISION", "CTX_SEAM_OWNERSHIP", "CTX_SEAM_MIGRATION_DUP"]);
+/** A check on the merge that failed with nothing the parser could place on a file: a missing binary, a crash, a timeout. */
+const CHECK_FAIL = "CTX_SEAM_CHECK_FAIL";
+const MIGRATION_DIR = /^migrations?$/i;
+const MIGRATION_NUMBER = /^(\d+)[_-]/;
+const LINKED_DEPS = new Set(["node_modules", ".venv", "venv"]);
+const SKIP_CACHE = new Set(["__pycache__", ".pytest_cache", ".mypy_cache"]);
+const ENV_FILE = /^\.env(?:$|\.)/;
+const ENV_TEMPLATE = /\.(?:example|sample|template)$/;
+const SEAM_HEADERS = {
+  clash:
+    "[dowel] Before anything was typechecked, the files each agent changed were compared, and yours clash " +
+    "with other agents' work. Resolve each clash below in your own work before you finish.\n\n",
+  unplaced:
+    "[dowel] A check on the merged work of all agents failed without naming a file, so the merge is not proven " +
+    "to work. Read its output below. If the check could not run (a missing tool, a crash, a timeout), fix that if " +
+    "you can, and otherwise say in your reply that the merged work was not checked. If it ran and failed, fix the " +
+    "cause in your own files. This is your one repair round.\n\n",
+  compile:
+    "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. " +
+    "Fix only the errors below, in your own files, so they match what the other agents actually wrote " +
+    "(shown under each error). Change nothing else. This is your one repair round.\n\n",
+} as const;
 
-/** One file per agent in `roster.d/` beside the roster path, so concurrent joins never overwrite each other. */
-interface RosterEntry {
-  agent: string;
-  owns: string[];
-  joinedAt: string;
-}
+const SOURCE_REF = /([\w@./-]+\.[cm]?[jt]sx?)[(:](\d+)[,:]\d+/g; // a JS/TS file position inside a follow-up line
+const PY_SOURCE_REF = /([\w./-]+\.py)[(:](\d+)/g; // a Python file position inside a follow-up line
+const MODULE_REF = /['"](\.{1,2}\/[^'"]+)['"]/g; // a relative JS/TS import the message names
+const PY_MODULE_REF = /(?:from|module(?: named)?)\s+['"]([a-zA-Z_][\w.]*)['"]/g; // e.g. from 'warrantgen.infer'
+const TYPE_REF = /(?:does not exist (?:on|in) type|required in type) '([A-Za-z_$][\w$]*)'/g; // the named type a property error is about
+const NAMED_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+const MAX_DECLARATION_LINES = 12;
 
-const ROSTER_DIR = "roster.d";
-
-/** `roster.json` as dowel writes it: a snapshot of `roster.d/` for readers of the file, never read back. */
-interface DerivedRoster extends SwarmRoster {
-  _derived: true;
-}
-
-const isRosterEntry = (e: unknown): e is RosterEntry => {
-  const entry = e as Partial<RosterEntry> | null;
-  return (
-    typeof entry?.agent === "string" &&
-    typeof entry.joinedAt === "string" &&
-    Array.isArray(entry.owns) &&
-    entry.owns.every((p) => typeof p === "string")
-  );
-};
-
-/**
- * The roster at `rosterPath`: every `roster.d/` entry over a hand-written or legacy `roster.json`.
- * An agent listed in both keeps its `roster.d` entry. A `roster.json` dowel derived is ignored,
- * so removing an entry file removes that agent.
- */
-export function readRoster(rosterPath: string): SwarmRoster {
-  // no prototype: an agent named "__proto__" or "constructor" is an ordinary key
-  const agents: SwarmRoster["agents"] = Object.create(null);
-  const file = readJson(rosterPath) as Partial<DerivedRoster> | null;
-  if (!file?._derived) {
-    for (const [agent, entry] of Object.entries(file?.agents ?? {})) {
-      if (Array.isArray(entry?.owns)) agents[agent] = { owns: entry.owns };
-    }
-  }
-  const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
-  const entries = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
-    .filter((name) => name.endsWith(".json"))
-    .map((name) => readJson(path.join(dir, name)))
-    .filter(isRosterEntry)
-    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.agent.localeCompare(b.agent));
-  for (const e of entries) agents[e.agent] = { owns: e.owns };
-  return { agents };
-}
-
-/**
- * Adds `agent` by writing only its own entry. A missing or derived `roster.json` is then replaced by a fresh
- * snapshot, which a racing join can leave one agent behind; a hand-written one is left as written.
- */
-export function joinRoster(rosterPath: string, agent: string, owns: string[]): void {
-  const dir = path.join(path.dirname(rosterPath), ROSTER_DIR);
-  fs.mkdirSync(dir, { recursive: true });
-  const entry: RosterEntry = { agent, owns, joinedAt: new Date().toISOString() };
-  writeFileAtomic(path.join(dir, rosterEntryFile(agent)), JSON.stringify(entry, null, 2) + "\n");
-  if (fs.existsSync(rosterPath) && (readJson(rosterPath) as Partial<DerivedRoster> | null)?._derived !== true) return;
-  const snapshot: DerivedRoster = { ...readRoster(rosterPath), _derived: true };
-  writeFileAtomic(rosterPath, JSON.stringify(snapshot, null, 2) + "\n");
-}
-
-/** A name that stays inside `roster.d/`; the hash of the exact agent keeps distinct agents apart, even on case-insensitive disks. */
-function rosterEntryFile(agent: string): string {
-  const slug = agent.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 64);
-  return `${slug}-${createHash("sha256").update(agent).digest("hex").slice(0, 16)}.json`;
-}
-
-function writeFileAtomic(file: string, data: string): void {
-  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`);
-  fs.writeFileSync(tmp, data, "utf8");
-  fs.renameSync(tmp, file);
-}
-
-function readJson(file: string): unknown {
-  try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-export interface SeamError {
-  file: string;
-  line: number;
-  code: string;
-  message: string;
-  /** The compiler's indented follow-up lines: why the types differ, where a declaration lives. */
-  detail: string[];
-}
 
 export interface SeamSnippet {
   file: string;
@@ -118,128 +61,6 @@ export interface RoutedSeamError extends SeamError {
   snippets: SeamSnippet[];
 }
 
-/** `owned` covers itself and what sits under it as a path segment: `src/api` owns `src/api/x.ts`, not `src/api-client.ts`. */
-function ownsPath(owned: string, file: string): boolean {
-  const dir = relPath(owned).replace(/\/+$/, "");
-  if (dir === "" || dir === ".") return true;
-  const rel = relPath(file);
-  return rel === dir || rel.startsWith(dir + "/");
-}
-
-export function ownerOf(roster: SwarmRoster, file: string): string | null {
-  const hit = Object.entries(roster.agents).find(([, a]) => a.owns.some((p) => ownsPath(p, file)));
-  return hit ? hit[0] : null;
-}
-
-const PLAIN = /^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/; // file(12,3): error TS2322: ...
-const PRETTY = /^(.+?):(\d+):\d+ - error (TS\d+): (.*)$/; // file:12:3 - error TS2322: ...
-// Python linters / typecheckers: mypy, pyright, ruff (`file.py:12:5: error: ...` or `  file.py:12:5 - error: ...`)
-const PY_DIAG = /^\s*(.+?\.py):(\d+)(?::\d+)?(?:\s*-\s*|\s*:\s*)(?:error|Error)(?:\s*\[([^\]]+)\])?:\s*(.*)$/;
-// Python traceback frames & exception lines (matches built-in & custom *Error/*Exception classes)
-const PY_FRAME = /^\s*File "([^"]+)", line (\d+)(?:, in (.+))?$/;
-const PY_EXC = /^((?:[a-zA-Z_][\w]*\.)*[A-Z][\w]*(?:Error|Exception|Warning))(?::\s*(.*))?$/;
-
-function relPath(raw: string, root?: string): string {
-  let file = raw.trim();
-  if (root && path.isAbsolute(file)) {
-    const realRoot = fs.existsSync(root) ? fs.realpathSync(root) : root;
-    if (file.startsWith(realRoot + path.sep)) file = path.relative(realRoot, file);
-    else if (file.startsWith(root + path.sep)) file = path.relative(root, file);
-  }
-  return file.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-}
-
-function isRepoPythonFrame(file: string): boolean {
-  if (!file || file.startsWith("<") || path.isAbsolute(file)) return false;
-  return !file.includes(".venv/") && !file.includes("site-packages/") && !file.startsWith("..");
-}
-
-/**
- * Parses compiler/typecheck/traceback diagnostics across TypeScript (`tsc`) and Python
- * (`mypy`, `pyright`, `ruff`, `py_compile`, `python` / `pytest` tracebacks).
- * Paths under `root` are normalized to repo-relative POSIX paths.
- */
-export function parseTypecheckErrors(output: string, root?: string): SeamError[] {
-  const errors: SeamError[] = [];
-  let current: SeamError | null = null;
-  let pyFrames: Array<{ file: string; line: number; codeLine?: string }> = [];
-
-  for (const line of output.split("\n")) {
-    const m = PLAIN.exec(line) ?? PRETTY.exec(line);
-    if (m) {
-      pyFrames = [];
-      current = { file: relPath(m[1], root), line: Number(m[2]), code: m[3], message: m[4], detail: [] };
-      errors.push(current);
-      continue;
-    }
-
-    const pm = PY_DIAG.exec(line);
-    if (pm) {
-      pyFrames = [];
-      current = { file: relPath(pm[1], root), line: Number(pm[2]), code: pm[3] || "PY_ERROR", message: pm[4], detail: [] };
-      errors.push(current);
-      continue;
-    }
-
-    const fm = PY_FRAME.exec(line);
-    if (fm) {
-      current = null;
-      pyFrames.push({ file: relPath(fm[1], root), line: Number(fm[2]) });
-      continue;
-    }
-
-    if (pyFrames.length > 0) {
-      const em = PY_EXC.exec(line.trim());
-      if (em) {
-        const repoFrames = pyFrames.filter((f) => isRepoPythonFrame(f.file));
-        const chosen = repoFrames[repoFrames.length - 1];
-        if (chosen) {
-          const detail: string[] = [];
-          if (chosen.codeLine) detail.push(`  ${chosen.codeLine}`);
-          if (repoFrames.length > 1) {
-            for (const f of repoFrames.slice(0, -1).slice(-2)) {
-              detail.push(`  called from ${f.file}:${f.line}${f.codeLine ? ` (${f.codeLine})` : ""}`);
-            }
-          }
-          errors.push({
-            file: chosen.file,
-            line: chosen.line,
-            code: em[1],
-            message: em[2] ? `${em[1]}: ${em[2]}` : em[1],
-            detail,
-          });
-        }
-        pyFrames = [];
-        continue;
-      }
-      if (/^\s+\S/.test(line) && !pyFrames[pyFrames.length - 1].codeLine && !/^\s*\^+\s*$/.test(line)) {
-        pyFrames[pyFrames.length - 1].codeLine = line.trim();
-        continue;
-      }
-      if (line.trim() === "" || line.startsWith("Traceback ")) {
-        if (line.startsWith("Traceback ")) pyFrames = [];
-        continue;
-      }
-    }
-
-    if (current && /^\s+\S/.test(line)) {
-      current.detail.push(line.trimEnd());
-    } else {
-      current = null;
-    }
-  }
-  return errors;
-}
-
-export const parseSeamErrors = parseTypecheckErrors;
-
-const SOURCE_REF = /([\w@./-]+\.[cm]?[jt]sx?)[(:](\d+)[,:]\d+/g; // a JS/TS file position inside a follow-up line
-const PY_SOURCE_REF = /([\w./-]+\.py)[(:](\d+)/g; // a Python file position inside a follow-up line
-const MODULE_REF = /['"](\.{1,2}\/[^'"]+)['"]/g; // a relative JS/TS import the message names
-const PY_MODULE_REF = /(?:from|module(?: named)?)\s+['"]([a-zA-Z_][\w.]*)['"]/g; // e.g. from 'warrantgen.infer'
-const TYPE_REF = /(?:does not exist (?:on|in) type|required in type) '([A-Za-z_$][\w$]*)'/g; // the named type a property error is about
-const NAMED_IMPORT = /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](\.{1,2}\/[^'"]+)['"]/g;
-const MAX_DECLARATION_LINES = 12;
 
 /** The relative module that `source` imports `name` from, read off its named imports. */
 function importSourceOf(source: string, name: string): string | null {
@@ -375,7 +196,7 @@ export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
   const blocks = errors.slice(0, max).map((e) =>
     [
       `${e.file}(${e.line}): error ${e.code}: ${e.message}`,
-      ...e.detail.slice(0, 4),
+      ...(e.code === CHECK_FAIL ? e.detail : e.detail.slice(0, 4)),
       ...e.snippets.flatMap((s) => [
         `  ${s.file}${s.owner ? ` (owned by the ${s.owner} agent)` : ""} currently reads:`,
         ...s.lines.map((l) => `    ${l.n} | ${l.text}`),
@@ -383,50 +204,59 @@ export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
     ].join("\n"),
   );
   const more = errors.length > max ? `\n(${errors.length - max} more error(s) not shown.)` : "";
-  return (
-    "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. " +
-    "Fix only the errors below, in your own files, so they match what the other agents actually wrote " +
-    "(shown under each error). Change nothing else. This is your one repair round.\n\n" +
-    blocks.join("\n\n") +
-    more +
-    "\n"
-  );
+  const kind =
+    errors.length > 0 && errors.every((e) => CLASH_CODES.has(e.code))
+      ? "clash"
+      : errors.length > 0 && errors.every((e) => e.code === CHECK_FAIL)
+        ? "unplaced"
+        : "compile";
+  return SEAM_HEADERS[kind] + blocks.join("\n\n") + more + "\n";
 }
 
-const LINKED_DEPS = new Set(["node_modules", ".venv", "venv"]);
-const SKIP_CACHE = new Set(["__pycache__", ".pytest_cache", ".mypy_cache"]);
 const notDeps = (src: string): boolean => {
   const base = path.basename(src);
   return !LINKED_DEPS.has(base) && !SKIP_CACHE.has(base);
 };
 
-/** Copies the agent's owned paths to the shared seam directory. The rename makes it appear all at once. */
+/** True for an env file under `root` that git would not commit (outside git: any but a template). Such a file never leaves `root`. */
+function secretEnvTest(root: string): (src: string) => boolean {
+  const committable = committableEnvFiles(root);
+  return (src) => {
+    const name = path.basename(src);
+    if (!ENV_FILE.test(name)) return false;
+    return committable ? !committable.has(path.relative(root, src).split(path.sep).join("/")) : !ENV_TEMPLATE.test(name);
+  };
+}
+
+/** Copies the agent's owned paths, less its secret env files, to the shared seam directory. The rename makes it appear all at once. */
 export function publishSnapshot(ws: string, seamDir: string, agent: string, owns: string[]): void {
   const done = path.join(seamDir, agent);
   if (fs.existsSync(done)) return;
   const tmp = path.join(seamDir, `.${agent}.tmp`);
   fs.rmSync(tmp, { recursive: true, force: true });
   fs.mkdirSync(tmp, { recursive: true });
+  const secret = secretEnvTest(ws);
   for (const owned of owns) {
     const src = path.join(ws, owned);
-    if (fs.existsSync(src)) fs.cpSync(src, path.join(tmp, owned), { recursive: true, filter: notDeps });
+    if (fs.existsSync(src)) fs.cpSync(src, path.join(tmp, owned), { recursive: true, filter: (f) => notDeps(f) && !secret(f) });
   }
   fs.renameSync(tmp, done);
 }
 
 /**
  * This agent's checkout with every other agent's owned paths replaced by what they published.
- * Dependency directories (`node_modules`, `.venv`, `venv`) are linked, not copied; Python caches are skipped.
+ * Dependency directories (`node_modules`, `.venv`, `venv`) are linked, not copied; Python caches and secret env files are skipped.
  */
 export function buildShadowTree(ws: string, seamDir: string, roster: SwarmRoster, agent: string): string {
   const shadow = fs.mkdtempSync(path.join(os.tmpdir(), "ctx-seam-"));
   const deps: string[] = [];
+  const secret = secretEnvTest(ws);
   fs.cpSync(ws, shadow, {
     recursive: true,
     verbatimSymlinks: true,
     filter: (src) => {
       const base = path.basename(src);
-      if (SKIP_CACHE.has(base)) return false;
+      if (SKIP_CACHE.has(base) || secret(src)) return false;
       if (LINKED_DEPS.has(base)) {
         deps.push(path.relative(ws, src));
         return false;
@@ -545,9 +375,152 @@ export function findMissingBarrelExports(options: {
   return errors;
 }
 
+/** What one agent's checkout changed since it joined the swarm: `seam/<agent stem>.changed.json`. */
+interface LaneChanges {
+  agent: string;
+  /** Repo-relative paths that differ from the base commit, untracked ones included, deletions not. */
+  changed: string[];
+  /** The files in `changed` under a migrations folder that the base commit does not have: the only new files a check reads. */
+  added: string[];
+  updatedAt: string;
+}
+
 /**
- * Runs once per agent and swarm run, at the agent's first finish: publish, wait for the others,
- * typecheck + optional extra checks + barrel export check on the shadow merge, return this agent's errors.
+ * What `ws` changed since `baseSha` (HEAD when it joined), or since its HEAD now when that was not recorded or git
+ * no longer knows it. Empty without a commit to compare against (outside git, no commits yet), where every file would count.
+ */
+async function laneChanges(ws: string, agent: string, baseSha: string | null | undefined): Promise<LaneChanges> {
+  const lookup = startBatchCheck(ws); // started before the scan so that git's startup overlaps it
+  let base = baseSha ?? null;
+  let changed = base ? changedFiles(ws, base) : null;
+  if (changed === null) {
+    base = resolveHeadSha(ws);
+    changed = base ? changedFiles(ws, base) : null;
+  }
+  const known = base !== null && changed !== null ? changed : [];
+  const migrations = known.filter((f) => migrationSlot(f) !== null && !f.includes("\n"));
+  const answers = await lookup(migrations.map((f) => `${base}:./${f}\n`).join(""));
+  const added = migrations.filter((f, i) => answers[i] === `${base}:./${f} missing`);
+  return { agent, changed: known, added, updatedAt: new Date().toISOString() };
+}
+
+/** Starts `git cat-file --batch-check` in `ws`. Feed it its queries once; it resolves its output lines, or none when git fails. */
+function startBatchCheck(ws: string): (queries: string) => Promise<string[]> {
+  const child = spawn("git", ["cat-file", "--batch-check=%(objectname)"], { cwd: ws, stdio: ["pipe", "pipe", "ignore"] });
+  let out = "";
+  const done = new Promise<string[]>((resolve) => {
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (out += chunk));
+    child.once("error", () => resolve([]));
+    child.once("close", (code) => resolve(code === 0 ? out.split("\n") : []));
+  });
+  child.stdin.on("error", () => undefined); // git already exited: its exit code answers
+  return (queries) => {
+    child.stdin.end(queries);
+    return done;
+  };
+}
+
+function changesFile(seamDir: string, agent: string): string {
+  return path.join(seamDir, `${safeFileStem(agent)}.changed.json`);
+}
+
+function readLaneChanges(seamDir: string, agent: string): LaneChanges | null {
+  const c = readJson(changesFile(seamDir, agent)) as Partial<LaneChanges> | null;
+  const isPaths = (v: unknown): v is string[] => Array.isArray(v) && v.every((p) => typeof p === "string");
+  return c?.agent === agent && isPaths(c.changed) && isPaths(c.added) ? (c as LaneChanges) : null;
+}
+
+/** For `db/migrations/0042_add.sql` or `prisma/migrations/0042_add/migration.sql`: the folder, the entry in it and its leading number. */
+function migrationSlot(file: string): { dir: string; entry: string; number: string } | null {
+  const parts = file.split("/");
+  const at = parts.findLastIndex((part, i) => i < parts.length - 1 && MIGRATION_DIR.test(part));
+  const number = at >= 0 ? MIGRATION_NUMBER.exec(parts[at + 1])?.[1] : undefined;
+  return number === undefined ? null : { dir: parts.slice(0, at + 1).join("/"), entry: parts[at + 1], number };
+}
+
+const theAgents = (names: string[]): string =>
+  names.length === 1 ? `the ${names[0]} agent` : `the ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} agents`;
+
+/**
+ * What the changed-file lists show before anything compiles: a file a peer also changed, a file a peer claimed with
+ * `--owns` that this agent did not, and a new migration that takes the number of a peer's new migration in the same folder.
+ * A peer with no changes file (published by an older dowel) is only checked for ownership.
+ */
+function findSeamClashes(roster: SwarmRoster, agent: string, mine: LaneChanges, peers: Map<string, LaneChanges | null>): RoutedSeamError[] {
+  const clash = (file: string, code: string, message: string): RoutedSeamError => ({ file, line: 1, code, message, detail: [], snippets: [] });
+  const myOwns = roster.agents[agent].owns;
+  const changedBy = [...peers].flatMap(([peer, c]) => (c ? [{ peer, files: new Set(c.changed) }] : []));
+  const owners = Object.entries(roster.agents).filter(([peer, a]) => peer !== agent && a.owns.length > 0);
+  const errors: RoutedSeamError[] = [];
+
+  for (const file of mine.changed) {
+    const alsoChangedBy = changedBy.filter((c) => c.files.has(file)).map((c) => c.peer);
+    if (alsoChangedBy.length > 0) errors.push(clash(file, "CTX_SEAM_COLLISION", `${file} is also changed by ${theAgents(alsoChangedBy)}.`));
+    if (myOwns.some((p) => ownsPath(p, file))) continue;
+    const ownedBy = owners.filter(([, a]) => a.owns.some((p) => ownsPath(p, file))).map(([peer]) => peer);
+    if (ownedBy.length > 0) errors.push(clash(file, "CTX_SEAM_OWNERSHIP", `${file} is owned by ${theAgents(ownedBy)}.`));
+  }
+
+  const taken = new Map<string, Array<{ peer: string; entry: string }>>(); // keyed by folder and number
+  for (const [peer, c] of peers) {
+    for (const file of c?.added ?? []) {
+      const slot = migrationSlot(file);
+      if (!slot) continue;
+      const key = `${slot.dir}\0${slot.number}`;
+      const list = taken.get(key) ?? [];
+      if (!list.some((t) => t.peer === peer && t.entry === slot.entry)) taken.set(key, [...list, { peer, entry: slot.entry }]);
+    }
+  }
+  for (const file of mine.added) {
+    const slot = migrationSlot(file);
+    const others = slot ? (taken.get(`${slot.dir}\0${slot.number}`) ?? []).filter((t) => t.entry !== slot.entry) : [];
+    if (slot && others.length > 0) {
+      const named = others.map((t) => `${t.entry} from ${theAgents([t.peer])}`).join(", ");
+      errors.push(clash(file, "CTX_SEAM_MIGRATION_DUP", `${file} takes migration number ${slot.number} in ${slot.dir}/, as does the new ${named}.`));
+    }
+  }
+  return errors;
+}
+
+/** The roster with every agent that joined without `--owns` owning the files it changed. */
+function effectiveRoster(roster: SwarmRoster, lanes: Map<string, LaneChanges | null>): SwarmRoster {
+  const agents: SwarmRoster["agents"] = Object.create(null);
+  for (const [name, { owns }] of Object.entries(roster.agents)) agents[name] = { owns: owns.length > 0 ? owns : (lanes.get(name)?.changed ?? []) };
+  return { agents };
+}
+
+/** Waits until every peer is `ready` or the deadline passes, and returns the peers still not ready. */
+async function waitForPeers(peers: string[], ready: (peer: string) => boolean, deadline: number): Promise<string[]> {
+  for (;;) {
+    const missing = peers.filter((p) => !ready(p));
+    if (missing.length === 0 || Date.now() > deadline) return missing;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+/**
+ * What an agent's one seam round came to, kept in its marker: `started` until it ends, `waiting` while a peer has not
+ * published (the next finish retries without waiting again), and `unproven` with what kept it from passing.
+ */
+type RoundMarker = { outcome: "started" | "passed" | "waiting"; detail?: string } | { outcome: "unproven"; detail: string };
+
+function readMarker(file: string): RoundMarker {
+  const m = readJson(file) as Partial<RoundMarker> | null;
+  if (m?.outcome === "passed" || m?.outcome === "waiting") return { outcome: m.outcome };
+  if (m?.outcome === "unproven" && typeof m.detail === "string") return { outcome: "unproven", detail: m.detail };
+  return { outcome: "unproven", detail: m?.outcome === "started" ? "it did not finish" : "its outcome was not recorded" };
+}
+
+const errorSummary = (errors: RoutedSeamError[]): string =>
+  `the merged check failed (${errors.length} error${errors.length === 1 ? "" : "s"}, first ${errors[0].code} in ${errors[0].file})`;
+
+/**
+ * Runs once per agent and swarm run, at the agent's first finish: record what this checkout changed, wait for the
+ * others' records, report clashes between the changed-file lists, then publish, wait for the others' snapshots,
+ * typecheck + optional extra checks + barrel export check on the shadow merge, and return this agent's errors.
+ * The first clash report returns before anything is published or compiled and does not use up the round; a clash
+ * still there on the next finish is reported with the compiler's errors. A round that waited out a peer is retried at
+ * the next finish without waiting again. A later finish after a round that did not pass is told to `onSkip`.
  * A barrel check that cannot run (no typescript to parse with) is reported in `barrelSkipped`, never thrown,
  * so the compiler's errors still reach the agent.
  */
@@ -559,40 +532,91 @@ export async function seamRepairRound(opts: {
   extraCommands?: string[];
   barrelFile?: string;
   waitSeconds: number;
+  /** HEAD when this checkout joined the swarm; its HEAD now when absent. */
+  baseSha?: string | null;
+  /** Told why the merge was not proven when no round runs, so a round that did not pass is never taken for one. */
+  onSkip?: (reason: string) => void;
 }): Promise<{ checked: boolean; errors: RoutedSeamError[]; barrelSkipped?: string }> {
   const { ws, rosterPath, agent, command } = opts;
-  const roster = readRoster(rosterPath);
+  const unchecked = () => ({ checked: false, errors: [] });
+  const declared = readRoster(rosterPath);
   const seamDir = path.join(path.dirname(rosterPath), "seam");
   const marker = path.join(seamDir, `${agent}.checked`);
-  if (!roster.agents[agent] || fs.existsSync(marker)) return { checked: false, errors: [] };
+  if (!declared.agents[agent]) return unchecked();
+  const prior = fs.existsSync(marker) ? readMarker(marker) : null;
+  if (prior?.outcome === "unproven") opts.onSkip?.(`the one seam round ran at an earlier stop, where ${prior.detail}`);
+  if (prior && prior.outcome !== "waiting") return unchecked();
 
   fs.mkdirSync(seamDir, { recursive: true });
-  fs.writeFileSync(marker, new Date().toISOString()); // written first: whatever happens next, there is no second round
-  publishSnapshot(ws, seamDir, agent, roster.agents[agent].owns);
+  const record = (m: RoundMarker): void => writeFileAtomic(marker, JSON.stringify({ ...m, at: new Date().toISOString() }) + "\n");
+  record({ outcome: "started" }); // written first: only a first clash report gives a second round
+  const mine = await laneChanges(ws, agent, opts.baseSha);
+  writeFileAtomic(changesFile(seamDir, agent), JSON.stringify(mine, null, 2) + "\n");
 
-  const peers = Object.keys(roster.agents).filter((a) => a !== agent);
-  const deadline = Date.now() + opts.waitSeconds * 1000;
-  while (!peers.every((p) => fs.existsSync(path.join(seamDir, p)))) {
-    if (Date.now() > deadline) return { checked: false, errors: [] };
-    await new Promise((resolve) => setTimeout(resolve, 500));
+  const peers = Object.keys(declared.agents).filter((a) => a !== agent);
+  const published = (peer: string): boolean => fs.existsSync(path.join(seamDir, peer));
+  const recorded = (peer: string): boolean => published(peer) || fs.existsSync(changesFile(seamDir, peer));
+  const deadline = Date.now() + (prior ? 0 : opts.waitSeconds * 1000);
+  const skip = (missing: string[]) => {
+    const still = missing.length === 1 ? "has still not published" : "have still not published";
+    const reason = `${missing.join(", ")} ${prior ? still : `did not publish within ${opts.waitSeconds} s`}`;
+    record({ outcome: "waiting", detail: reason });
+    opts.onSkip?.(reason);
+    return unchecked();
+  };
+  const unrecorded = await waitForPeers(peers, recorded, deadline);
+  if (unrecorded.length > 0) return skip(unrecorded);
+
+  const clashes = findSeamClashes(declared, agent, mine, new Map(peers.map((p) => [p, readLaneChanges(seamDir, p)])));
+  const clashed = path.join(seamDir, `${safeFileStem(agent)}.clashed`);
+  if (clashes.length > 0 && !fs.existsSync(clashed)) {
+    fs.writeFileSync(clashed, new Date().toISOString());
+    fs.rmSync(marker, { force: true });
+    return { checked: true, errors: clashes };
   }
 
+  publishSnapshot(ws, seamDir, agent, declared.agents[agent].owns.length > 0 ? declared.agents[agent].owns : mine.changed);
+  const unpublished = await waitForPeers(peers, published, deadline);
+  if (unpublished.length > 0) return skip(unpublished);
+
+  // read once every peer has published: a peer writes its changes file before its snapshot and never rewrites it after
+  const roster = effectiveRoster(declared, new Map<string, LaneChanges | null>([[agent, mine], ...peers.map((p) => [p, readLaneChanges(seamDir, p)] as const)]));
   const shadow = buildShadowTree(ws, seamDir, roster, agent);
   try {
     const readFile = (file: string): string | null => {
       const full = path.join(shadow, file);
-      return fs.existsSync(full) && fs.statSync(full).isFile() ? fs.readFileSync(full, "utf8") : null;
+      return isFile(full) ? fs.readFileSync(full, "utf8") : null;
     };
 
-    const routed: RoutedSeamError[] = [];
+    const routed: RoutedSeamError[] = [...clashes];
+    const run = (cmd: string, timeout: number): SpawnSyncReturns<string> =>
+      spawnSync(cmd, { cwd: shadow, shell: true, encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
+    /**
+     * A failed check's errors in this agent's files; errors placed only in peer files are theirs to repair.
+     * A failure the parser cannot place on any file (a missing binary, a crash, a timeout) is this agent's, never a pass.
+     */
+    const failures = (cmd: string, res: SpawnSyncReturns<string>): RoutedSeamError[] => {
+      if (res.status === 0 && !res.error) return [];
+      const output = `${res.stdout ?? ""}\n${res.stderr ?? ""}`; // null when the shell itself could not start
+      const parsed = parseTypecheckErrors(output, shadow);
+      if (parsed.length > 0) return routeSeamErrors(parsed, roster, agent, readFile);
+      const how = res.error?.message ?? `exit ${res.status ?? res.signal}`;
+      return [
+        {
+          file: roster.agents[agent].owns[0] ?? ".",
+          line: 1,
+          code: CHECK_FAIL,
+          message: `Shadow-merge check \`${cmd}\` failed (${how}) after merging all agents' work.`,
+          detail: output.split("\n").filter((l) => l.trim() !== "").slice(-6).map((l) => `  ${l.trim()}`),
+          snippets: [],
+        },
+      ];
+    };
 
-    // 1. Primary typecheck command
-    const run = spawnSync(command, { cwd: shadow, shell: true, encoding: "utf8", timeout: 10 * 60_000, maxBuffer: 64 * 1024 * 1024 });
-    if (run.status !== 0) {
-      routed.push(...routeSeamErrors(parseTypecheckErrors(`${run.stdout}\n${run.stderr}`, shadow), roster, agent, readFile));
-    }
+    const typecheck = run(command, 10 * 60_000);
+    routed.push(...failures(command, typecheck));
 
-    // 2. Public barrel completeness check (catches newly added Error classes omitted from src/index.ts)
+    // Public barrel completeness check (catches newly added Error classes omitted from src/index.ts)
     let barrelSkipped: string | undefined;
     if (opts.barrelFile) {
       try {
@@ -602,33 +626,14 @@ export async function seamRepairRound(opts: {
       }
     }
 
-    // 3. Optional extra shadow-merge commands (e.g., fast existing baseline tests) if typecheck passed
-    if (run.status === 0 && opts.extraCommands && opts.extraCommands.length > 0) {
-      for (const extraCmd of opts.extraCommands) {
-        const extraRun = spawnSync(extraCmd, { cwd: shadow, shell: true, encoding: "utf8", timeout: 5 * 60_000, maxBuffer: 64 * 1024 * 1024 });
-        if (extraRun.status !== 0) {
-          const combined = `${extraRun.stdout}\n${extraRun.stderr}`;
-          const allParsed = parseTypecheckErrors(combined, shadow);
-          const routedToMe = routeSeamErrors(allParsed, roster, agent, readFile);
-          if (routedToMe.length > 0) {
-            routed.push(...routedToMe);
-          } else if (allParsed.length === 0) {
-            // Only fall back when the failing command produced no parseable file location.
-            // If errors were located in peer-owned files, let those owners repair them without false-blaming this agent.
-            const firstOwned = roster.agents[agent].owns[0] ?? ".";
-            routed.push({
-              file: firstOwned,
-              line: 1,
-              code: "CTX_SEAM_CHECK_FAIL",
-              message: `Shadow-merge check \`${extraCmd}\` failed after merging all agents' work.`,
-              detail: combined.trim().split("\n").slice(-6),
-              snippets: [],
-            });
-          }
-        }
-      }
+    // Optional extra shadow-merge commands (e.g., fast existing baseline tests) once the merge typechecks
+    if (typecheck.status === 0) {
+      for (const cmd of opts.extraCommands ?? []) routed.push(...failures(cmd, run(cmd, 5 * 60_000)));
     }
 
+    if (routed.length > 0) record({ outcome: "unproven", detail: errorSummary(routed) });
+    else if (barrelSkipped !== undefined) record({ outcome: "unproven", detail: "the barrel export check could not run" });
+    else record({ outcome: "passed" });
     return { checked: true, errors: routed, ...(barrelSkipped !== undefined && { barrelSkipped }) };
   } finally {
     fs.rmSync(shadow, { recursive: true, force: true });

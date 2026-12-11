@@ -14,6 +14,7 @@ import { ContextIndexDb } from "../core/index-db.js";
 import { getAlwaysPath, getLessonsDir } from "../core/lessons.js";
 import { getChecksDir } from "../engine/check-generator.js";
 import { getScorecardPath } from "../eval/replay.js";
+import { HOOK_MATCHERS, isRecord } from "../runtime/hook-payload.js";
 import { VERSION } from "../version.js";
 
 // Written by releases before the rename; still honoured so re-running init adds no duplicates.
@@ -67,10 +68,13 @@ function detectTestCommand(repoRoot: string): string {
   return "npm test";
 }
 
-function mergeClaudeHooks(repoRoot: string, ctxBin: string): boolean {
-  const claudeDir = path.join(repoRoot, ".claude");
-  const settingsPath = path.join(claudeDir, "settings.json");
-  fs.mkdirSync(claudeDir, { recursive: true });
+/**
+ * Adds each dowel hook missing from the `hooks` key of a hook file in the Claude Code format, which Codex's
+ * `hooks.json` shares, and keeps every other key and entry. A dowel hook an older release wrote takes this
+ * release's matcher, so an upgrade reaches tools the old matcher left out, and its Stop timeout.
+ */
+function mergeHooks(settingsPath: string, ctxBin: string, matchers: { preTool: string; postTool: string; stopTimeout: number }): boolean {
+  fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
 
   let existing: Record<string, unknown> = {};
   if (fs.existsSync(settingsPath)) {
@@ -82,27 +86,56 @@ function mergeClaudeHooks(repoRoot: string, ctxBin: string): boolean {
   }
 
   const hooks = (existing.hooks as Record<string, unknown[]>) ?? {};
-  const ensureHook = (event: string, matcher: string | undefined, command: string): void => {
+  const ensureHook = (event: string, matcher: string | undefined, command: string, timeout?: number): void => {
     const arr = Array.isArray(hooks[event]) ? [...hooks[event]] : [];
-    const existingHooks = JSON.stringify(arr);
-    const already = existingHooks.includes(command) || existingHooks.includes(command.replace(`${ctxBin} `, "ctx "));
-    if (!already) {
-      const entry: Record<string, unknown> = {
-        hooks: [{ type: "command", command }],
-      };
-      if (matcher) entry.matcher = matcher;
+    const legacy = command.replace(`${ctxBin} `, "ctx ");
+    const ours = (h: unknown): h is Record<string, unknown> =>
+      isRecord(h) && typeof h.command === "string" && (h.command.includes(command) || h.command.includes(legacy));
+    let entry: Record<string, unknown> | undefined;
+    let handler: Record<string, unknown> | undefined;
+    for (const e of arr) {
+      if (!isRecord(e) || !Array.isArray(e.hooks)) continue;
+      handler = e.hooks.find(ours);
+      if (handler) {
+        entry = e;
+        break;
+      }
+    }
+    if (!entry || !handler) {
+      handler = { type: "command", command };
+      entry = { hooks: [handler] };
       arr.push(entry);
     }
+    if (matcher) entry.matcher = matcher;
+    else delete entry.matcher;
+    // a handler the pre-rename `ctx` release wrote is kept as written
+    if (timeout && String(handler.command).includes(command)) handler.timeout = timeout;
     hooks[event] = arr;
   };
 
-  ensureHook("PreToolUse", "Edit|Write|MultiEdit|Read|Bash", `${ctxBin} hook pre-tool`);
-  ensureHook("PostToolUse", "Edit|Write|MultiEdit", `${ctxBin} hook post-tool`);
-  ensureHook("Stop", undefined, `${ctxBin} hook stop`);
+  ensureHook("PreToolUse", matchers.preTool, `${ctxBin} hook pre-tool`);
+  ensureHook("PostToolUse", matchers.postTool, `${ctxBin} hook post-tool`);
+  ensureHook("Stop", undefined, `${ctxBin} hook stop`, matchers.stopTimeout);
 
   existing.hooks = hooks;
   fs.writeFileSync(settingsPath, JSON.stringify(existing, null, 2) + "\n", "utf8");
   return true;
+}
+
+function mergeClaudeHooks(repoRoot: string, ctxBin: string): boolean {
+  return mergeHooks(path.join(repoRoot, ".claude", "settings.json"), ctxBin, HOOK_MATCHERS.claude);
+}
+
+/**
+ * Project hooks Codex loads from `.codex/hooks.json` once the user trusts them in `/hooks`. Written when Codex is
+ * installed or the repo has `.codex/`. Returns the path it created, if it created one.
+ */
+function mergeCodexHooks(repoRoot: string, ctxBin: string, detectedAgents: string[]): string | null {
+  if (!detectedAgents.includes("codex") && !fs.existsSync(path.join(repoRoot, ".codex"))) return null;
+  const hooksPath = path.join(repoRoot, ".codex", "hooks.json");
+  const created = !fs.existsSync(hooksPath);
+  mergeHooks(hooksPath, ctxBin, HOOK_MATCHERS.codex);
+  return created ? hooksPath : null;
 }
 
 function mergeMcpJson(repoRoot: string, ctxBin: string): boolean {
@@ -214,8 +247,11 @@ export async function initRepository(
   const hooksConfigured = mergeClaudeHooks(absRoot, ctxBin);
   const mcpConfigured = mergeMcpJson(absRoot, ctxBin);
 
-  // Also wire Cursor MCP config automatically when Cursor is installed or `.cursor/` exists
   const detectedAgents = detectInstalledAgents();
+  const codexHooks = mergeCodexHooks(absRoot, ctxBin, detectedAgents);
+  if (codexHooks) filesCreated.push(path.relative(absRoot, codexHooks));
+
+  // Also wire Cursor MCP config automatically when Cursor is installed or `.cursor/` exists
   if (detectedAgents.includes("cursor") || fs.existsSync(path.join(absRoot, ".cursor"))) {
     const cursorMcpPath = path.join(absRoot, ".cursor", "mcp.json");
     fs.mkdirSync(path.dirname(cursorMcpPath), { recursive: true });
@@ -267,6 +303,8 @@ export async function joinRepository(
   const ctxBin = options.ctxBin ?? "dowel";
   const hooksConfigured = mergeClaudeHooks(absRoot, ctxBin);
   const mcpConfigured = mergeMcpJson(absRoot, ctxBin);
+  const detectedAgents = detectInstalledAgents();
+  const codexHooks = mergeCodexHooks(absRoot, ctxBin, detectedAgents);
 
   const db = new ContextIndexDb(absRoot, config);
   let counts: { lessons: number; summaries: number };
@@ -278,8 +316,8 @@ export async function joinRepository(
 
   return {
     repoRoot: absRoot,
-    detectedAgents: detectInstalledAgents(),
-    filesCreated: [],
+    detectedAgents,
+    filesCreated: codexHooks ? [path.relative(absRoot, codexHooks)] : [],
     hooksConfigured,
     mcpConfigured,
     indexedLessons: counts.lessons,

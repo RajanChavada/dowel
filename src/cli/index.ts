@@ -3,11 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { Command } from "commander";
 import type { MinedPr } from "../capture/github-pr.js";
-import type { HotBlackboardNote } from "../core/store.js";
 import type { ReplayOptions } from "../eval/replay.js";
-import { logHookEvent } from "../runtime/hook-log.js";
-import type { ClaudeHookPayload, HookExecutionResult } from "../runtime/hooks.js";
+import { logHookEvent, stopWithoutProof } from "../runtime/hook-log.js";
+import type { HookExecutionResult } from "../runtime/hooks.js";
 import { VERSION } from "../version.js";
+import { registerSwarmCommands } from "./swarm-commands.js";
 
 // Every command imports what it needs inside its action: hooks run on each tool call, so startup is their cost.
 
@@ -179,15 +179,29 @@ program
     const { runRepoChecks } = await import("../engine/check-runner.js");
     const repoRoot = path.resolve(opts.repo);
     const violations = runRepoChecks(repoRoot, files.length > 0 ? files : undefined);
-    if (violations.length === 0) {
-      console.log("PASS: 0 context check violations.");
-      return;
-    }
     for (const v of violations) {
-      console.error(`FAIL [${v.checkId}] ${v.file}:${v.line} — ${v.message}`);
+      console.error(`${v.severity === "warning" ? "WARN" : "FAIL"} [${v.checkId}] ${v.file}:${v.line} — ${v.message}`);
       if (v.fixHint) console.error(`  Fix: ${v.fixHint}`);
     }
-    process.exitCode = 1;
+    if (violations.some((v) => v.severity !== "warning")) {
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`PASS: 0 context check violations${violations.length > 0 ? `, ${violations.length} warning(s)` : ""}.`);
+  });
+
+program
+  .command("audit")
+  .description("$0 LLM: audit AGENTS.md, CLAUDE.md, Cursor rules and Copilot instructions for broken paths, missing scripts, duplicates and rules that can become checks")
+  .option("-r, --repo <path>", "Repository path", ".")
+  .option("--write", "Write enforceable rules with zero violations at HEAD to .context/checks/", false)
+  .option("--json", "Print one machine-readable JSON report instead of text", false)
+  .action(async (opts) => {
+    const { auditRepo, formatAuditReport } = await import("../engine/audit.js");
+    const report = await auditRepo(path.resolve(opts.repo), { write: opts.write });
+    console.log(opts.json ? JSON.stringify(report, null, 2) : formatAuditReport(report));
+    // Stale references mislead an agent on every turn, so they fail CI; duplicates and candidates are advice.
+    if (report.findings.some((f) => f.kind === "broken_path" || f.kind === "missing_script")) process.exitCode = 1;
   });
 
 program
@@ -471,11 +485,12 @@ program
     try {
       const { handleClaudeHook } = await import("../runtime/hooks.js");
       const raw = fs.readFileSync(0, "utf8").trim();
-      res = await handleClaudeHook(event, raw ? (JSON.parse(raw) as ClaudeHookPayload) : {});
+      res = await handleClaudeHook(event, raw ? JSON.parse(raw) : {});
     } catch (err) {
       // Some hosts block every tool call on a non-zero hook exit, so a dowel fault must never stop the agent.
       const message = (err instanceof Error ? err.message : String(err)).replace(/\s*\n\s*/g, " ");
-      res = { exitCode: 0, skipped: `hook skipped after an internal error: ${message}` };
+      const skipped = `hook skipped after an internal error: ${message}`;
+      res = { exitCode: 0, skipped, ...(event === "stop" && { stdout: stopWithoutProof([skipped]) }) };
     }
     if (res.stdout) process.stdout.write(res.stdout + "\n");
     if (res.stderr) process.stderr.write(res.stderr);
@@ -492,118 +507,7 @@ program
     });
   });
 
-program
-  .command("note")
-  .description("Swarm runs: post a note to the shared blackboard ($CTX_BLACKBOARD or active worktree swarm) for the other agents")
-  .argument("<fact>", "What the other agents need to know, with exact names and units")
-  .option("-k, --kind <kind>", "claim | interface_change | pitfall | handoff", "interface_change")
-  .option("-r, --repo <path>", "Repository or worktree path", ".")
-  .action(async (fact: string, opts) => {
-    const { loadConfig } = await import("../core/config.js");
-    const { FileHotBlackboard } = await import("../core/store.js");
-    const { resolveSwarmContext } = await import("../core/worktree-swarm.js");
-    const repoRoot = path.resolve(opts.repo);
-    const swarmCtx = resolveSwarmContext(repoRoot);
-    const file = swarmCtx.blackboardPath;
-    if (!file) throw new Error("No active swarm found (set CTX_BLACKBOARD or run `dowel swarm join`).");
-    if (!["claim", "interface_change", "pitfall", "handoff"].includes(opts.kind)) throw new Error(`Unknown kind: ${opts.kind}`);
-    const ttlMs = loadConfig(repoRoot).storage.hot_blackboard.default_ttl_minutes * 60_000;
-    const note = await new FileHotBlackboard(file).publish({
-      swarmRun: swarmCtx.swarmId ?? path.basename(file),
-      author: swarmCtx.agent ?? "unknown",
-      paths: [],
-      kind: opts.kind as HotBlackboardNote["kind"],
-      fact,
-      expiresAt: new Date(Date.now() + ttlMs).toISOString(),
-    });
-    console.log(`Posted note ${note.seq} to the other agents.`);
-  });
-
-const swarmCmd = program
-  .command("swarm")
-  .description("Manage live multi-worktree agent swarms sharing a blackboard and seam checks");
-
-swarmCmd
-  .command("join")
-  .description("Register this worktree or plain directory into a shared swarm")
-  .requiredOption("-n, --name <swarmId>", "Shared swarm name (same across participating agents)")
-  .requiredOption("-a, --agent <role>", "This agent's role name (e.g. api, core, ui)")
-  .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes for seam error routing")
-  .option("--shared-state <dir>", "Optional shared directory for worktree-free swarms (SwarmPane, Glassmux, separate clones)")
-  .option("-r, --repo <path>", "Worktree or workspace path", ".")
-  .action(async (opts) => {
-    const { joinWorktreeSwarm } = await import("../core/worktree-swarm.js");
-    const { readRoster } = await import("../core/seam.js");
-    const binding = joinWorktreeSwarm({
-      repoRoot: opts.repo,
-      swarmId: opts.name,
-      agent: opts.agent,
-      owns: opts.owns,
-      sharedStateDir: opts.sharedState,
-    });
-    const agents = Object.keys(readRoster(binding.rosterPath).agents);
-    console.log(`Joined swarm "${binding.swarmId}" as agent "${binding.agent}".`);
-    console.log(`  Owns       : ${binding.owns.join(", ")}`);
-    console.log(`  Agents     : ${agents.length} (${agents.join(", ")})`);
-    console.log(`  Blackboard : ${binding.blackboardPath}`);
-    console.log(`  Roster     : ${binding.rosterPath}`);
-  });
-
-swarmCmd
-  .command("spawn")
-  .description("Create a disk-light git worktree (symlinked node_modules/.venv) and auto-join the swarm")
-  .argument("<agent>", "Agent role name (e.g. api, data, ui)")
-  .requiredOption("-n, --name <swarmId>", "Shared swarm name")
-  .requiredOption("-o, --owns <paths...>", "Owned file or directory prefixes")
-  .option("-b, --branch <branch>", "Branch name (default: swarm/<name>/<agent>)")
-  .option("--dir <worktreePath>", "Target directory for the new worktree")
-  .option("-r, --repo <path>", "Main repository path", ".")
-  .action(async (agent: string, opts) => {
-    const { spawnDiskLightWorktree } = await import("../core/worktree-swarm.js");
-    const res = spawnDiskLightWorktree({
-      repoRoot: opts.repo,
-      swarmId: opts.name,
-      agent,
-      owns: opts.owns,
-      branch: opts.branch,
-      worktreePath: opts.dir,
-    });
-    console.log(`Spawned disk-light worktree for "${agent}" at ${res.worktreePath} (branch ${res.branch})`);
-    console.log(`  Symlinked deps : ${res.linkedDeps.join(", ") || "none"}`);
-    console.log(`  Blackboard     : ${res.binding.blackboardPath}`);
-  });
-
-swarmCmd
-  .command("status")
-  .description("Show active worktree swarm binding, sibling git worktrees, and live notes")
-  .option("-r, --repo <path>", "Worktree path", ".")
-  .action(async (opts) => {
-    const { discoverGitWorktrees, loadActiveSwarmBinding } = await import("../core/worktree-swarm.js");
-    const repoRoot = path.resolve(opts.repo);
-    const binding = loadActiveSwarmBinding(repoRoot);
-    const worktrees = discoverGitWorktrees(repoRoot);
-    console.log(`Git Worktrees (${worktrees.length}):`);
-    for (const wt of worktrees) console.log(`  - ${wt.path} (${wt.branch ?? "detached"})`);
-    if (!binding) {
-      console.log("Active Swarm: none (run `dowel swarm join --name <id> --agent <role> --owns <paths...>`).");
-      return;
-    }
-    const notes = fs.existsSync(binding.blackboardPath)
-      ? fs.readFileSync(binding.blackboardPath, "utf8").split("\n").filter(Boolean)
-      : [];
-    console.log(`Active Swarm: ${binding.swarmId} (agent=${binding.agent}, owns=${binding.owns.join(", ")})`);
-    console.log(`  Notes posted: ${notes.length}`);
-  });
-
-swarmCmd
-  .command("leave")
-  .description("Detach this worktree from its active swarm")
-  .option("-r, --repo <path>", "Worktree path", ".")
-  .action(async (opts) => {
-    const { leaveWorktreeSwarm } = await import("../core/worktree-swarm.js");
-    const removed = leaveWorktreeSwarm(opts.repo);
-    console.log(removed ? "Left active worktree swarm." : "No active swarm binding in this worktree.");
-  });
+registerSwarmCommands(program);
 
 program
   .command("guard")
@@ -719,6 +623,7 @@ program
     const { loadConfig } = await import("../core/config.js");
     const { ContextIndexDb } = await import("../core/index-db.js");
     const { loadAllChecks } = await import("../engine/check-generator.js");
+    const { DenialLedger, denialLedgerPath } = await import("../core/denials.js");
     const repoRoot = path.resolve(opts.repo);
     const config = loadConfig(repoRoot);
     const db = new ContextIndexDb(repoRoot, config);
@@ -731,6 +636,13 @@ program
       console.log(`  Checks    : ${checks.length} deterministic checks`);
       console.log(`  Summaries : ${stats.summaries} Warm episodic summaries indexed`);
       console.log(`  LLM Mode  : ${config.llm.provider}`);
+      const ledger = new DenialLedger(denialLedgerPath(repoRoot, config));
+      const observed = ledger.read(["observed"]);
+      const byRule = new Map<string, number>();
+      for (const o of observed) byRule.set(o.ruleId, (byRule.get(o.ruleId) ?? 0) + 1);
+      const top = [...byRule].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${id} ${n}`).join(", ");
+      if (observed.length > 0) console.log(`  Observed  : ${observed.length} would-deny event(s) from warning checks (${top})`);
+      console.log(`  Open      : ${ledger.openDenials().length} open denial(s)`);
     } finally {
       db.close();
     }

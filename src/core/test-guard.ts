@@ -14,6 +14,8 @@ export interface TestCountSnapshot {
 export interface StoredTestBaseline extends TestCountSnapshot {
   command: string;
   branch: string;
+  /** HEAD when recorded; absent outside git or before the first commit. */
+  sha?: string;
   updatedAt: string;
 }
 
@@ -103,17 +105,19 @@ export function parseTestCounts(rawOutput: string): TestCountSnapshot | null {
   return null;
 }
 
-function currentBranch(repoRoot: string): string {
+function gitHead(repoRoot: string): { branch: string; sha?: string } {
   try {
-    return (
-      execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
-        cwd: repoRoot,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim() || "default"
-    );
+    // `--abbrev-ref` applies only to the arguments after it, so this prints the sha, then the branch.
+    const [sha, branch] = execFileSync("git", ["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    })
+      .trim()
+      .split("\n");
+    return { branch: branch || "default", sha };
   } catch {
-    return "default";
+    return { branch: "default" };
   }
 }
 
@@ -134,11 +138,33 @@ export function loadTestBaseline(
   if (!fs.existsSync(file)) return null;
   try {
     const store = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, StoredTestBaseline>;
-    const branch = currentBranch(repoRoot);
-    return store[baselineKey(branch, command)] ?? store[baselineKey("default", command)] ?? null;
+    const { branch } = gitHead(repoRoot);
+    return (
+      store[baselineKey(branch, command)] ??
+      newestAncestorBaseline(repoRoot, store, command) ??
+      store[baselineKey("default", command)] ??
+      null
+    );
   } catch {
     return null;
   }
+}
+
+/** Holds a branch or detached HEAD with no baseline of its own to the commit it grew from. */
+function newestAncestorBaseline(
+  repoRoot: string,
+  store: Record<string, StoredTestBaseline>,
+  command: string,
+): StoredTestBaseline | undefined {
+  // ponytail: newest by time, not nearest by graph; an older fork point re-recorded later wins. Rank by `git rev-list --count <sha>..HEAD` if stacks need it.
+  return Object.values(store)
+    .filter((b) => b.command === command)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .find(
+      (b) =>
+        b.sha !== undefined &&
+        spawnSync("git", ["merge-base", "--is-ancestor", b.sha, "HEAD"], { cwd: repoRoot, stdio: "ignore" }).status === 0,
+    );
 }
 
 export function saveTestBaseline(
@@ -157,11 +183,12 @@ export function saveTestBaseline(
       store = {};
     }
   }
-  const branch = currentBranch(repoRoot);
+  const { branch, sha } = gitHead(repoRoot);
   const entry: StoredTestBaseline = {
     ...counts,
     command,
     branch,
+    sha,
     updatedAt: new Date().toISOString(),
   };
   store[baselineKey(branch, command)] = entry;
