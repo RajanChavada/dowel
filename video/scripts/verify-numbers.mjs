@@ -106,7 +106,7 @@ const {source, ...tagged} = readBenchmarks();
 exact(v020Data, {source, ...tagged});
 const report = 'v0.2.0:docs/BENCHMARKS.md §5';
 record('v0.2.0 hook medians', `Node ${S.perf.nodeStart} ms, PreToolUse ${S.perf.preTool} ms, warm Stop ${S.perf.stopWarm} ms on ${S.perf.files} files`, report);
-record('v0.2.0 audit corpus', `${S.audit.repos} repos, median ${S.perf.audit} ms, ${S.audit.paths.real}/${S.audit.paths.of} paths real, ${S.audit.candidates.faithful}/${S.audit.candidates.of} candidates faithful`, report);
+record('v0.2.0 audit corpus', `${S.audit.repos} repos, median ${S.perf.audit} ms, ${S.audit.paths.real}/${S.audit.paths.of} paths real, ${v020Data.audit.candidates.faithful}/${v020Data.audit.candidates.of} candidates faithful (not on a card)`, report);
 record('v0.2.0 shell routes', `${S.shell.held}/${S.shell.routes} held`, report);
 record('v0.2.0 swarm joins', `${S.perf.joins.kept}/${S.perf.joins.trials} trials kept all ${S.perf.joins.lanes} lanes`, report);
 record('v0.2.0 tests', `${v020Data.tests} passing`, 'v0.2.0:README.md badge');
@@ -116,6 +116,22 @@ exact(cap.version, '0.2.0');
 const printed = [cap.audit.write, cap.audit.severity, cap.shell.diff, cap.shell.edit, cap.shell.postTool, cap.seam.ordersStatus, cap.seam.refundsStatus, cap.seam.stopOrders].flatMap((step) => [step.cmd, step.stdout, step.stderr]).join('\n');
 const shown = [V.audit.cmd, V.audit.brokenPath, V.audit.candidate, V.audit.deadCheck, V.audit.severityCmd, V.audit.severity, V.shell.added, V.shell.editDenied, V.shell.editCmd, V.shell.hookCmd, V.shell.held, V.seam.statusCmd, ...V.seam.changed, V.seam.stopCmd, V.seam.head, V.seam.collision, V.seam.migrationDup];
 for (const text of shown) need(printed, text);
+// The three catches: the only terminal lines the redesigned cards and film show. Each is one
+// whole line of output (the cards drop its indent), and each marked token is inside its line.
+const catches = [[cap.audit.write.stdout, V.audit.brokenPath, V.audit.stalePath], [cap.shell.postTool.stderr, V.shell.held, V.shell.heldClause], [cap.seam.stopOrders.stderr, V.seam.collision, V.seam.collisionCode]];
+for (const [output, text, token] of catches) {
+  assert.ok(output.split('\n').includes(text), `Not a whole line of output: ${JSON.stringify(text)}`);
+  need(text, token);
+}
+// The names in the drawings (src/v020-guides.tsx) are tokens from the capture.
+need(V.audit.brokenPath, `${V.audit.source}:`);
+need(V.audit.candidate, `${V.audit.checkId} [`);
+need(cap.audit.severity.cmd, `${V.audit.checkId}.check.yaml`);
+exact(cap.shell.ledger.map((entry) => [entry.tool, entry.path]), [[V.shell.deniedTool, V.shell.file], ['Bash', V.shell.file]]);
+exact([cap.seam.spawnOrders.cmd, cap.seam.spawnRefunds.cmd].map((cmd) => cmd.split(' ')[3]), V.seam.lanes.map((lane) => lane.agent));
+need(V.seam.collision, V.seam.sharedFile);
+assert.ok(cap.seam.seamCommand.startsWith(`${V.seam.compiler} `));
+exact(S.seam.tscRuns, cap.seam.tscRunsAtClash);
 need(cap.shell.ran.cmd, V.shell.workaround);
 exact([cap.audit.write.exit, cap.shell.edit.exit, cap.shell.preTool.exit, cap.shell.postTool.exit], [1, 2, 0, 2]);
 exact(cap.shell.ledger.map((entry) => entry.source), ['check', 'shell-workaround']);
@@ -127,6 +143,8 @@ assert.ok(cap.seam.tscRunsAfterFix > 0);
 record('v0.2.0 audit card', `${shown.length} lines verbatim, audit exit 1, check written as ${V.audit.severity}`, 'captured-v020.json');
 record('v0.2.0 shell guard', `edit exit 2, PreToolUse exit 0, PostToolUse exit 2, ledger ${V.shell.ledgerSource}, sha256 pinned`, 'captured-v020.json');
 record('v0.2.0 seam', `both Stops exit 2 with tsc run ${cap.seam.tscRunsAtClash} times, exit 0 after the fix with tsc run ${cap.seam.tscRunsAfterFix} times`, 'captured-v020.json');
+record('v0.2.0 lead numbers', `${S.audit.paths.real}/${S.audit.paths.of} paths, ${S.shell.held}/${S.shell.routes} routes, ${S.seam.tscRuns} ${V.seam.compiler} runs, ${S.perf.stopWarm} ms`, `${report} + captured-v020.json tscRunsAtClash`);
+for (const [, text] of catches) record('v0.2.0 catch, whole line', text.trim(), 'captured-v020.json');
 
 console.log('Metric | Displayed values | Source');
 for (const result of results) console.log(result.join(' | '));

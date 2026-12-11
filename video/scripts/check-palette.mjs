@@ -8,7 +8,7 @@
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/check-palette.mjs
 import {C} from '../src/theme.ts';
 
-const GRAY = '#8F8D85'; // the baseline bar, as in src/social/V020.tsx
+const GRAY = '#8F8D85'; // the baseline, as in src/v020-guides.tsx
 const SIM = {
   normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
   deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
@@ -44,6 +44,18 @@ const PAIRS = [
   // to differ from the terminal. Under protanopia the fill's own contrast drops to about 2.6.
   ['exit pill vs terminal', C.fail, C.term, 20, 1],
   ['exit pill label on pill (40px bold, large text)', '#FFF6F2', C.fail, 20, 3],
+  // The mechanism drawings (src/v020-guides.tsx): ink is the agent, gray what did not happen,
+  // green dowel, terracotta the catch. Terracotta against green is not in this list because no
+  // terracotta in the palette clears the floor against #15803D under protanopia (delta E 4.3
+  // for walnut, 14.3 deep, 14.8 light). The drawings never ask a viewer to tell those two apart
+  // by colour: green is a gate or a ticked outline, terracotta a cross, a dashed outline or a pill.
+  ['guide: catch vs agent line', C.walnut, C.ink, 20, 1],
+  ['guide: catch vs skipped', C.walnut, GRAY, 20, 1],
+  ['guide: dowel gate vs agent line', C.pass, C.ink, 20, 1],
+  ['guide: skipped vs agent line', GRAY, C.ink, 20, 1],
+  ['guide: gate name on cream (42px, large text)', C.pass, C.paper, 20, 3],
+  ['guide: verdict label on its pill', C.paper, C.walnutDeep, 20, 4.5],
+  ['film: amber mark vs error line', C.amber, C.termFail, 20, 1],
 ];
 
 let failed = 0;

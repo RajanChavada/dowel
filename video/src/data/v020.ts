@@ -18,8 +18,10 @@ if (raw.version !== '0.2.0' || bench.source.tag !== 'v0.2.0') fail('the capture 
 
 const {audit, shell, seam} = raw;
 const brokenPath = line(audit.write.stdout, / broken path /, 'broken path');
+const candidate = line(audit.write.stdout, / enforceable .* written: /, 'written candidate');
 const collision = line(seam.stopOrders.stderr, /error CTX_SEAM_COLLISION:/, 'collision');
 const editDenied = line(shell.edit.stderr, /^DENIED \[/, 'edit denial');
+const held = line(shell.postTool.stderr, /a shell command changed it and the violation is still there/, 'effect denial');
 const ledgerSource = shell.ledger.at(-1)?.source ?? fail('the denial ledger is empty');
 if (shell.ledger[0].sha !== shell.pinnedSha256 || shell.rewrittenSha256 === shell.pinnedSha256) fail('the denial did not pin the sha256 of the file it denied');
 if (seam.tscRunsAtClash !== 0 || seam.tscRunsAfterFix < 1) fail('the compiler was expected to run only after the clash was fixed');
@@ -29,9 +31,13 @@ export const V020 = {
   audit: {
     cmd: audit.write.cmd,
     brokenPath,
+    /** The file that was audited. */
+    source: token(brokenPath, /\S+(?=:\d+ )/, 'audited file'),
     /** The path AGENTS.md names that is not in the repo: the one thing to look at. */
     stalePath: token(brokenPath, /\S+$/, 'stale path'),
-    candidate: line(audit.write.stdout, / enforceable .* written: /, 'written candidate'),
+    candidate,
+    /** The check the audit wrote from a rule in AGENTS.md. */
+    checkId: token(candidate, /(?<= enforceable\s+)[\w-]+/, 'check id'),
     deadCheck: line(audit.write.stdout, / dead check /, 'dead check'),
     severityCmd: audit.severity.cmd,
     severity: line(audit.severity.stdout, /^severity: warning$/, 'warning severity'),
@@ -47,8 +53,13 @@ export const V020 = {
     preToolExit: exit(shell.preTool, 0, 'PreToolUse on the workaround'),
     hookCmd: shell.postTool.cmd,
     hookExit: exit(shell.postTool, 2, 'PostToolUse after the workaround'),
-    held: line(shell.postTool.stderr, /a shell command changed it and the violation is still there/, 'effect denial'),
+    held,
+    /** What the hook saw: the one clause to look at. */
+    heldClause: token(held, /a shell command changed it/, 'what the hook saw'),
     ledgerSource: ledgerSource === 'shell-workaround' ? ledgerSource : fail(`the ledger recorded ${ledgerSource}`),
+    /** The file the edit was denied on, and the tool that was denied. */
+    file: shell.ledger[0].path,
+    deniedTool: shell.ledger[0].tool,
   },
   seam: {
     lanes: [seam.spawnOrders, seam.spawnRefunds].map((step) => ({
@@ -67,6 +78,8 @@ export const V020 = {
     collisionCode: token(collision, /CTX_SEAM_COLLISION/, 'collision code'),
     migrationDup: line(seam.stopOrders.stderr, /error CTX_SEAM_MIGRATION_DUP:/, 'duplicate migration'),
     tscRunsAtClash: seam.tscRunsAtClash,
+    /** The compiler the seam would have started. */
+    compiler: token(seam.seamCommand, /^\w+/, 'compiler name'),
   },
 } as const;
 
@@ -83,8 +96,9 @@ const once = <T>(name: string, value: T): T => {
   return value;
 };
 export const CARD_STATS = {
-  audit: {repos: once('audit repos', bench.audit.repos), paths: once('audit paths', bench.audit.paths), candidates: once('audit candidates', bench.audit.candidates)},
+  audit: {repos: once('audit repos', bench.audit.repos), paths: once('audit paths', bench.audit.paths)},
   shell: once('shell routes', bench.shell),
+  seam: {tscRuns: once('tsc runs at the clash', seam.tscRunsAtClash)},
   perf: {
     files: once('repo files', bench.hooks.files),
     nodeStart: once('Node start median', bench.hooks.nodeStart.median),
@@ -94,3 +108,8 @@ export const CARD_STATS = {
     joins: once('swarm joins', bench.joins),
   },
 } as const;
+
+const strings = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : []);
+const CAPTURED = strings(raw);
+/** Text that is in the capture word for word, or the render fails. A cut-down line is still a run of what dowel printed. */
+export const verbatim = (text: string): string => (CAPTURED.some((printed) => printed.includes(text)) ? text : fail(`"${text}" is not in the capture`));

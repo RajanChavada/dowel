@@ -206,44 +206,65 @@ and the earlier cards; none of those were re-rendered or changed. Published copi
 `../docs/assets/v0.2.0/`. `out/` is not committed, so the QA files below are made by rerunning
 the commands.
 
+Every card and every beat of the film reads in the same order, so it can be taken in at feed
+speed: one large number, the words that say what it counts, a drawing of the mechanism, and
+then the one line of real output where dowel caught something.
+
 ```bash
 node video/scripts/capture-v020.mjs       # real run of the v0.2.0 CLI, writes src/data/captured-v020.json
 node video/scripts/v020-benchmarks.mjs    # reads the v0.2.0 tag, writes src/data/v020-benchmarks.json
 cd video
-REMOTION_FONTS=local node scripts/render-v020-cards.mjs    # four cards, 360px copies, check sheet
+REMOTION_FONTS=local node scripts/render-v020-cards.mjs    # four cards, 360px and 180px copies, two check sheets
 REMOTION_FONTS=local FRAMES=1680 COMP=DowelV020 NAME=v0.2.0/dowel-v020-launch npm run render:chunks
 bash scripts/v020-qa.sh                   # beat stills, poster, ffprobe, md5 of earlier assets
 cd ..
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/verify-numbers.mjs
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/check-palette.mjs
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/check-v020-rules.mjs   # the layout rules refuse what they should
 ```
 
-| File | What it shows |
+| File | Leads with | Drawing | Terminal |
+| --- | --- | --- | --- |
+| `out/v0.2.0/dowel-v020-audit.png` | 3/3 flagged paths really broken | `AGENTS.md` pointing at a file that is not there, and the warning check it wrote | `AGENTS.md:5  broken path  src/payments/refund.ts` |
+| `out/v0.2.0/dowel-v020-shell-guard.png` | 24/24 shell routes held | A denied edit, the shell route round it, the pinned sha256, exit 2 | The `PostToolUse` denial, whole, on three rows |
+| `out/v0.2.0/dowel-v020-precompile-seam.png` | 0 tsc runs before the catch | Two lanes meeting at one file, the seam, a skipped `tsc` | The `CTX_SEAM_COLLISION` line, whole, on three rows |
+| `out/v0.2.0/dowel-v020-perf.png` | 111 ms warm Stop on 20,000 files | Four medians as bars | None |
+
+| File | What it is |
 | --- | --- |
-| `out/v0.2.0/dowel-v020-launch.mp4` | The film: 1680 frames, 1920×1080, 60 fps, H.264 yuv420p, AAC. |
+| `out/v0.2.0/dowel-v020-launch.mp4` | The film: 1680 frames, 1920×1080, 60 fps, H.264 yuv420p, 48 kHz AAC. |
 | `out/v0.2.0/dowel-v020-poster.png` | The end card, cut from the film. |
-| `out/v0.2.0/dowel-v020-audit.png` | `dowel audit --write` finding a stale path, a rule it can enforce and a dead check. |
-| `out/v0.2.0/dowel-v020-shell-guard.png` | A denied edit redone through the shell, held at `PostToolUse` with exit 2. |
-| `out/v0.2.0/dowel-v020-precompile-seam.png` | Two lanes changing one file, blocked with `CTX_SEAM_COLLISION` before `tsc` runs. |
-| `out/v0.2.0/dowel-v020-perf.png` | Four medians as bars, and the swarm join result. |
-| `out/v0.2.0/qa/dowel-v020-check-sheet-360.png` | The four cards at phone width. |
-| `out/v0.2.0/qa/beat-01` to `beat-09` | One frame of every beat, cut from the rendered MP4, and `dowel-v020-beats-360.png`. |
+| `out/v0.2.0/qa/dowel-v020-check-sheet-360.png`, `-180.png` | The four cards at phone width and at thumbnail width. |
+| `out/v0.2.0/qa/beat-00` to `beat-11` | Frame 0 and one frame of every beat, cut from the rendered MP4, and `dowel-v020-beats-360.png`. |
 | `out/v0.2.0/qa/ffprobe.txt`, `earlier-assets.txt` | Stream facts of the film, and the md5 of every earlier published asset. |
 
-Beats of the film (`src/DowelV020.tsx`, clock in `src/v020-timeline.ts`):
+Beats of the film (`src/DowelV020.tsx`, clock in `src/v020-timeline.ts`). The number is on
+screen at each cut and the terminal is shut to its title bar until the catch:
 
-| Time | Beat | On screen |
-| --- | --- | --- |
-| 0.0 to 6.6 s | Audit | `dowel audit --write` output, then `severity: warning` in the check it wrote. |
-| 6.6 to 13.6 s | Shell guard | The edit is denied, the agent appends the same line with `python3 -c`, `PostToolUse` exits 2. |
-| 13.6 to 20.0 s | Pre-compile seam | Two lanes, both changed `src/schema.ts`; the Stop hook prints `CTX_SEAM_COLLISION`. |
-| 20.0 to 28.0 s | Numbers, end card | 111 ms, 24/24, 20/20, 313, then the wordmark, version and site. |
+| Time | Beat | Number at the cut | Terminal opens at | Lines it opens on |
+| --- | --- | --- | --- | --- |
+| 0.0 to 6.6 s | Audit | 3/3, at frame 0 | 1.5 s, the broken path | `$ dowel audit --write` and the broken path line |
+| 6.6 to 13.6 s | Shell guard | 24/24 | 10.5 s, exit 2 | The `PostToolUse` denial, 3 rows |
+| 13.6 to 20.0 s | Pre-compile seam | 0 | 16.3 s, the collision | The `CTX_SEAM_COLLISION` line, 2 rows |
+| 20.0 to 28.0 s | Numbers, end card | 111 ms, 20/20, 313 | | Then the wordmark, version and site. |
 
+- **Layout rules.** `src/v020-rules.ts` holds them as numbers and both the cards and the film
+  assert against them, so a card that breaks one does not render: a lead number under 160px
+  (cards set it at 240px, the film at 320px and 240px beside the open terminal), more than three
+  rows of terminal, terminal type under 48px on a card or 56px in the film, or a terminal line
+  that is not in the capture. `src/social/V020.tsx` also refuses two cards that lead with the
+  same figure.
+- **Less terminal.** The first cut of the cards showed 20 rows of terminal and now shows 7. The
+  first cut of the film showed 27 and now shows 7. Every line kept is a whole line of output;
+  none is cut short. The cards drop the two-space indent of the audit line so it fits one row.
+- **Drawings.** `src/v020-guides.tsx` has one per mechanism, shared by the cards (drawn whole)
+  and the film (drawn on over time). Ink is what the agent does, gray what did not happen,
+  green is dowel and terracotta is the catch. Names in mono are tokens from the capture.
 - **Terminal text.** `capture-v020.mjs` builds three throwaway repos under `/tmp/dowel-v020-run`
   and runs the built CLI in them (`../Dowel/dist/cli/index.js` by default, `DOWEL_CLI` to
   point elsewhere; it refuses any version but 0.2.0). `src/data/v020.ts` only picks lines out
-  of the capture and fails the render when one is missing. Two lines are cut short and end in
-  an ellipsis. The red pills are our labels for captured exit codes.
+  of the capture and fails the render when one is missing. The pills are our labels for
+  captured exit codes.
 - **The shell route.** `PreToolUse` already refuses a command that names the denied file. The
   capture uses `cd src && python3 -c "open('auth.ts','a')..."`, which `PreToolUse` passes
   (exit 0) and `PostToolUse` holds (exit 2), and checks that the denial ledger pinned the
@@ -256,7 +277,7 @@ Beats of the film (`src/DowelV020.tsx`, clock in `src/v020-timeline.ts`):
   terminal line shown is in the capture word for word.
 - **One stat, one card.** `CARD_STATS` in `src/data/v020.ts` throws if two cards take the same
   number. So 89 ms is on the performance card only and 24 of 24 on the shell card only. The
-  film is not a card and shows both.
+  film is not a card and shows both. The 2 of 2 faithful rule candidates are on no card.
 - **What the cards leave out.** The audit filters were tuned on the same 22 repos, and the
   card says so. The first Stop in a fresh clone took 280 ms; the card shows the warm 111 ms
   and labels it warm.
@@ -264,6 +285,10 @@ Beats of the film (`src/DowelV020.tsx`, clock in `src/v020-timeline.ts`):
   every pair of colours that has to be told apart, with a floor of 20 on CIE76 delta E and
   WCAG contrast floors of 3 or 4.5. All pairs pass. The red pill's fill drops to 2.6:1
   against the terminal under protanopia; its label carries the meaning and stays above 3.7:1.
+  Terracotta against dowel green is not a pair: under protanopia they are the same colour
+  (delta E 4.3), and no terracotta in the palette fixes that. So the drawings never use the two
+  for the same kind of mark. Green is a gate or a ticked outline; terracotta is a cross, a
+  dashed outline or a pill.
 - **Shared code.** `Camera`, `Captions` and `SoundDesign` take an optional shot, caption or
   cue list and default to the launch film's. Renders of the launch film, the guardrail clip
   and the nine earlier cards were byte-identical before and after.
