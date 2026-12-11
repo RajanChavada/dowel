@@ -30,12 +30,12 @@ export type DowelLaunchProps = {
  *
  * Everything the terminal prints comes from src/data/captured-demo.json (see data/demo.ts).
  */
-const SHUTTER_ANGLE = 120;
-const BLUR_SAMPLES = 6;
+export const SHUTTER_ANGLE = 120;
+export const BLUR_SAMPLES = 6;
 // CameraMotionBlur exposes frames (f + 1 - s, f + 1] where s = shutterAngle / 360.
 // The shadow pass is drawn at the mean of those sample times so it sits under the blur.
 const SHUTTER = SHUTTER_ANGLE / 360;
-const EXPOSURE_CENTRE = 1 - (SHUTTER * (BLUR_SAMPLES + 1)) / (2 * BLUR_SAMPLES);
+export const EXPOSURE_CENTRE = 1 - (SHUTTER * (BLUR_SAMPLES + 1)) / (2 * BLUR_SAMPLES);
 
 export const DowelLaunch: React.FC<DowelLaunchProps> = ({proof, look = CLASSIC}) => {
   const frame = useCurrentFrame();

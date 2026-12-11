@@ -9,17 +9,17 @@ import {usePace} from './motion';
 import {TYPED} from './theme';
 import {CPS, CUE} from './timeline';
 
-type Cue = {readonly at: number; readonly file: string; readonly volume: number};
+export type Cue = {readonly at: number; readonly file: string; readonly volume: number};
 
 /** A soft key click every few characters, cycling three variants so it never machine-guns. */
-const typing = (start: number, length: number, cps: number, every = 3): Cue[] => {
+export const typing = (start: number, length: number, cps: number, every = 3): Cue[] => {
   const cues: Cue[] = [];
   for (let i = 0, n = 0; i < length; i += every, n++) {
     cues.push({at: start + i / cps, file: `key-${(n % 3) + 1}.wav`, volume: 0.15 + ((n * 7) % 5) * 0.015});
   }
   return cues;
 };
-const tick = (at: number, volume = 0.18): Cue => ({at, file: 'tick.wav', volume});
+export const tick = (at: number, volume = 0.18): Cue => ({at, file: 'tick.wav', volume});
 
 /**
  * Foley only. Every cue is placed off the same clock as the picture (timeline.ts),
@@ -74,12 +74,13 @@ const captionKeys = (look: Look): Cue[] =>
     .flatMap((c) => typing(c.at, c.length, TYPED.cps, 5))
     .map((cue) => ({...cue, volume: cue.volume * 0.36}));
 
-export const SoundDesign: React.FC = () => {
+/** `cues` is another film's cue list. The launch film passes none and plays its own. */
+export const SoundDesign: React.FC<{readonly cues?: readonly Cue[]}> = ({cues: given}) => {
   const {fps, durationInFrames} = useVideoConfig();
   const look = useLook();
   // Cues are placed on the film clock; a long cut plays them where that moment is shown.
   const pace = usePace();
-  const cues = [
+  const cues = given ?? [
     ...CUES,
     ...(look.captions === 'typewriter' ? captionKeys(look) : []),
     // The moving cut: a soft swish as the window opens out and as it crosses to the other side.

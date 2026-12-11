@@ -1,0 +1,63 @@
+{
+  "source": {
+    "tag": "v0.2.0",
+    "commit": "86cbd3e1ee2ca0b41a694b3bcd711553d1d1098d",
+    "files": [
+      "docs/BENCHMARKS.md section 5",
+      "README.md tests badge"
+    ]
+  },
+  "hooks": {
+    "files": 20000,
+    "nodeStart": {
+      "n": 21,
+      "median": 30,
+      "p90": 34
+    },
+    "preTool": {
+      "n": 21,
+      "median": 60,
+      "p90": 61
+    },
+    "postTool": {
+      "n": 21,
+      "median": 62,
+      "p90": 70
+    },
+    "stopWarm": {
+      "n": 11,
+      "median": 111,
+      "p90": 115
+    },
+    "stopFresh": {
+      "n": 7,
+      "median": 280,
+      "p90": 293
+    }
+  },
+  "joins": {
+    "kept": 20,
+    "trials": 20,
+    "lanes": 8
+  },
+  "audit": {
+    "repos": 22,
+    "runs": 110,
+    "median": 89,
+    "p90": 113,
+    "slowest": 259,
+    "paths": {
+      "real": 3,
+      "of": 3
+    },
+    "candidates": {
+      "faithful": 2,
+      "of": 2
+    }
+  },
+  "shell": {
+    "held": 24,
+    "routes": 24
+  },
+  "tests": 313
+}

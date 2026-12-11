@@ -6,12 +6,13 @@
 #      COMP=<composition id> and NAME=<output name> render another cut, for example
 #      COMP=DowelLaunchTypewriter NAME=dowel-launch-typewriter. The default is the original film.
 #      FRAMES=<count> for a cut that is not 1800 frames (the long cuts are 2310).
+#      The v0.2.0 release film: FRAMES=1680 COMP=DowelV020 NAME=v0.2.0/dowel-v020-launch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 COMP="${COMP:-DowelLaunch}"
 NAME="${NAME:-dowel-launch}"
 CH="out/chunks/$NAME"
-mkdir -p "$CH"
+mkdir -p "$CH" "$(dirname "out/$NAME")"
 EXTRA=()
 [ -n "${BROWSER:-}" ] && EXTRA+=(--browser-executable="$BROWSER")
 SIZE=450
@@ -20,7 +21,7 @@ COUNT=$(( (FRAMES + SIZE - 1) / SIZE ))
 : > "$CH/list.txt"
 for i in $(seq 1 "$COUNT"); do
   a=$(( (i - 1) * SIZE )); b=$(( i * SIZE - 1 )); [ "$b" -ge "$FRAMES" ] && b=$(( FRAMES - 1 ))
-  npx remotion render src/index.ts "$COMP" "$CH/c$i.mov" --frames="$a-$b" --audio-codec=pcm-16 --enforce-audio-track --log=error "${EXTRA[@]}"
+  npx remotion render src/index.ts "$COMP" "$CH/c$i.mov" --frames="$a-$b" --audio-codec=pcm-16 --enforce-audio-track --log=error ${EXTRA[@]+"${EXTRA[@]}"}
   echo "file 'c$i.mov'" >> "$CH/list.txt"
   echo "chunk $i done ($a-$b)"
 done

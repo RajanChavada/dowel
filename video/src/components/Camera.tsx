@@ -29,11 +29,11 @@ export const cameraPose = (t: number, shots: readonly Shot[] = SHOTS, shown: num
  * The virtual camera. Everything inside lives in 1920x1080 world coordinates;
  * the camera centres a world point and zooms around it.
  */
-export const Camera: React.FC<{readonly children: React.ReactNode}> = ({children}) => {
+export const Camera: React.FC<{readonly children: React.ReactNode; /** Another film's shot list. The launch film passes none. */ readonly shots?: readonly Shot[]}> = ({children, shots = SHOTS}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const shown = frame / fps;
-  const {x, y, scale} = cameraPose(usePace().toFilm(shown), SHOTS, shown);
+  const {x, y, scale} = cameraPose(usePace().toFilm(shown), shots, shown);
   return (
     <AbsoluteFill
       style={{

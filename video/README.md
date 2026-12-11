@@ -198,3 +198,74 @@ read in this order:
   a chain of middle dots, a word set in capitals, or the benchmark's internal arm names.
 - **Colour.** Gray is `without dowel`, green is `with dowel`, and terracotta marks one thing
   per card. The gray and green were checked for colour-blind separation on the cream paper.
+
+## v0.2.0 release film and cards
+
+A separate 28-second cut and four cards for the v0.2.0 release. They add to the launch film
+and the earlier cards; none of those were re-rendered or changed. Published copies are in
+`../docs/assets/v0.2.0/`. `out/` is not committed, so the QA files below are made by rerunning
+the commands.
+
+```bash
+node video/scripts/capture-v020.mjs       # real run of the v0.2.0 CLI, writes src/data/captured-v020.json
+node video/scripts/v020-benchmarks.mjs    # reads the v0.2.0 tag, writes src/data/v020-benchmarks.json
+cd video
+REMOTION_FONTS=local node scripts/render-v020-cards.mjs    # four cards, 360px copies, check sheet
+REMOTION_FONTS=local FRAMES=1680 COMP=DowelV020 NAME=v0.2.0/dowel-v020-launch npm run render:chunks
+bash scripts/v020-qa.sh                   # beat stills, poster, ffprobe, md5 of earlier assets
+cd ..
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/verify-numbers.mjs
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON video/scripts/check-palette.mjs
+```
+
+| File | What it shows |
+| --- | --- |
+| `out/v0.2.0/dowel-v020-launch.mp4` | The film: 1680 frames, 1920×1080, 60 fps, H.264 yuv420p, AAC. |
+| `out/v0.2.0/dowel-v020-poster.png` | The end card, cut from the film. |
+| `out/v0.2.0/dowel-v020-audit.png` | `dowel audit --write` finding a stale path, a rule it can enforce and a dead check. |
+| `out/v0.2.0/dowel-v020-shell-guard.png` | A denied edit redone through the shell, held at `PostToolUse` with exit 2. |
+| `out/v0.2.0/dowel-v020-precompile-seam.png` | Two lanes changing one file, blocked with `CTX_SEAM_COLLISION` before `tsc` runs. |
+| `out/v0.2.0/dowel-v020-perf.png` | Four medians as bars, and the swarm join result. |
+| `out/v0.2.0/qa/dowel-v020-check-sheet-360.png` | The four cards at phone width. |
+| `out/v0.2.0/qa/beat-01` to `beat-09` | One frame of every beat, cut from the rendered MP4, and `dowel-v020-beats-360.png`. |
+| `out/v0.2.0/qa/ffprobe.txt`, `earlier-assets.txt` | Stream facts of the film, and the md5 of every earlier published asset. |
+
+Beats of the film (`src/DowelV020.tsx`, clock in `src/v020-timeline.ts`):
+
+| Time | Beat | On screen |
+| --- | --- | --- |
+| 0.0 to 6.6 s | Audit | `dowel audit --write` output, then `severity: warning` in the check it wrote. |
+| 6.6 to 13.6 s | Shell guard | The edit is denied, the agent appends the same line with `python3 -c`, `PostToolUse` exits 2. |
+| 13.6 to 20.0 s | Pre-compile seam | Two lanes, both changed `src/schema.ts`; the Stop hook prints `CTX_SEAM_COLLISION`. |
+| 20.0 to 28.0 s | Numbers, end card | 111 ms, 24/24, 20/20, 313, then the wordmark, version and site. |
+
+- **Terminal text.** `capture-v020.mjs` builds three throwaway repos under `/tmp/dowel-v020-run`
+  and runs the built CLI in them (`../Dowel/dist/cli/index.js` by default, `DOWEL_CLI` to
+  point elsewhere; it refuses any version but 0.2.0). `src/data/v020.ts` only picks lines out
+  of the capture and fails the render when one is missing. Two lines are cut short and end in
+  an ellipsis. The red pills are our labels for captured exit codes.
+- **The shell route.** `PreToolUse` already refuses a command that names the denied file. The
+  capture uses `cd src && python3 -c "open('auth.ts','a')..."`, which `PreToolUse` passes
+  (exit 0) and `PostToolUse` holds (exit 2), and checks that the denial ledger pinned the
+  file's sha256 and recorded the second denial as `shell-workaround`.
+- **The seam.** The `tsc` on the capture's PATH is a shim that logs every start. It logged 0
+  starts when both Stops were blocked and 2 once the clash was fixed.
+- **Numbers.** `v020-benchmarks.mjs` reads `docs/BENCHMARKS.md` section 5 and the README test
+  badge with `git show v0.2.0:...`, so the figures are the published ones, not a re-measurement.
+  `verify-numbers.mjs` re-reads the tag, compares it with the JSON, and checks that every
+  terminal line shown is in the capture word for word.
+- **One stat, one card.** `CARD_STATS` in `src/data/v020.ts` throws if two cards take the same
+  number. So 89 ms is on the performance card only and 24 of 24 on the shell card only. The
+  film is not a card and shows both.
+- **What the cards leave out.** The audit filters were tuned on the same 22 repos, and the
+  card says so. The first Stop in a fresh clone took 280 ms; the card shows the warm 111 ms
+  and labels it warm.
+- **Colour.** `check-palette.mjs` simulates deuteranopia and protanopia (Machado 2009) for
+  every pair of colours that has to be told apart, with a floor of 20 on CIE76 delta E and
+  WCAG contrast floors of 3 or 4.5. All pairs pass. The red pill's fill drops to 2.6:1
+  against the terminal under protanopia; its label carries the meaning and stays above 3.7:1.
+- **Shared code.** `Camera`, `Captions` and `SoundDesign` take an optional shot, caption or
+  cue list and default to the launch film's. Renders of the launch film, the guardrail clip
+  and the nine earlier cards were byte-identical before and after.
+- **`render-chunks.sh`.** It now makes the output folder for a nested `NAME`, and no longer
+  fails on macOS bash 3.2 when `BROWSER` is unset.

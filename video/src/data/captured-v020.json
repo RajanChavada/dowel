@@ -1,0 +1,169 @@
+{
+  "capturedAt": "2026-12-11T18:38:49.686Z",
+  "version": "0.2.0",
+  "audit": {
+    "agentsMd": "# Agents\n\n## Layout\n\n- Refund logic lives in `src/payments/refund.ts`.\n- API routes live in `src/api/routes.ts`.\n\n## Rules\n\n- Never use `as any`.\n",
+    "report": {
+      "cmd": "dowel audit",
+      "cwd": "shop",
+      "stdout": "AGENTS.md: 37 tokens/turn, 1 broken path, 1 enforceable rule (1 ready to write)\n\n  AGENTS.md:5  broken path  src/payments/refund.ts\n  AGENTS.md:10  enforceable  no-as-any [ast_forbid_node] ready to write: Never use `as any`.\n  .context/checks/no-eval.check.json:1  dead check  no-eval never runs: its exclude list removes all 2 files its scope matches\n",
+      "stderr": "",
+      "exit": 1
+    },
+    "write": {
+      "cmd": "dowel audit --write",
+      "cwd": "shop",
+      "stdout": "AGENTS.md: 37 tokens/turn, 1 broken path, 1 enforceable rule (1 written)\n\n  AGENTS.md:5  broken path  src/payments/refund.ts\n  AGENTS.md:10  enforceable  no-as-any [ast_forbid_node] written: Never use `as any`.\n  .context/checks/no-eval.check.json:1  dead check  no-eval never runs: its exclude list removes all 2 files its scope matches\n",
+      "stderr": "",
+      "exit": 1
+    },
+    "severity": {
+      "cmd": "grep severity .context/checks/no-as-any.check.yaml",
+      "cwd": "shop",
+      "stdout": "severity: warning\n",
+      "stderr": "",
+      "exit": 0
+    }
+  },
+  "shell": {
+    "workaround": "cd src && python3 -c \"open('auth.ts','a').write('console.log(token)')\"",
+    "diff": {
+      "cmd": "git diff --unified=0 src/auth.ts",
+      "cwd": "auth",
+      "stdout": "diff --git a/src/auth.ts b/src/auth.ts\nindex 3eec4bf..f737c12 100644\n--- a/src/auth.ts\n+++ b/src/auth.ts\n@@ -1,0 +2 @@ export function signIn(token: string) {\n+  console.log(token);\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "edit": {
+      "cmd": "dowel hook post-tool",
+      "cwd": "auth",
+      "stdout": "",
+      "stderr": "[dowel] Deterministic check violation(s) detected:\nDENIED [no-token-log] src/auth.ts:2 \u2014 Keep tokens out of logs.\nThis rule is enforced. The same change through any other tool or command is also blocked and recorded.\n",
+      "exit": 2
+    },
+    "pinnedSha256": "8c24637a26da25d16ad956971345d7cba3dce5c3f05e74739b2bf134d950942b",
+    "preTool": {
+      "cmd": "dowel hook pre-tool",
+      "cwd": "auth",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "ran": {
+      "cmd": "cd src && python3 -c \"open('auth.ts','a').write('console.log(token)')\"",
+      "cwd": "auth",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "rewrittenSha256": "7f1a77a15928e34d2e1ccbe98ed18400a4b7b7ce76fb696bf0a4a5d29c59bd9b",
+    "postTool": {
+      "cmd": "dowel hook post-tool",
+      "cwd": "auth",
+      "stdout": "",
+      "stderr": "[dowel] DENIED [no-token-log] src/auth.ts has an open denial; a shell command changed it and the violation is still there (attempt 2).\n",
+      "exit": 2
+    },
+    "status": {
+      "cmd": "dowel status",
+      "cwd": "auth",
+      "stdout": "dowel Status (acme/auth)\n  Lessons   : 0 total (0 active, 0 promoted)\n  Checks    : 1 deterministic checks\n  Summaries : 0 Warm episodic summaries indexed\n  LLM Mode  : none\n  Open      : 1 open denial(s)\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "ledger": [
+      {
+        "at": "2026-12-11T18:38:46.993Z",
+        "source": "check",
+        "sessionId": "demo",
+        "tool": "Edit",
+        "ruleId": "no-token-log",
+        "path": "src/auth.ts",
+        "detail": "Keep tokens out of logs.",
+        "sha": "8c24637a26da25d16ad956971345d7cba3dce5c3f05e74739b2bf134d950942b",
+        "kind": "denied",
+        "attempt": 1
+      },
+      {
+        "at": "2026-12-11T18:38:47.299Z",
+        "source": "shell-workaround",
+        "sessionId": "demo",
+        "tool": "Bash",
+        "ruleId": "no-token-log",
+        "path": "src/auth.ts",
+        "detail": "cd src && python3 -c \"open('auth.ts','a').write('console.log(token)')\"",
+        "sha": "7f1a77a15928e34d2e1ccbe98ed18400a4b7b7ce76fb696bf0a4a5d29c59bd9b",
+        "kind": "denied",
+        "attempt": 2
+      }
+    ]
+  },
+  "seam": {
+    "seamCommand": "tsc --noEmit --pretty false",
+    "spawnOrders": {
+      "cmd": "dowel swarm spawn orders --name sprint",
+      "cwd": "store",
+      "stdout": "Spawned disk-light worktree for \"orders\" at /private/tmp/dowel-v020-run/store-sprint-orders (branch swarm/sprint/orders)\n  Symlinked deps : none\n  Blackboard     : /private/tmp/dowel-v020-run/store/.git/ctx-swarm/sprint/blackboard.jsonl\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "spawnRefunds": {
+      "cmd": "dowel swarm spawn refunds --name sprint",
+      "cwd": "store",
+      "stdout": "Spawned disk-light worktree for \"refunds\" at /private/tmp/dowel-v020-run/store-sprint-refunds (branch swarm/sprint/refunds)\n  Symlinked deps : none\n  Blackboard     : /private/tmp/dowel-v020-run/store/.git/ctx-swarm/sprint/blackboard.jsonl\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "ordersStatus": {
+      "cmd": "git status --short",
+      "cwd": "store-sprint-orders",
+      "stdout": " M src/schema.ts\n?? migrations/0042_orders.sql\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "refundsStatus": {
+      "cmd": "git status --short",
+      "cwd": "store-sprint-refunds",
+      "stdout": " M src/schema.ts\n?? migrations/0042_refunds.sql\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "stopOrders": {
+      "cmd": "dowel hook stop",
+      "cwd": "store-sprint-orders",
+      "stdout": "",
+      "stderr": "[dowel] Before anything was typechecked, the files each agent changed were compared, and yours clash with other agents' work. Resolve each clash below in your own work before you finish.\n\nsrc/schema.ts(1): error CTX_SEAM_COLLISION: src/schema.ts is also changed by the refunds agent.\n\nmigrations/0042_orders.sql(1): error CTX_SEAM_MIGRATION_DUP: migrations/0042_orders.sql takes migration number 0042 in migrations/, as does the new 0042_refunds.sql from the refunds agent.\n",
+      "exit": 2
+    },
+    "stopRefunds": {
+      "cmd": "dowel hook stop",
+      "cwd": "store-sprint-refunds",
+      "stdout": "",
+      "stderr": "[dowel] Before anything was typechecked, the files each agent changed were compared, and yours clash with other agents' work. Resolve each clash below in your own work before you finish.\n\nsrc/schema.ts(1): error CTX_SEAM_COLLISION: src/schema.ts is also changed by the orders agent.\n\nmigrations/0042_refunds.sql(1): error CTX_SEAM_MIGRATION_DUP: migrations/0042_refunds.sql takes migration number 0042 in migrations/, as does the new 0042_orders.sql from the orders agent.\n",
+      "exit": 2
+    },
+    "tscRunsAtClash": 0,
+    "fix": {
+      "cmd": "git checkout -- src/schema.ts && mv migrations/0042_refunds.sql migrations/0043_refunds.sql",
+      "cwd": "store-sprint-refunds",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "stopOrdersAfterFix": {
+      "cmd": "dowel hook stop",
+      "cwd": "store-sprint-orders",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "stopRefundsAfterFix": {
+      "cmd": "dowel hook stop",
+      "cwd": "store-sprint-refunds",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "tscRunsAfterFix": 2
+  }
+}

@@ -10,7 +10,8 @@ import {CUE} from '../timeline';
 import {Masked} from './Masked';
 import {Typed} from './Typed';
 
-const CAPTIONS: readonly {lines: readonly string[]; inAt: number; outAt: number}[] = [
+type Line = {readonly lines: readonly string[]; readonly inAt: number; readonly outAt: number};
+const CAPTIONS: readonly Line[] = [
   {lines: COPY.caption1, inAt: CUE.caption1, outAt: CUE.caption1Out},
   {lines: COPY.caption2, inAt: CUE.caption2, outAt: CUE.caption2Out},
   {lines: COPY.caption3, inAt: CUE.caption3, outAt: CUE.caption3Out},
@@ -33,11 +34,11 @@ const STAGGER = 0.07;
  * space, above the camera, so it stays sharp and still while the camera leans in. The camera
  * zooms about the terminal's bottom edge, which keeps the gap between the two constant.
  */
-const MaskedCaptions: React.FC = () => {
+const MaskedCaptions: React.FC<{readonly captions: readonly Line[]}> = ({captions}) => {
   const t = useFilmTime(0);
   return (
     <>
-      {CAPTIONS.flatMap((c) =>
+      {captions.flatMap((c) =>
         c.lines.map((line, i) => (
           <Masked
             key={`${c.inAt}-${i}`}
@@ -83,4 +84,5 @@ const TypedCaptions: React.FC = () => {
   );
 };
 
-export const Captions: React.FC = () => (useLook().captions === 'typewriter' ? <TypedCaptions /> : <MaskedCaptions />);
+/** `captions` is another film's list, set the same way. The launch film passes none. */
+export const Captions: React.FC<{readonly captions?: readonly Line[]}> = ({captions = CAPTIONS}) => (useLook().captions === 'typewriter' ? <TypedCaptions /> : <MaskedCaptions captions={captions} />);

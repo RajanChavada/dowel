@@ -4,9 +4,11 @@ import {CalculateMetadataFunction, Composition} from 'remotion';
 import rawScorecard from '../../.context/evals/devsim-scorecard.json';
 import {readProof} from './data/scorecard';
 import {DowelLaunch, DowelLaunchProps} from './DowelLaunch';
+import {DowelV020} from './DowelV020';
 import {CLASSIC} from './look';
 import {paceOf} from './pace';
 import {VIDEO} from './theme';
+import {SECONDS as V020_SECONDS} from './v020-timeline';
 
 /** The proof card's numbers and the cut's running time are resolved here, before the first frame renders. */
 const calculateMetadata: CalculateMetadataFunction<DowelLaunchProps> = async ({props}) => ({
@@ -31,6 +33,8 @@ export const RemotionRoot: React.FC = () => {
       <Composition id="DowelLaunchLong" {...shared} defaultProps={{proof: null, look: {captions: 'sans', layout: 'fixed', pace: 'long'}}} />
       <Composition id="DowelLaunchTypewriterLong" {...shared} defaultProps={{proof: null, look: {captions: 'typewriter', layout: 'fixed', pace: 'long'}}} />
       <Composition id="DowelLaunchTypewriterMovingLong" {...shared} defaultProps={{proof: null, look: {captions: 'typewriter', layout: 'moving', pace: 'long'}}} />
+      {/* The v0.2.0 release film: its own content and clock, in the same window, type and camera. */}
+      <Composition id="DowelV020" component={DowelV020} durationInFrames={V020_SECONDS * VIDEO.fps} fps={VIDEO.fps} width={VIDEO.width} height={VIDEO.height} />
     </>
   );
 };

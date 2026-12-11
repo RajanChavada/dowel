@@ -101,7 +101,7 @@ export const HOME = {x: 960, y: 540} as const;
  * grows up and outwards from that edge, so the caption under it keeps the same gap.
  */
 const ANCHOR = {x: TMUX.centre.x, y: TMUX.y + TMUX.height} as const;
-const lean = (scale: number): {x: number; y: number; scale: number} => ({
+export const lean = (scale: number): {x: number; y: number; scale: number} => ({
   x: ANCHOR.x + (HOME.x - ANCHOR.x) / scale,
   y: ANCHOR.y + (HOME.y - ANCHOR.y) / scale,
   scale,

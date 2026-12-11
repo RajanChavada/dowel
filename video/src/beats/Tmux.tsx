@@ -90,7 +90,7 @@ type HeaderProps = {
 };
 
 /** Every pane has the same title bar, so the first row of text is always in the same place. */
-const PaneHeader: React.FC<HeaderProps> = ({title, agent, owns, branch}) => (
+export const PaneHeader: React.FC<HeaderProps> = ({title, agent, owns, branch}) => (
   <div style={{height: TMUX.header, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: `0 ${TMUX.padX}px`, backgroundColor: C.termRaised, borderBottom: `1px solid ${C.termRule}`, fontFamily: SANS, fontSize: 34, color: C.termDim, whiteSpace: 'nowrap', overflow: 'hidden'}}>
     <span>
       {title}
@@ -106,7 +106,7 @@ const PaneHeader: React.FC<HeaderProps> = ({title, agent, owns, branch}) => (
   </div>
 );
 
-const Body: React.FC<{readonly t: number; readonly step: number; readonly entries: readonly Entry[]; readonly cols: number; readonly opacity?: number}> = ({t, step, entries, cols, opacity = 1}) => (
+export const Body: React.FC<{readonly t: number; readonly step: number; readonly entries: readonly Entry[]; readonly cols: number; readonly opacity?: number}> = ({t, step, entries, cols, opacity = 1}) => (
   <div style={{position: 'absolute', left: 0, right: 0, top: TMUX.header + TMUX.top, fontFamily: MONO, color: C.termText, opacity}}>
     <Lines t={t} step={step} entries={entries} cols={cols} size={TMUX.size} lh={TMUX.lh} padX={TMUX.padX} visibleRows={TMUX.rows} />
   </div>

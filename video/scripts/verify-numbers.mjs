@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs';
 import {GROWTH_BENCH as B} from '../src/data/growth-benchmarks.ts';
 import {CLIP} from '../src/data/guard-clip.ts';
 import {DENIAL} from '../src/data/denial.ts';
+import {CARD_STATS as S, V020 as V} from '../src/data/v020.ts';
+import {readBenchmarks} from './v020-benchmarks.mjs';
 
 const read = (file) => readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
 const json = (file) => JSON.parse(read(file));
@@ -96,6 +98,35 @@ exact(CLIP.reasons, [`Passing test count dropped: ${passed} -> ${nextPassed}`, `
 need(guard.diff.stdout, CLIP.edit);
 exact(CLIP.stopExit, guard.stop.exit);
 record('Baton clip', `exit ${CLIP.stopExit}, passing ${passed} → ${nextPassed}, skipped ${skipped} → ${nextSkipped}`, 'captured-guard.json');
+
+// v0.2.0 cards and film. The numbers are re-read from the v0.2.0 tag, and every terminal line
+// shown has to be in the capture, word for word.
+const v020Data = json('video/src/data/v020-benchmarks.json');
+const {source, ...tagged} = readBenchmarks();
+exact(v020Data, {source, ...tagged});
+const report = 'v0.2.0:docs/BENCHMARKS.md §5';
+record('v0.2.0 hook medians', `Node ${S.perf.nodeStart} ms, PreToolUse ${S.perf.preTool} ms, warm Stop ${S.perf.stopWarm} ms on ${S.perf.files} files`, report);
+record('v0.2.0 audit corpus', `${S.audit.repos} repos, median ${S.perf.audit} ms, ${S.audit.paths.real}/${S.audit.paths.of} paths real, ${S.audit.candidates.faithful}/${S.audit.candidates.of} candidates faithful`, report);
+record('v0.2.0 shell routes', `${S.shell.held}/${S.shell.routes} held`, report);
+record('v0.2.0 swarm joins', `${S.perf.joins.kept}/${S.perf.joins.trials} trials kept all ${S.perf.joins.lanes} lanes`, report);
+record('v0.2.0 tests', `${v020Data.tests} passing`, 'v0.2.0:README.md badge');
+
+const cap = json('video/src/data/captured-v020.json');
+exact(cap.version, '0.2.0');
+const printed = [cap.audit.write, cap.audit.severity, cap.shell.diff, cap.shell.edit, cap.shell.postTool, cap.seam.ordersStatus, cap.seam.refundsStatus, cap.seam.stopOrders].flatMap((step) => [step.cmd, step.stdout, step.stderr]).join('\n');
+const shown = [V.audit.cmd, V.audit.brokenPath, V.audit.candidate, V.audit.deadCheck, V.audit.severityCmd, V.audit.severity, V.shell.added, V.shell.editDenied, V.shell.editCmd, V.shell.hookCmd, V.shell.held, V.seam.statusCmd, ...V.seam.changed, V.seam.stopCmd, V.seam.head, V.seam.collision, V.seam.migrationDup];
+for (const text of shown) need(printed, text);
+need(cap.shell.ran.cmd, V.shell.workaround);
+exact([cap.audit.write.exit, cap.shell.edit.exit, cap.shell.preTool.exit, cap.shell.postTool.exit], [1, 2, 0, 2]);
+exact(cap.shell.ledger.map((entry) => entry.source), ['check', 'shell-workaround']);
+exact(cap.shell.ledger[0].sha, cap.shell.pinnedSha256);
+assert.notEqual(cap.shell.rewrittenSha256, cap.shell.pinnedSha256);
+exact([cap.seam.stopOrders.exit, cap.seam.stopRefunds.exit, cap.seam.tscRunsAtClash], [2, 2, 0]);
+exact([cap.seam.stopOrdersAfterFix.exit, cap.seam.stopRefundsAfterFix.exit], [0, 0]);
+assert.ok(cap.seam.tscRunsAfterFix > 0);
+record('v0.2.0 audit card', `${shown.length} lines verbatim, audit exit 1, check written as ${V.audit.severity}`, 'captured-v020.json');
+record('v0.2.0 shell guard', `edit exit 2, PreToolUse exit 0, PostToolUse exit 2, ledger ${V.shell.ledgerSource}, sha256 pinned`, 'captured-v020.json');
+record('v0.2.0 seam', `both Stops exit 2 with tsc run ${cap.seam.tscRunsAtClash} times, exit 0 after the fix with tsc run ${cap.seam.tscRunsAfterFix} times`, 'captured-v020.json');
 
 console.log('Metric | Displayed values | Source');
 for (const result of results) console.log(result.join(' | '));
