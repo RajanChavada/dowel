@@ -1,0 +1,52 @@
+---
+interface Props {
+  toc: { id: string; label: string }[];
+}
+const { toc } = Astro.props;
+---
+<div class:list={['wrap grid gap-y-9 pt-10 md:gap-y-14 md:pt-16', toc.length && 'lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-16']}>
+  <header class:list={['max-w-[45rem]', toc.length && 'lg:col-start-2']}>
+    <slot name="header" />
+  </header>
+  {toc.length > 0 && (
+    <nav aria-label="On this page" class="toc text-ui lg:sticky lg:top-28 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start">
+      <p class="mb-3 font-mono text-meta text-ink-400">On this page</p>
+      <ul class="flex flex-wrap gap-x-5 lg:block">
+        {toc.map((t) => <li><a href={`#${t.id}`}>{t.label}</a></li>)}
+      </ul>
+    </nav>
+  )}
+  <div class="min-w-0">
+    <slot />
+  </div>
+</div>
+
+<style>
+  @reference "../styles/global.css";
+  .toc a { @apply block py-2 font-medium text-ink-300 hover:text-ink-100; }
+  @media (width >= 64rem) {
+    .toc a { @apply border-l-2 border-ink-800 pl-4 text-ink-400; }
+    .toc a[aria-current] { @apply border-amber text-amber; }
+  }
+  @media (width >= 64rem) and (prefers-reduced-motion: no-preference) {
+    .toc a { transition: border-color 160ms, color 160ms; }
+  }
+</style>
+
+<script>
+  const entries = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')].map((link) => ({
+    link, section: document.getElementById(link.hash.slice(1))!,
+  }));
+  let current: HTMLAnchorElement | undefined;
+  const update = () => {
+    const top = Math.max(120, innerHeight * 0.25);
+    const next = (entries.findLast(({ section }) => section.getBoundingClientRect().top <= top) ?? entries[0])?.link;
+    if (next === current) return;
+    current?.removeAttribute('aria-current');
+    next?.setAttribute('aria-current', 'location');
+    current = next;
+  };
+  update();
+  window.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+</script>

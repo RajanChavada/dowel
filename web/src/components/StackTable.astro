@@ -1,43 +1,67 @@
 ---
+import CopyButton from './CopyButton.astro';
+
 const rows = [
-  { tool: 'Claude Code', how: 'Hooks before tool calls, after edits, and at Stop, plus 7 MCP tools', blocks: 'Yes, exit code 2', setup: 'dowel init' },
+  { tool: 'Claude Code', how: 'Hooks before tool calls, after edits and at Stop, plus 7 MCP tools', blocks: 'Yes, exit code 2', setup: 'dowel init' },
   { tool: 'Codex CLI', how: 'Project hooks and 7 MCP tools. Review the hooks in /hooks', blocks: 'Unverified in a live session', setup: 'dowel init\ncodex mcp add dowel -- dowel mcp --repo .' },
   { tool: 'Cursor', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'mkdir -p .cursor && dowel init' },
   { tool: 'Nous Hermes', how: '7 MCP tools. Can post notes to an active swarm', blocks: 'No', setup: 'hermes mcp add dowel --command dowel --args mcp -r /path/to/repo' },
   { tool: 'Orca, Conductor, plain worktrees', how: 'Each directory joins one swarm through a shared state folder', blocks: "Through each agent's hooks", setup: 'dowel swarm join --name sprint --agent api --owns src/api/ --shared-state /tmp/dowel-sprint' },
-  { tool: 'GitHub Actions', how: 'A pull request workflow that runs dowel check, and dowel guard when a test command is pinned', blocks: 'Fails the check', setup: 'dowel init --ci' },
+  { tool: 'GitHub Actions', how: 'Runs dowel check on pull requests and dowel guard if you pin a test command', blocks: 'Fails the check', setup: 'dowel init --ci' },
 ];
 ---
-<!-- Phones get one block per tool; four columns do not fit in 390px. -->
-<ul class="border-t border-ink-800 md:hidden">
-  {rows.map((r) => (
-    <li class="grid gap-1.5 border-b border-ink-800 py-4 text-ui">
-      <span class="font-medium text-ink-100">{r.tool}</span>
-      <span class="text-ink-400">{r.how}</span>
-      <span class:list={[r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>Blocks a finish: {r.blocks}</span>
-      <code class="mt-1 font-mono text-meta whitespace-pre-wrap text-ink-100 [overflow-wrap:anywhere]">{r.setup}</code>
-    </li>
-  ))}
-</ul>
-<div class="hidden overflow-x-auto rounded-surface border border-ink-800 md:block" tabindex="0" role="region" aria-label="Agent support table">
-  <table class="w-full min-w-[760px] border-collapse text-left text-ui">
-    <thead class="text-ink-400">
-      <tr class="border-b border-ink-800">
-        <th scope="col" class="px-4 py-3 font-medium">Tool</th>
-        <th scope="col" class="px-4 py-3 font-medium">How dowel connects</th>
-        <th scope="col" class="px-4 py-3 font-medium">Blocks a finish</th>
-        <th scope="col" class="px-4 py-3 font-medium">Set up</th>
+<div class="support">
+  <table aria-label="Agent support" class="w-full border-collapse text-left text-ui">
+    <thead>
+      <tr>
+        <th scope="col">Tool</th>
+        <th scope="col">How dowel connects</th>
+        <th scope="col">Can block completion?</th>
+        <th scope="col">Setup commands</th>
       </tr>
     </thead>
     <tbody>
       {rows.map((r) => (
-        <tr class="border-b border-ink-800 last:border-b-0">
-          <th scope="row" class="px-4 py-3 align-top font-medium whitespace-nowrap text-ink-100">{r.tool}</th>
-          <td class="px-4 py-3 align-top text-ink-400">{r.how}</td>
-          <td class:list={['px-4 py-3 align-top', r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>{r.blocks}</td>
-          <td class="px-4 py-3 align-top"><code class="font-mono text-meta whitespace-pre-wrap text-ink-100">{r.setup}</code></td>
+        <tr>
+          <th scope="row">{r.tool}</th>
+          <td>{r.how}</td>
+          <td><span class="mobile-label">Can block completion?</span><span class:list={{ 'text-amber': r.blocks.startsWith('Yes') }}>{r.blocks}</span></td>
+          <td>
+            <div class="setup" data-copy-root>
+              <code>{r.setup}</code>
+              <CopyButton compact label={`Copy ${r.tool} setup`} />
+            </div>
+          </td>
         </tr>
       ))}
     </tbody>
   </table>
 </div>
+
+<style>
+  @reference "../styles/global.css";
+  .support { container-type: inline-size; }
+  th, td { @apply align-top; }
+  th { @apply font-medium; }
+  thead, td { @apply text-ink-300; }
+  .setup { @apply flex items-start gap-2; }
+  code { @apply min-w-0 grow self-center text-meta whitespace-pre-wrap text-ink-100 [overflow-wrap:anywhere]; }
+
+  @container (width >= 52rem) {
+    table { @apply table-fixed overflow-hidden rounded-surface border-hidden ring-1 ring-ink-800; }
+    thead { @apply bg-ink-850; }
+    th, td { @apply border-b border-ink-800 px-4 py-4; }
+    th:nth-child(1), th:nth-child(3) { width: 18%; }
+    th:nth-child(2) { width: 28%; }
+    .mobile-label { display: none; }
+    .setup { @apply -mt-2; }
+    tr:hover { @apply bg-ink-900; }
+  }
+  @container (width < 52rem) {
+    thead { @apply sr-only; }
+    tbody tr { @apply grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-ink-800 py-5; }
+    tbody th { @apply text-body; }
+    .mobile-label { @apply mr-2 font-medium text-ink-100; }
+    .setup { @apply mt-2 rounded-surface border border-ink-800 bg-ink-900 py-2 pr-1 pl-3; }
+  }
+</style>

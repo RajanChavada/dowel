@@ -115,6 +115,43 @@ test('the install tabs work from the keyboard', async ({ page }) => {
   await expect(page.getByRole('tabpanel').filter({ hasText: 'Install the dowel CLI' })).toBeVisible();
 });
 
+test('the terminal switches examples from the keyboard and replays the selected command', async ({ page }) => {
+  await page.goto('./');
+  const example = page.locator('[data-demo] .transcript:visible');
+  await expect(example).toContainText('error TS2339');
+  await page.getByRole('radio', { name: 'Merge check' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(example).toContainText('Skipped test count increased');
+  await expect(example).toContainText('exit 1');
+  await page.keyboard.press('ArrowRight');
+  await expect(example).toContainText('dowel audit');
+  await expect(example).toContainText('1 broken path, 1 missing script');
+  await settle(page);
+  await page.getByRole('button', { name: 'Replay example' }).click();
+  expect(await example.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBeGreaterThan(0);
+  await expect(page.getByRole('radio', { name: 'Audit' })).toBeChecked();
+  await example.getByRole('link').click();
+  await expect(page).toHaveURL(/benchmarks\/#audit$/);
+});
+
+test('copying the Codex setup keeps both commands on separate lines', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Copy Codex CLI setup' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('dowel init\ncodex mcp add dowel -- dowel mcp --repo .');
+});
+
+test('the guide follows the current section when jumping or scrolling back', async ({ page }) => {
+  await page.goto('quickstart/#baseline');
+  const toc = page.getByRole('navigation', { name: 'On this page' });
+  const active = toc.locator('[aria-current="location"]');
+  await expect(active).toHaveAttribute('href', '#baseline');
+  await toc.locator('[href="#block"]').click();
+  await expect(active).toHaveAttribute('href', '#block');
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect(active).toHaveAttribute('href', '#install');
+});
+
 test('the GitHub link goes to the repo', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('[data-github]')).toHaveAttribute('href', 'https://github.com/RajanChavada/dowel');
@@ -190,6 +227,9 @@ test.describe('with reduced motion', () => {
 
   test('the home page shows everything and nothing animates', async ({ page }) => {
     await page.goto('./');
+    await expect(page.getByRole('button', { name: 'Replay example' })).toBeHidden();
+    await page.getByRole('radio', { name: 'Test guard' }).check();
+    await expect(page.locator('[data-demo] .transcript:visible')).toContainText('Skipped test count increased');
     await scrollThrough(page);
     expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
     await expect(page.locator('[data-seam-root]')).not.toHaveAttribute('data-mode', 'scroll');
@@ -238,6 +278,10 @@ test.describe('without JavaScript', () => {
 
   test('the home page still shows the install command, seam steps and results', async ({ page }) => {
     await page.goto('./');
+    await expect(page.getByRole('button', { name: 'Replay example' })).toBeHidden();
+    await expect(page.locator('[data-copy]:visible, [role="tablist"]:visible')).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Audit' }).check();
+    await expect(page.locator('[data-demo] .transcript:visible')).toContainText('1 broken path, 1 missing script');
     await expect(page.locator('#install pre').first()).toContainText(INSTALL);
     for (const figure of await page.locator('[data-fig]').all()) await expect(figure).toBeVisible();
     await expect(page.locator('[data-bars]')).toBeVisible();
@@ -260,6 +304,20 @@ test('the hero terminal marks only the TS2339 line, with a flat amber band', asy
   expect(banded[0]).toMatchObject({ shadow: 'none', animations: 0 });
 });
 
+test('both benchmark bars use the same scale at desktop, tablet and phone widths', async ({ page }) => {
+  await page.goto('./');
+  const results = page.getByRole('region', { name: 'Opus DevSim results' });
+  for (const width of [1440, 1024, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const tracks = await results.locator('tbody tr:first-child [data-bar]').evaluateAll((bars) =>
+      bars.map((bar) => bar.parentElement!.clientWidth),
+    );
+    expect(tracks[0], `at ${width}px`).toBeGreaterThan(0);
+    expect(tracks[1], `at ${width}px`).toBe(tracks[0]);
+    expect(await results.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  }
+});
+
 test.describe('the desktop seam walkthrough', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -274,6 +332,19 @@ test.describe('the desktop seam walkthrough', () => {
   test('is scroll-linked when motion is allowed', async ({ page }) => {
     await page.goto('./');
     await expect(page.locator('[data-seam-root]')).toHaveAttribute('data-mode', 'scroll');
+    const remaining = () => page.locator('#seam-check .merge').evaluate((el) =>
+      parseFloat(getComputedStyle(el).getPropertyValue('--remaining')),
+    );
+    await expect.poll(remaining).toBeGreaterThan(0);
+    await page.getByRole('link', { name: 'How it works' }).click();
+    await expect.poll(remaining).toBe(0);
+    for (const i of [1, 2, 3, 0]) {
+      await showStep(page, i);
+      await expect(page.locator('[data-stage] [data-fig]').nth(i)).not.toHaveAttribute('inert');
+      await expect(page.locator('[data-stage] [data-fig][inert]')).toHaveCount(3);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect.poll(remaining).toBeGreaterThan(0);
   });
 
   test('keyboard focus never lands on a hidden figure', async ({ page }) => {

@@ -1,9 +1,7 @@
 ---
-// Two boards and the pin that joins them.
-const { size = 20 } = Astro.props;
+const { size = 30 } = Astro.props;
 ---
-<svg width={size} height={size} viewBox="0 0 20 20" aria-hidden="true" class="shrink-0">
-  <rect x="1.5" y="4.5" width="8" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" />
-  <rect x="10.5" y="4.5" width="8" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.2" />
-  <rect x="5" y="8.5" width="10" height="3" rx="1.5" class="fill-amber" />
+<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" class="shrink-0">
+  <path class="fill-amber" d="M0 5h14v7H6v8h8v7H0zM18 5h14v22H18v-7h8v-8h-8z" />
+  <path fill="currentColor" d="M9 14h14v4H9z" />
 </svg>

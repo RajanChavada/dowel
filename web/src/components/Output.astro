@@ -3,7 +3,27 @@
 interface Props { text: string; label?: string; signal?: RegExp; class?: string }
 const { text, label, signal = /(exit|Exit code:?) 2|TS\d{4}|DENIED/, class: cls = '' } = Astro.props;
 ---
-<figure class:list={['rounded-surface border border-ink-800 bg-ink-900', cls]}>
-  {label && <figcaption class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-400">{label}</figcaption>}
-  <pre tabindex="0" class="term overflow-x-auto px-4 py-3 whitespace-pre-wrap"><code>{text.split('\n').map((line) => <span class:list={['block', { 'text-amber': signal.test(line) }]}>{line || ' '}</span>)}</code></pre>
+<figure class:list={['rounded-surface border border-ink-800 bg-ink-900', cls]} data-output>
+  {label && <figcaption class="border-b border-ink-800 px-4 py-2 font-mono text-meta text-ink-300 [overflow-wrap:anywhere]">{label}</figcaption>}
+  <pre class="term px-4 py-3 whitespace-pre-wrap [overflow-wrap:anywhere]"><code>{text.split('\n').map((line) => <span class:list={['block', { 'text-amber': signal.test(line) }]}>{line || ' '}</span>)}</code></pre>
 </figure>
+
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes reveal { from { opacity: 0; transform: translateY(4px); } }
+    [data-printed] code span {
+      animation: reveal 180ms var(--ease-out) backwards;
+      animation-delay: min(300ms, calc((sibling-index() - 1) * 45ms));
+    }
+  }
+</style>
+
+<script>
+  import { inView, scopeMotion } from 'motion';
+
+  scopeMotion(() => {
+    const outputs = document.querySelectorAll('[data-output]');
+    inView(outputs, (output) => output.setAttribute('data-printed', ''));
+    return () => outputs.forEach((output) => output.removeAttribute('data-printed'));
+  }, { matchMedia: 'motion' });
+</script>

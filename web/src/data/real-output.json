@@ -15,6 +15,7 @@
     "status": 0,
     "init": "  Detected agents : claude-code, cursor, codex\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json, .codex/hooks.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries",
     "baseline": "PASS (node-test): 1 passed, 0 failed, 0 skipped.",
+    "baselineExit": 0,
     "block": "[dowel] Pinned test-count guard failed for `bash -o pipefail -c 'node --test --test-reporter=tap refund.test.cjs | grep -E \"^# (pass|fail|skipped) \"'`:\n  - Passing test count dropped: 1 -> 0 (-1 tests). Do not delete or weaken existing tests.\n  - Skipped test count increased: 0 -> 1 (+1 skipped). Do not skip tests to make the suite pass.\n  Current counts (node-test): passed=0, failed=0, skipped=1\n  Baseline counts (default): passed=1, skipped=0\n\nRecent output:\n# pass 0\n# fail 0\n# skipped 1\nExit code: 2",
     "directExit": 1,
     "directSame": true
@@ -32,5 +33,11 @@
     "postedExit": 0,
     "peer": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"[swarm-hot:interface_change by data] Order.amount is now Order.amountCents, an integer in cents (src/types/order.ts).\"}}",
     "peerErr": ""
+  },
+  "audit": {
+    "instructions": "# Project\n\nRead `docs/api.md` before editing.\nRun `npm run verify` after changes.\n",
+    "catExit": 0,
+    "stdout": "AGENTS.md: 21 tokens/turn, 1 broken path, 1 missing script\n\n  AGENTS.md:3  broken path  docs/api.md\n  AGENTS.md:4  missing script  npm run verify\n",
+    "exit": 1
   }
 }

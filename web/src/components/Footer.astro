@@ -3,24 +3,30 @@ import Code from './Code.astro';
 import Mark from './Mark.astro';
 import { INSTALL, PRIVACY, REPO, RELEASE, VERSION, blob, href } from '../lib/site';
 ---
-<footer class="mt-32 border-t border-ink-800">
-  <div class="wrap grid gap-12 py-16 md:grid-cols-[7fr_5fr] md:gap-16">
-    <div class="min-w-0">
-      <p class="mb-4 font-display text-lead font-semibold">Install dowel v{VERSION}</p>
-      <Code code={INSTALL} prompt wrap />
-      <p class="mt-3 text-meta text-ink-400">Needs Node.js 22.5 or newer. <a class="link" href={href('/quickstart/')}>3-minute quickstart</a></p>
+<footer class="mt-20 border-t border-ink-800 md:mt-28">
+  <div class="wrap">
+    <div class="grid items-center gap-6 py-12 md:py-16 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+      <div>
+        <h2>Install dowel</h2>
+        <p class="mt-3 text-ui text-ink-400">Node.js 22.5 or newer <span class="mx-1" aria-hidden="true">·</span> <a class="link" href={href('/quickstart/')}>3-minute quickstart</a></p>
+      </div>
+      <Code code={INSTALL} prompt />
     </div>
-    <div class="text-ui text-ink-400">
-      <p class="max-w-[52ch]" data-privacy>{PRIVACY}</p>
-      <ul class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-ink-100">
-        <li><a class="link" href={REPO}>GitHub</a></li>
-        <li><a class="link" href={RELEASE}>Release v{VERSION}</a></li>
-        <li><a class="link" href={`${REPO}/issues`}>Issues</a></li>
-        <li><a class="link" href={blob('LICENSE')}>MIT license</a></li>
-        <li><a class="link" href={href('/guardrails/')}>Guardrails reference</a></li>
-        <li><a class="link" href={href('/rss.xml')}>RSS</a></li>
+    <div class="grid gap-6 border-t border-ink-800 py-8 text-ui text-ink-400 md:grid-cols-[auto_1fr] md:items-center">
+      <a class="flex items-center gap-2 justify-self-start font-display text-lead font-semibold tracking-[-0.04em] text-ink-100" href={href('/')}><Mark size={24} />dowel</a>
+      <ul class="flex flex-wrap gap-x-6 gap-y-3 md:justify-end">
+        <li><a href={REPO}>GitHub</a></li>
+        <li><a href={RELEASE}>Release v{VERSION}</a></li>
+        <li><a href={`${REPO}/issues`}>Issues</a></li>
+        <li><a href={blob('LICENSE')}>MIT license</a></li>
+        <li><a href={href('/guardrails/')}>Guardrails</a></li>
+        <li><a href={href('/rss.xml')}>RSS</a></li>
       </ul>
-      <p class="mt-8 flex items-center gap-2 text-meta"><Mark size={16} /> dowel, an open-source CLI. MIT licensed.</p>
+      <p class="text-meta md:col-span-2" data-privacy>{PRIVACY}</p>
     </div>
   </div>
 </footer>
+
+<style>
+  li a:hover { color: var(--color-amber); }
+</style>

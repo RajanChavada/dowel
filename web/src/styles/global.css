@@ -8,10 +8,13 @@
 @theme {
   --color-*: initial;
   --color-ink-950: #0a0a0b;
-  --color-ink-900: #121214;
-  --color-ink-800: #26262b;
-  --color-ink-400: #94949c;
-  --color-ink-100: #ededf0;
+  --color-ink-900: #111113;
+  --color-ink-850: #19191c;
+  --color-ink-800: #303034;
+  --color-ink-700: #414146;
+  --color-ink-400: #a4a4ad;
+  --color-ink-300: #bebec5;
+  --color-ink-100: #f6f6f5;
   --color-amber: #ffb000;
   --color-transparent: transparent;
   --color-current: currentColor;
@@ -25,14 +28,14 @@
   --text-body--line-height: 1.65;
   --text-lead: 21px;
   --text-lead--line-height: 1.45;
-  --text-h2: clamp(24px, 1.4vw + 16px, 32px);
-  --text-h2--line-height: 1.15;
-  --text-h1: clamp(38px, 2.6vw + 18px, 56px);
+  --text-h2: clamp(28px, 2vw + 15px, 40px);
+  --text-h2--line-height: 1.12;
+  --text-h1: clamp(38px, 3.8vw + 14px, 64px);
   --text-h1--line-height: 1.04;
 
   --radius-*: initial;
-  --radius-control: 4px;
-  --radius-surface: 6px;
+  --radius-control: 6px;
+  --radius-surface: 8px;
 
   --shadow-*: initial;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -52,8 +55,9 @@
   }
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-padding-top: 112px;
+    scroll-padding-top: 116px;
   }
+  @media (width >= 48rem) { html { scroll-padding-top: 96px; } }
   body {
     @apply bg-ink-950 font-sans text-body text-ink-100 antialiased;
     font-feature-settings: "kern";
@@ -62,9 +66,9 @@
     @apply font-display font-semibold text-ink-100;
     text-wrap: balance;
   }
-  h1 { @apply text-h1; letter-spacing: -0.025em; }
-  h2 { @apply text-h2; letter-spacing: -0.015em; }
-  h3 { @apply text-lead; letter-spacing: -0.01em; }
+  h1 { @apply text-h1; letter-spacing: -0.05em; }
+  h2 { @apply text-h2; letter-spacing: -0.04em; }
+  h3 { @apply text-lead; letter-spacing: -0.022em; }
   p { text-wrap: pretty; }
   code, pre, kbd { @apply font-mono; font-variant-ligatures: none; }
   a { color: inherit; }
@@ -78,10 +82,26 @@
 }
 
 @layer components {
-  /* Content width 1152px with 16px (24px from 640px) gutters. Margins, not padding, so borders line up with content. */
-  .wrap { width: min(1152px, calc(100% - 2rem)); margin-inline: auto; }
-  @media (min-width: 640px) { .wrap { width: min(1152px, calc(100% - 3rem)); } }
-  .section { @apply mt-16 border-t border-ink-800 pt-16 md:mt-24 md:pt-24; }
+  .wrap { width: min(1216px, 100% - 2 * clamp(16px, 4.5vw, 48px)); margin-inline: auto; }
+  .section { @apply relative mt-14 border-t border-ink-800 pt-10 md:mt-20 md:pt-14; }
+  .section::before, .section::after {
+    content: "+";
+    @apply absolute -top-px font-mono text-body leading-none text-ink-400;
+    margin-top: -0.5em;
+  }
+  .section::before { left: -0.3em; }
+  .section::after { right: -0.3em; }
+  .section h2 { font-size: clamp(32px, 3.2vw, 44px); letter-spacing: -0.045em; }
+  .primary-action {
+    @apply inline-flex h-12 items-center justify-center gap-2.5 rounded-control bg-amber px-5 text-[16px] font-semibold text-ink-950;
+  }
+  @media (hover: hover) {
+    .primary-action:hover { background: color-mix(in srgb, var(--color-amber) 80%, white); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary-action { transition: transform 140ms var(--ease-out), background-color 160ms; }
+    .primary-action:active { transform: scale(0.97); }
+  }
 
   /* Text links inside prose: underline, amber on hover. */
   .link {
@@ -97,13 +117,13 @@
 
   /* Inline code. */
   .prose :not(pre) > code, .ic {
-    @apply rounded-control border border-ink-800 bg-ink-900 px-1 py-px text-[0.85em];
+    @apply rounded-control border border-ink-800 bg-ink-900 px-1 py-px text-[0.85em] [overflow-wrap:anywhere];
   }
 
   /* Long-form text: blog posts and docs pages. */
   .prose { @apply max-w-[66ch]; }
   .prose > * + * { @apply mt-5; }
-  .prose h2 { @apply mt-14 scroll-mt-28; }
+  .prose h2 { @apply mt-14; }
   .prose h3 { @apply mt-10; }
   .prose a:not(.unstyled) { @apply text-ink-100 underline decoration-ink-400/60 underline-offset-[3px]; }
   @media (hover: hover) {
@@ -117,7 +137,6 @@
   .prose pre {
     @apply rounded-surface border border-ink-800 bg-ink-900 p-4 text-ui whitespace-pre-wrap [overflow-wrap:anywhere];
   }
-  /* Markdown code blocks with a Copy button (src/lib/rehype-copy.mjs): the button sits in the top right corner. */
   .code-copy { @apply relative; }
   .code-copy pre { @apply pr-24; }
   .code-copy .copy-btn { @apply absolute top-3 right-3; }
@@ -138,7 +157,7 @@
 
   /* Copy button: a label swap, never a toast. */
   .copy-btn {
-    @apply relative inline-grid h-8 shrink-0 cursor-pointer place-items-center rounded-control border border-ink-800 bg-ink-950 px-3 font-sans text-meta font-medium text-ink-100;
+    @apply relative inline-grid h-9 shrink-0 cursor-pointer place-items-center rounded-control border border-ink-800 bg-ink-950 px-2.5 font-sans text-meta font-medium text-ink-100;
   }
   .copy-btn > span { grid-area: 1 / 1; }
   .copy-btn :is(.copied, .failed) { @apply text-amber opacity-0; }
@@ -177,13 +196,15 @@
     .tab::after { transition: transform 160ms var(--ease-out); }
   }
 
-  /* Inactive tab panels keep their space (see TabSet.tsx) but stay invisible and unfocusable. */
-  .stack-panel[hidden] { display: block !important; visibility: hidden; }
-
   /* Terminal and output text. */
-  .term { @apply font-mono text-ui; }
+  .term { @apply font-mono text-ui; tab-size: 2; }
   .term .dim { @apply text-ink-400; }
   .term .sig { @apply text-amber; }
   /* The line the reader should land on: a flat amber tint, edge to edge across the terminal's padding. */
   .term .err-line { @apply -mx-4 px-4; background: color-mix(in srgb, var(--color-amber) 10%, transparent); }
+}
+
+@media (scripting: none) {
+  [data-copy], [role="tablist"] { display: none; }
+  .code-copy pre { @apply pr-4; }
 }

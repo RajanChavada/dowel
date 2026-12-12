@@ -2,19 +2,30 @@
 import { opus, sonnet, killed, REPORT, DEVSIM_JSON } from '../data/benchmarks';
 import { href } from '../lib/site';
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
+const merge = opus.rows[0];
 ---
 <section id="benchmarks" class="wrap section" aria-labelledby="bench-title">
-  <div class="max-w-[62ch]">
-    <h2 id="bench-title">Measured, including where it does not help</h2>
-    <p class="mt-4 text-body text-ink-400 sm:text-lead">
-      Three agents build a TypeScript feature in parallel, merge, and hand off to a fresh agent. Same task, with and without dowel.
-    </p>
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-end lg:gap-14">
+    <div>
+      <h2 id="bench-title">What passed at merge?</h2>
+      <p class="mt-4 max-w-[56ch] text-ink-300 sm:text-lead">
+        In each trial, three agents built a TypeScript feature in isolation, then with dowel. We checked which merges compiled and which tests passed.
+      </p>
+    </div>
+    <div>
+      <p class="text-ui text-ink-300">Opus merges that passed the typecheck</p>
+      <p class="mt-2 flex items-center gap-5 font-mono text-h2 font-medium tabular-nums" data-report={merge.line}>
+        <span class="sr-only">In isolation</span>{merge.isolated}
+        <svg class="text-ink-400" width="42" height="24" viewBox="0 0 42 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M0 12h40M29 1l11 11-11 11" /></svg>
+        <span class="sr-only">With dowel</span><span class="text-amber">{merge.dowel}</span>
+      </p>
+    </div>
   </div>
   <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-14">
     <div class="min-w-0">
-      <div class="overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Opus DevSim results">
-        <table class="w-full sm:min-w-[520px] border-collapse text-left text-ui" data-bars>
-          <caption class="border-b border-ink-800 px-3 sm:px-4 py-3 text-left text-meta text-ink-400" data-report={opus.line}>
+      <div class="@container overflow-x-auto rounded-surface border border-ink-800" tabindex="0" role="region" aria-label="Opus DevSim results">
+        <table class="w-full border-collapse text-left text-ui" data-bars>
+          <caption class="border-b border-ink-800 bg-ink-850 px-3 sm:px-4 py-3 text-left text-meta text-ink-300" data-report={opus.line}>
             Claude Opus 5.5, {opus.trials} paired trials, {opus.spend} total spend
           </caption>
           <thead class="text-ink-400">
@@ -51,17 +62,17 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
     </div>
     <div class="grid content-start gap-8">
       <div>
-        <h3>Where it does not help</h3>
-        <p class="mt-3 text-ink-400">
-          <span data-report={sonnet.rows[0].line}>On Claude Sonnet, dowel gave the same merge typecheck win, {sonnet.rows[0].isolated} to {sonnet.rows[0].dowel}.</span>
-          <span data-report={sonnet.rows[3].line}>Full sprint pass stayed at {sonnet.rows[3].isolated} to {sonnet.rows[3].dowel}.</span>
-          The agents' own endpoint logic was wrong, and a merge check cannot fix that.
+        <h3>What the merge check missed</h3>
+        <p class="mt-3 text-ink-300">
+          <span data-report={sonnet.rows[0].line}>On Claude Sonnet, the number of merges that compiled also rose from {sonnet.rows[0].isolated} to {sonnet.rows[0].dowel}.</span>
+          <span data-report={sonnet.rows[3].line}>The agents still wrote incorrect endpoint logic. Both groups passed {sonnet.rows[3].dowel} full tasks.</span>
         </p>
       </div>
       <div class="border-t border-ink-800 pt-8">
-        <h3>What we deleted</h3>
-        <p class="mt-3 text-ink-400" data-report={killed.line}>
-          Always-on prose memory. Across {killed.prs} real ky pull requests it added {killed.cost} to token cost, with {killed.lift} hidden-test lift and {killed.comments} review comments prevented.
+        <h3>What we removed</h3>
+        <p class="mt-3 text-ink-300" data-report={killed.line}>
+          We sent agents written lessons on every turn across {killed.prs} pull requests in ky. Token costs went up ({killed.cost}).
+          The lessons had {killed.lift} impact on hidden test scores and prevented {killed.comments} review comments.
           <a class="link" href={href('/blog/why-we-deleted-always-on-prose-memory/')}>Why we removed it</a>.
         </p>
       </div>
@@ -71,8 +82,9 @@ const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
 <style>
   @reference "../styles/global.css";
-  .bar { @apply mt-2 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-ink-800; }
+  .bar { @apply mt-2 block h-1 overflow-hidden rounded-full bg-ink-800; width: clamp(32px, 11cqi, 96px); }
   .bar-fill { @apply block h-full origin-left; }
+  tbody td { @apply font-mono text-meta; }
   /* Narrow phones: tighter cells so the four columns fit. */
   @media (width < 24rem) {
     th, td { @apply px-2; }

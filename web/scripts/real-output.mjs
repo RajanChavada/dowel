@@ -1,4 +1,4 @@
-// Runs the dowel CLI (the repo's own build, or $DOWEL_BIN) through the three flows the site quotes,
+// Runs the dowel CLI (the repo's own build, or $DOWEL_BIN) through the examples the site quotes,
 // and prints what it really writes. `node scripts/real-output.mjs --write` saves src/data/real-output.json;
 // tests/content.spec.ts runs it again and fails if the site's copy has drifted from the CLI.
 import { spawnSync } from 'node:child_process';
@@ -87,13 +87,22 @@ function seam() {
   });
 }
 
+function audit() {
+  return withTemp('dowel-audit-', (cwd) => {
+    const instructions = '# Project\n\nRead `docs/api.md` before editing.\nRun `npm run verify` after changes.\n';
+    write(cwd, { 'AGENTS.md': instructions, 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }) });
+    const file = run('cat', ['AGENTS.md'], { cwd });
+    const result = run(cli, ['audit'], { cwd });
+    return { instructions: file.stdout, catExit: file.status, stdout: result.stdout, exit: result.status };
+  });
+}
+
 function guard() {
   return withTemp('dowel-guard-', (bin) => {
     fs.symlinkSync(cli, path.join(bin, 'dowel'));
-    // Agent detection changes which hook files init creates. Give the example its own home.
     for (const agent of ['.claude', '.cursor', '.codex']) fs.mkdirSync(path.join(bin, agent));
     const env = { ...process.env, HOME: bin, PATH: `${bin}:${process.env.PATH}`, CTX_HOME: bin, NODE_NO_WARNINGS: '1' };
-    const result = bash([quickstart.init, quickstart.pin, quickstart.skip].join('\n\n'), bin, env);
+    const result = bash([quickstart.init, quickstart.pin, 'echo "$?"', quickstart.skip].join('\n\n'), bin, env);
     const lines = result.stdout.split('\n');
     const scratch = lines[0].split(' in ')[1];
     const direct = run(cli, ['guard'], { cwd: scratch, env });
@@ -102,7 +111,8 @@ function guard() {
       status: result.status,
       init: lines.slice(1, 5).join('\n'),
       baseline: lines[5],
-      block: result.stderr + lines[6],
+      baselineExit: Number(lines[6]),
+      block: result.stderr + lines[7],
       directExit: direct.status,
       directSame: direct.stderr === result.stderr + '\n',
     };
@@ -155,7 +165,7 @@ function note() {
 let seamModule;
 export async function realOutput() {
   seamModule = await import(path.join(repo, 'dist/core/seam.js'));
-  return { seam: seam(), guard: guard(), denial: await denial(), note: note() };
+  return { seam: seam(), guard: guard(), denial: await denial(), note: note(), audit: audit() };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -220,8 +220,9 @@ test('the CLI output quoted on the site still matches what dowel prints', async 
   // What the site claims: each worktree compiles, the merge does not, only the api agent is blocked,
   // the guard blocks the skipped test, and the shell workaround is denied.
   expect(live.seam).toMatchObject({ dataTscExit: 0, apiTscExit: 0, mergedExit: 2, exit: 2, dataStopExit: 0, fixedExit: 0 });
-  expect(live.guard).toMatchObject({ status: 0, directExit: 1, directSame: true });
+  expect(live.guard).toMatchObject({ status: 0, baselineExit: 0, directExit: 1, directSame: true });
   expect(live.denial.exit).toBe(2);
+  expect(live.audit).toMatchObject({ catExit: 0, exit: 1, stdout: expect.stringContaining('1 broken path, 1 missing script') });
   const saved = JSON.parse(fs.readFileSync(path.join(web, 'src/data/real-output.json'), 'utf8'));
   expect(live, 'Run npm run real-output to refresh the quoted output.').toEqual(saved);
 });

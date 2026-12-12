@@ -6,12 +6,26 @@ const list = (await posts()).slice(0, limit);
 ---
 <ol class="border-t border-ink-800" data-post-list>
   {list.map((post) => (
-    <li class="grid gap-1 border-b border-ink-800 py-6 md:grid-cols-[9rem_minmax(0,1fr)] md:gap-8">
+    <li class="relative grid grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-2 border-b border-ink-800 py-7 md:grid-cols-[9rem_minmax(0,1fr)_auto] md:gap-8 md:py-9">
       <time datetime={post.data.date.toISOString()} class="font-mono text-meta text-ink-400 tabular-nums md:pt-1">{formatDate(post.data.date)}</time>
-      <div>
-        <Heading class="text-lead"><a href={href(`/blog/${post.id}/`)} class="hover:text-amber">{post.data.title}</a></Heading>
-        <p class="mt-2 max-w-[70ch] text-ui text-ink-400">{post.data.description}</p>
+      <div class="col-span-2 md:col-span-1">
+        <Heading class="text-[22px] leading-tight tracking-[-0.025em] md:text-[26px]">
+          <a href={href(`/blog/${post.id}/`)}>{post.data.title}</a>
+        </Heading>
+        <p class="mt-2 max-w-[70ch] text-[16px] text-ink-300">{post.data.description}</p>
       </div>
+      <svg class="col-start-2 row-start-1 text-ink-400 md:col-start-3 md:mt-1" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M5 2h9l5 5v15H5zM14 2v5h5M8 11h8m-8 4h8m-8 4h5" />
+      </svg>
     </li>
   ))}
 </ol>
+
+<style>
+  a::after { content: ""; position: absolute; inset: 0; }
+  li:is(:hover, :focus-within) :is(a, svg) { color: var(--color-amber); }
+  @media (prefers-reduced-motion: no-preference) {
+    svg { transition: transform 180ms var(--ease-out); }
+    li:is(:hover, :focus-within) svg { transform: rotate(6deg); }
+  }
+</style>

@@ -5,104 +5,82 @@ import Output from './Output.astro';
 import out from '../data/real-output.json';
 import { href } from '../lib/site';
 
-const { guard, denial, note, seam } = out;
-const peer = JSON.parse(note.peer).hookSpecificOutput.additionalContext as string;
+const { guard, audit, note } = out;
 const items = [
   { value: 'one', label: 'One agent' },
   { value: 'parallel', label: 'Parallel agents' },
 ];
 ---
 <section id="use-cases" class="wrap section" aria-labelledby="use-cases-title">
-  <div class="max-w-[62ch]">
-    <h2 id="use-cases-title">What it catches</h2>
-    <p class="mt-4 text-body text-ink-400 sm:text-lead">
-      Each case below is a real failure, the dowel command that catches it, and the output it prints.
-    </p>
-  </div>
-
-  <TabSet client:visible label="Use cases" items={items} class="mt-10" listClass="border-b border-ink-800">
+  <h2 id="use-cases-title">Commands to try</h2>
+  <TabSet client:visible label="Use cases" items={items} class="mt-6" listClass="border-b border-ink-800">
     <div slot="one">
       <div class="uc-row">
-        <div class="uc-text">
-          <h3>The agent skips a failing test</h3>
+        <div>
+          <h3>Find stale instructions</h3>
           <p>
-            An agent cannot get a test to pass, so it changes <code class="ic">test(</code> to <code class="ic">test.skip(</code>.
-            The suite exits 0 and the agent reports success.
+            Check your agent instructions for broken paths and missing scripts. Here, both the file and the test command
+            in <code class="ic">AGENTS.md</code> are out of date.
           </p>
+          <a class="link" href={href('/benchmarks/#audit')}>See the audit results</a>
+        </div>
+        <div class="uc-proof">
+          <Code code="dowel audit" prompt />
+          <Output text={audit.stdout.trimEnd()} signal={/^AGENTS.md/} />
+        </div>
+      </div>
+      <div class="uc-row">
+        <div>
+          <h3>Catch a skipped test</h3>
           <p>
-            Pin your test command once and <code class="ic">dowel guard</code> saves the passing count. When the agent tries to finish,
-            the <code class="ic">Stop</code> hook runs it again and blocks if fewer tests pass or more are skipped.
-            <a class="link" href={href('/quickstart/')}>Try it in 3 minutes</a>.
+            Pin your test command, then run it once with dowel to save the passing count. If an agent skips a failing test,
+            the next check reports the drop.
           </p>
+          <a class="link" href={href('/quickstart/#baseline')}>Set up the test guard</a>
         </div>
         <div class="uc-proof">
           <Code code="dowel guard" prompt />
-          <Output text={guard.baseline} label="Saved baseline" />
-          <Output text={guard.block} label="Stop hook, after the agent adds test.skip" />
-        </div>
-      </div>
-      <div class="uc-row">
-        <div class="uc-text">
-          <h3>The agent works around a denied edit</h3>
-          <p>
-            Repo rules live in <code class="ic">.context/checks/</code>. dowel runs them when an agent edits a file and when it
-            finishes, and <code class="ic">dowel check</code> runs them by hand.
-          </p>
-          <p>
-            After a denial, dowel remembers it. If the agent then edits the same file through the shell, for example renaming
-            <code class="ic">console.log</code> to <code class="ic">console.info</code> with <code class="ic">sed</code>, the
-            command is blocked before it runs.
-          </p>
-        </div>
-        <div class="uc-proof">
-          <Output text={`$ ${denial.command}\n${denial.stderr.trimEnd()}\nexit ${denial.exit}`} label="PreToolUse hook" />
+          <Output text={guard.baseline} />
         </div>
       </div>
     </div>
-
     <div slot="parallel">
       <div class="uc-row">
-        <div class="uc-text">
-          <h3>Two agents change both sides of an interface</h3>
+        <div>
+          <h3>Give each agent its own worktree</h3>
           <p>
-            Give each agent its own Git worktree and the folders it owns. When one changes a contract,
-            <code class="ic">dowel note</code> sends it to the others on their next tool call. When nothing changes, nothing is
-            sent, so idle agents pay no extra tokens.
+            Run these commands in a Git repo with at least one commit. The data agent owns the types and the API agent owns the endpoints.
           </p>
+          <a class="link" href={href('/use-cases/#worktrees')}>Use existing worktrees</a>
         </div>
         <div class="uc-proof">
           <Code code={'dowel swarm spawn data --name sprint --owns src/types/\ndowel swarm spawn api --name sprint --owns src/api/'} />
-          <Code code={`dowel note "${note.fact}"`} prompt />
-          <Output text={note.posted} label="data agent" />
-          <Output text={peer} label="What the api agent sees on its next tool call" />
         </div>
       </div>
       <div class="uc-row">
-        <div class="uc-text">
-          <h3>The seam check catches a missed note</h3>
+        <div>
+          <h3>Share a field rename</h3>
           <p>
-            If an agent misses the note, the seam check can still catch the break the first time it tries to finish: dowel merges
-            everyone's files in a scratch copy, runs your check, and holds only the agent whose files fail, for one repair round.
-            If the other agents' snapshots do not arrive in time, the agent finishes without the check.
-            <a class="link" href="#seam-check">See the four steps</a>.
+            Post the new name from the data worktree. The API agent gets the note on its next tool call and can update its code before the merge.
           </p>
-          <p>
-            Already using Orca, Conductor or plain directories? Run <code class="ic">dowel swarm join</code> in each one instead of
-            <code class="ic">spawn</code>.
-          </p>
+          <a class="link" href={href('/use-cases/#notes')}>See what the API agent receives</a>
         </div>
         <div class="uc-proof">
-          <Code label=".context/config.yaml" code={'swarm:\n  seam_check_command: "npx --no-install tsc --noEmit --pretty false"'} />
-          <Output text={`${seam.mergedTsc}\nexit ${seam.mergedExit}`} label="What the scratch copy finds" />
+          <Code code={`dowel note "${note.fact}"`} prompt />
+          <Output text={note.posted} />
         </div>
       </div>
     </div>
   </TabSet>
+  <a class="link-accent text-ui" href={href('/use-cases/')}>All use cases and repo rules</a>
 </section>
 
 <style>
   @reference "../styles/global.css";
-  .uc-row { @apply grid gap-6 border-b border-ink-800 py-10 last:border-b-0 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14; }
-  .uc-text p { @apply mt-3 max-w-[56ch] text-ink-400; }
-  .uc-proof { @apply grid min-w-0 content-start gap-3; }
+  .uc-row { @apply grid items-start gap-5 border-b border-ink-800 py-8 last:border-b-0 lg:grid-cols-[minmax(0,45fr)_minmax(0,55fr)] lg:gap-[min(5vw,5rem)]; }
+  .uc-row p { @apply mt-3 max-w-[50ch] text-ink-300; }
+  .uc-row a { @apply mt-3 inline-block text-ui; }
+  .uc-proof { @apply min-w-0; }
+  .uc-proof :global([data-copy-root]:has(+ figure)) { @apply rounded-b-none; }
+  .uc-proof :global(figure) { @apply rounded-t-none border-t-0 bg-ink-950 text-ink-300; }
 </style>

@@ -8,7 +8,7 @@ import BenchSummary from '../components/BenchSummary.astro';
 import PostList from '../components/PostList.astro';
 import HeroTerminal from '../components/HeroTerminal.astro';
 import SeamCheck from '../components/SeamCheck.astro';
-import { INSTALL, AGENT_PROMPT, SOURCE_INSTALL, REPO, href } from '../lib/site';
+import { INSTALL, AGENT_PROMPT, SOURCE_INSTALL, blob, href } from '../lib/site';
 
 const installs = [
   { value: 'npm', label: 'npm' },
@@ -21,31 +21,40 @@ const installs = [
   description="dowel is an open-source CLI that test-merges parallel coding agents' work in a scratch copy before they finish, and blocks skipped tests. Runs locally, no telemetry."
   active="overview"
 >
-  <section class="wrap grid items-start gap-10 pt-10 sm:gap-12 sm:pt-14 md:pt-20 lg:grid-cols-[11fr_13fr] lg:gap-14">
+  <section class="wrap hero" aria-labelledby="hero-title">
     <div class="min-w-0">
-      <h1>Stop parallel coding agents from breaking the merge.</h1>
-      <p class="mt-6 max-w-[40ch] text-body text-ink-400 sm:text-lead">
-        When an agent tries to finish, dowel merges every agent's files in a scratch copy, runs your typecheck, and sends
-        each agent only the errors in files it owns.
+      <h1 id="hero-title">Catch broken<br />merges early.</h1>
+      <p class="intro">
+        <strong class="font-mono text-[0.94em] font-semibold text-ink-100">dowel</strong> is a local CLI for parallel coding agents.
+        It tests their changes together and shows each agent only the errors in its files.
       </p>
-      <div id="install" class="mt-8 scroll-mt-24">
-        <TabSet client:load label="Ways to install dowel" items={installs} stack class="rounded-surface border border-ink-800 bg-ink-900" listClass="border-b border-ink-800 px-1">
-          <Code slot="npm" code={INSTALL} prompt wrap bare />
-          <Code slot="agent" code={AGENT_PROMPT} wrap bare />
-          <Code slot="source" code={SOURCE_INSTALL} wrap bare />
+      <div class="actions">
+        <a class="primary-action" href={href('/quickstart/')}>
+          <svg width="19" height="19" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="m2 4 6 6-6 6m8-1h8" />
+          </svg>
+          Quickstart
+        </a>
+        <a class="inline-flex h-11 items-center gap-2.5 font-medium hover:text-amber" href="#seam-check">
+          How it works
+          <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="5" cy="4" r="2.2" /><circle cx="5" cy="16" r="2.2" /><circle cx="15" cy="4" r="2.2" />
+            <path d="M5 6v8M15 6c0 6-10 2-10 8" />
+          </svg>
+        </a>
+      </div>
+      <div id="install">
+        <TabSet client:load label="Ways to install dowel" items={installs} listClass="gap-6">
+          <Code slot="npm" code={INSTALL} prompt compact />
+          <Code slot="agent" code={AGENT_PROMPT} compact />
+          <Code slot="source" code={SOURCE_INSTALL} compact />
         </TabSet>
       </div>
-      <p class="mt-4 text-meta text-ink-400">
-        Node.js 22.5 or newer. MIT licensed. Runs on your machine, with no telemetry.
-      </p>
-      <p class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-ui">
-        <a class="link-accent" href={href('/quickstart/')}>Catch a skipped test in 3 minutes</a>
-        <a class="link" href={REPO}>Read the source</a>
+      <p class="requirements">
+        <span>Node 22.5+</span><a href={blob('LICENSE')} class="hover:text-ink-100">MIT license</a><span>No CLI telemetry</span>
       </p>
     </div>
-    <div class="min-w-0 lg:pt-2">
-      <HeroTerminal />
-    </div>
+    <HeroTerminal />
   </section>
 
   <SeamCheck />
@@ -53,9 +62,9 @@ const installs = [
 
   <section id="stack" class="wrap section" aria-labelledby="stack-title">
     <div class="max-w-[62ch]">
-      <h2 id="stack-title">Works with your stack</h2>
-      <p class="mt-4 text-body text-ink-400 sm:text-lead">
-        Run checks in your terminal or in GitHub Actions. Claude Code and Codex CLI also support project hooks.
+      <h2 id="stack-title">Connect your tools</h2>
+      <p class="mt-4 text-body text-ink-300 sm:text-lead">
+        Copy the setup commands for your agent or run checks on pull requests with GitHub Actions.
       </p>
     </div>
     <div class="mt-10"><StackTable /></div>
@@ -73,15 +82,56 @@ const installs = [
   </section>
 </Base>
 
-<script>
-  import { scopeMotion, stagger } from 'motion';
-  import { animate } from 'motion/mini';
-  import { cancelAnimations, ease } from '../lib/motion';
 
-  // Hero terminal: the lines print once, quickly. The heading and install box never wait.
-  scopeMotion(() => {
-    const lines = document.querySelectorAll('[data-hero-term] [data-line]');
-    animate(lines, { opacity: [0, 1], transform: ['translateY(4px)', 'translateY(0)'] }, { duration: 0.18, delay: stagger(0.035, { startDelay: 0.12 }), ease });
-    return () => cancelAnimations(lines);
-  }, { matchMedia: 'motion' });
-</script>
+<style>
+  @reference "../styles/global.css";
+  .hero {
+    @apply grid items-center gap-6 pt-7;
+  }
+  h1 {
+    font-size: clamp(40px, 12.3vw, 68px);
+    letter-spacing: -0.06em;
+    line-height: 1.02;
+  }
+  .intro {
+    @apply mt-4 max-w-[43ch] text-ink-300;
+    line-height: 1.5;
+    letter-spacing: -0.01em;
+  }
+  .actions { @apply mt-5 flex items-center gap-6 text-[15px]; }
+  #install { @apply mt-4; }
+  #install :global(.tab) {
+    --tab-pad: 0px;
+    @apply mb-1 inline-flex h-10 items-center gap-2;
+  }
+  #install :global(.tab::after) { display: none; }
+  #install :global(.tab::before) { content: ""; @apply size-1.5 bg-transparent; }
+  #install :global(.tab[data-active]::before) { @apply bg-amber; }
+  #install :global(.tab:focus-visible) { outline-offset: -2px; }
+  .requirements { @apply mt-3 flex flex-wrap gap-x-3 gap-y-1 text-meta text-ink-400; }
+  .requirements > * + *::before { content: "·"; @apply mr-3; }
+  @media (width < 24rem) {
+    .requirements { @apply gap-x-1.5; }
+    .requirements > * + *::before { @apply mr-1.5; }
+    .actions { @apply gap-4 text-ui; }
+    .primary-action { @apply px-3 text-ui; }
+  }
+  @media (width < 40rem) { .primary-action { @apply h-11 px-4 text-[15px]; } }
+  @media (width >= 40rem) {
+    .hero { @apply gap-10 pt-14; }
+    .intro { @apply mt-6; font-size: clamp(18px, 1.46vw, 21px); }
+    .actions { @apply mt-7 gap-7; }
+    #install { @apply mt-7; }
+  }
+  @media (width < 60rem) {
+    .hero { max-width: 640px; }
+  }
+  @media (width >= 60rem) {
+    .hero {
+      grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+      gap: min(4.9vw, 72px);
+      padding-top: clamp(56px, 5.2vw, 80px);
+    }
+    h1 { font-size: clamp(50px, 5.2vw, 76px); }
+  }
+</style>

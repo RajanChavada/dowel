@@ -1,6 +1,7 @@
 ---
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Reading from '../../layouts/Reading.astro';
 import { posts, formatDate } from '../../lib/posts';
 import { href, canonical, CANONICAL_ROOT, REPO } from '../../lib/site';
 
@@ -9,7 +10,8 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
-const { Content } = await render(post);
+const { Content, headings } = await render(post);
+const toc = headings.filter((h) => h.depth === 2).map((h) => ({ id: h.slug, label: h.text }));
 const { title, description, date, imageAlt } = post.data;
 const image = { path: `/og/${post.id}.png`, alt: imageAlt, width: 1200, height: 630 };
 const url = canonical(Astro.url.pathname);
@@ -27,19 +29,24 @@ const jsonLd = {
 };
 ---
 <Base title={title} description={description} active="blog" exact={false} type="article" image={image} jsonLd={jsonLd} published={date}>
-  <article class="wrap pt-14 md:pt-20">
-    <header class="max-w-[62ch]">
-      <h1>{title}</h1>
-      <p class="mt-5 text-body text-ink-400 sm:text-lead">{description}</p>
-      <p class="mt-5 font-mono text-meta text-ink-400 tabular-nums"><time datetime={date.toISOString()}>{formatDate(date)}</time></p>
-    </header>
-    <div class="prose mt-12">
-      <Content />
-    </div>
-    <p class="mt-16 flex max-w-[66ch] flex-wrap gap-x-5 gap-y-2 border-t border-ink-800 pt-8 text-ui">
-      <a class="link" href={href('/blog/')}>All posts</a>
-      <a class="link" href={href('/rss.xml')}>RSS</a>
-      <a class="link-accent" href={href('/quickstart/')}>Try dowel in 3 minutes</a>
-    </p>
+  <article>
+    <Reading toc={toc}>
+      <Fragment slot="header">
+        <p class="mb-5 flex items-center gap-4 font-mono text-meta text-ink-400 tabular-nums">
+          <a class="link" href={href('/blog/')}>All posts</a>
+          <span aria-hidden="true">/</span>
+          <time datetime={date.toISOString()}>{formatDate(date)}</time>
+        </p>
+        <h1>{title}</h1>
+      </Fragment>
+      <div class="prose">
+        <Content />
+      </div>
+      <p class="mt-16 flex max-w-[66ch] flex-wrap gap-x-5 gap-y-2 border-t border-ink-800 pt-8 text-ui">
+        <a class="link" href={href('/blog/')}>All posts</a>
+        <a class="link" href={href('/rss.xml')}>RSS</a>
+        <a class="link-accent" href={href('/quickstart/')}>Try dowel in 3 minutes</a>
+      </p>
+    </Reading>
   </article>
 </Base>
