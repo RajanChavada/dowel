@@ -2,10 +2,10 @@
 title: "How to use dowel with Claude Code, Codex, and Cursor"
 description: "Set up dowel's hooks, MCP tools, and checks for Claude Code, Codex CLI, and Cursor, and see exactly which guardrails each agent gets automatically."
 date: 2026-12-03
-imageAlt: "Which agents dowel can block from finishing: Claude Code through hooks. With Codex CLI and Cursor you run dowel check yourself. Nous Hermes gets MCP tools only."
+imageAlt: "Claude Code hooks can block a finish. Codex CLI hooks have been tested with sample events. Cursor and Hermes can use MCP tools."
 ---
 
-dowel works with any coding agent that can run a shell command, but not every agent gets the same protection. dowel installs its lifecycle hooks in Claude Code, so it can block Claude Code from finishing. Codex CLI and Cursor connect through MCP tools, and you run dowel's checks yourself or in CI. This guide sets up each one and says plainly what you get.
+Any coding agent with a shell can run dowel. In v0.2.0, `dowel init` sets up hooks for Claude Code and Codex CLI. Cursor connects through MCP. Here's how to set up each tool and which checks to run before you merge.
 
 ## Install once
 
@@ -15,7 +15,7 @@ dowel needs Node.js 22.5 or newer.
 npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
 ```
 
-The package name `@rajanc/dowel` will work once npm finishes reviewing it. Until then, install from the release as above.
+The command above installs v0.2.0 directly from the GitHub release.
 
 ## Claude Code
 
@@ -33,7 +33,7 @@ Claude Code then runs dowel at three points:
 - **After an edit** (`PostToolUse`): checks the file that `Edit`, `Write` or `MultiEdit` changed against your repo rules.
 - **When the agent tries to finish** (`Stop`): runs the repo rules, the seam check, and the test guard. If any of them fail, the hook exits with code `2` and the agent keeps working. A `Stop` that comes right after a block goes through, and the seam check runs once per agent, so an agent is held for one repair round, not in a loop.
 
-You can load dowel as a Claude Code plugin instead, with `claude --plugin-dir /path/to/dowel` pointing at a source checkout. Use one setup or the other, not both, or the hooks run twice.
+You can also load dowel as a Claude Code plugin with `claude --plugin-dir /path/to/dowel/plugin` pointing at a source checkout. Use one setup per repo so the hooks run once.
 
 ## Codex CLI
 
@@ -44,7 +44,7 @@ codex mcp add dowel -- dowel mcp --repo .
 
 Restart Codex in the repo. It now has dowel's seven MCP tools, such as `context_check` to run your repo rules on a file and `context_pull` to read the rules and lessons for a path.
 
-`dowel init` does not configure Codex's lifecycle hooks, so nothing runs automatically when Codex finishes. Add the checks to your workflow instead:
+When dowel detects Codex or finds a `.codex/` directory, it writes `.codex/hooks.json`. Review the hooks in `/hooks`. Codex loads them once you trust them. We tested Bash, `apply_patch`, and Stop with sample events. We have yet to verify blocking in a live Codex session. Run these checks before merging.
 
 ```bash
 dowel check
@@ -73,14 +73,14 @@ Creating `.cursor/` first makes `dowel init` write `.cursor/mcp.json`, even on a
 }
 ```
 
-Reload the workspace and turn the server on in Cursor's MCP settings. Like Codex, Cursor gets the MCP tools but no automatic block at the end of a session, so run `dowel check` and `dowel guard` in your handoff or in CI. Capture sessions with `dowel capture --agent cursor`.
+Reload the workspace and turn the server on in Cursor's MCP settings. Run `dowel check` and `dowel guard` at handoff or in CI. Capture sessions with `dowel capture --agent cursor`.
 
 ## What each agent gets
 
 | Agent | Automatic hooks | MCP tools | Transcript capture | Parallel worktrees |
 | --- | --- | --- | --- | --- |
 | Claude Code | Before tool calls, after edits, at Stop | Yes | At Stop, or with the CLI | Hooks run the seam check |
-| Codex CLI | No | Yes | `dowel capture --agent codex` | Run checks yourself |
+| Codex CLI | Bash, `apply_patch`, and Stop after trust | Yes | `dowel capture --agent codex` | Tested with sample events |
 | Cursor | No | Yes | `dowel capture --agent cursor` | Run checks yourself |
 | Nous Hermes | No | Yes | No | Can post notes to an active swarm |
 

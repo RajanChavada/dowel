@@ -24,7 +24,7 @@ const cards = {
   ],
   'dowel-with-claude-code-codex-cursor': [
     'How to use dowel with Claude Code, Codex, and Cursor',
-    table('Blocks the agent from finishing', [['Claude Code', 'Yes, through hooks', true], ['Codex CLI', 'Run dowel check yourself'], ['Cursor', 'Run dowel check yourself'], ['Nous Hermes', 'MCP tools only']]),
+    table('Blocks the agent from finishing', [['Claude Code', 'Yes, through hooks', true], ['Codex CLI', 'Hooks tested with sample events'], ['Cursor', 'Run dowel check yourself'], ['Nous Hermes', 'MCP tools only']]),
   ],
 };
 

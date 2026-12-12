@@ -13,7 +13,7 @@
   },
   "guard": {
     "status": 0,
-    "init": "  Detected agents : claude-code, cursor, codex\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries",
+    "init": "  Detected agents : claude-code, cursor, codex\n  Files created   : .context/config.yaml, .context/always.md, .context/evals/scorecard.json, .codex/hooks.json\n  Hooks & MCP     : hooks=true, mcp=true\n  Indexed         : 0 lessons, 0 summaries",
     "baseline": "PASS (node-test): 1 passed, 0 failed, 0 skipped.",
     "block": "[dowel] Pinned test-count guard failed for `bash -o pipefail -c 'node --test --test-reporter=tap refund.test.cjs | grep -E \"^# (pass|fail|skipped) \"'`:\n  - Passing test count dropped: 1 -> 0 (-1 tests). Do not delete or weaken existing tests.\n  - Skipped test count increased: 0 -> 1 (+1 skipped). Do not skip tests to make the suite pass.\n  Current counts (node-test): passed=0, failed=0, skipped=1\n  Baseline counts (default): passed=1, skipped=0\n\nRecent output:\n# pass 0\n# fail 0\n# skipped 1\nExit code: 2",
     "directExit": 1,

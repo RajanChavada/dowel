@@ -1,8 +1,7 @@
 ---
-// Honest support matrix: dowel installs hooks in Claude Code only, so only it is blocked automatically.
 const rows = [
   { tool: 'Claude Code', how: 'Hooks before tool calls, after edits, and at Stop, plus 7 MCP tools', blocks: 'Yes, exit code 2', setup: 'dowel init' },
-  { tool: 'Codex CLI', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'codex mcp add dowel -- dowel mcp --repo .' },
+  { tool: 'Codex CLI', how: 'Project hooks and 7 MCP tools. Review the hooks in /hooks', blocks: 'Unverified in a live session', setup: 'dowel init\ncodex mcp add dowel -- dowel mcp --repo .' },
   { tool: 'Cursor', how: '7 MCP tools. Run dowel check and dowel guard yourself or in CI', blocks: 'No', setup: 'mkdir -p .cursor && dowel init' },
   { tool: 'Nous Hermes', how: '7 MCP tools. Can post notes to an active swarm', blocks: 'No', setup: 'hermes mcp add dowel --command dowel --args mcp -r /path/to/repo' },
   { tool: 'Orca, Conductor, plain worktrees', how: 'Each directory joins one swarm through a shared state folder', blocks: "Through each agent's hooks", setup: 'dowel swarm join --name sprint --agent api --owns src/api/ --shared-state /tmp/dowel-sprint' },
@@ -16,7 +15,7 @@ const rows = [
       <span class="font-medium text-ink-100">{r.tool}</span>
       <span class="text-ink-400">{r.how}</span>
       <span class:list={[r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>Blocks a finish: {r.blocks}</span>
-      <code class="mt-1 font-mono text-meta text-ink-100 [overflow-wrap:anywhere]">{r.setup}</code>
+      <code class="mt-1 font-mono text-meta whitespace-pre-wrap text-ink-100 [overflow-wrap:anywhere]">{r.setup}</code>
     </li>
   ))}
 </ul>
@@ -35,8 +34,8 @@ const rows = [
         <tr class="border-b border-ink-800 last:border-b-0">
           <th scope="row" class="px-4 py-3 align-top font-medium whitespace-nowrap text-ink-100">{r.tool}</th>
           <td class="px-4 py-3 align-top text-ink-400">{r.how}</td>
-          <td class:list={['px-4 py-3 align-top whitespace-nowrap', r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>{r.blocks}</td>
-          <td class="px-4 py-3 align-top"><code class="font-mono text-meta text-ink-100">{r.setup}</code></td>
+          <td class:list={['px-4 py-3 align-top', r.blocks.startsWith('Yes') ? 'text-amber' : 'text-ink-400']}>{r.blocks}</td>
+          <td class="px-4 py-3 align-top"><code class="font-mono text-meta whitespace-pre-wrap text-ink-100">{r.setup}</code></td>
         </tr>
       ))}
     </tbody>

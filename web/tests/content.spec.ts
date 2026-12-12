@@ -57,7 +57,6 @@ test('no copy promises more than the hooks do', () => {
   // The Stop hook skips the repo rules and the test guard when stop_hook_active is set (src/runtime/hooks.ts),
   // and the seam check gives one repair round and lets an agent go when the snapshot wait times out
   // (tests/seam.test.ts). The prose-memory result is one total across 18 PRs, not a per-session one.
-  // Codex has lifecycle hooks too; dowel only installs its own hooks in Claude Code.
   const overclaims = /cannot break the merge|every session|(?:on|at) (?:each|every) Stop|until (?:it|the problem) is fixed|guarantee|only Claude Code has|Claude Code has (?:lifecycle )?hooks/i;
   const { files, read } = build();
   for (const file of files.filter((f) => f.endsWith('.html'))) {
@@ -223,8 +222,6 @@ test('the CLI output quoted on the site still matches what dowel prints', async 
   expect(live.seam).toMatchObject({ dataTscExit: 0, apiTscExit: 0, mergedExit: 2, exit: 2, dataStopExit: 0, fixedExit: 0 });
   expect(live.guard).toMatchObject({ status: 0, directExit: 1, directSame: true });
   expect(live.denial.exit).toBe(2);
-  // The agents dowel detects depend on the machine running this.
-  const mask = (out: any) => ({ ...out, guard: { ...out.guard, init: out.guard.init.replace(/(Detected agents\s*:).*/, '$1 *') } });
   const saved = JSON.parse(fs.readFileSync(path.join(web, 'src/data/real-output.json'), 'utf8'));
-  expect(mask(live), 'Run npm run real-output to refresh the quoted output.').toEqual(mask(saved));
+  expect(live, 'Run npm run real-output to refresh the quoted output.').toEqual(saved);
 });

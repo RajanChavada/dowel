@@ -39,22 +39,42 @@ node swarm-bench/real.mjs swarm-bench/real/cachelane.json run opus 8 34 1 compar
 # Python rebuild
 node evals/greenfield/run.mjs --repo /path/to/python-repo --model opus --max-spend 8`;
 
-const [opusTable, sonnetTable, replayTable] = tables;
+const [opusTable, sonnetTable, replayTable, hookTable, auditTable] = tables;
 const models = [
   { id: 'opus', name: 'Claude Opus 5.5', data: opus, table: opusTable, range: '#L24-L39' },
   { id: 'sonnet', name: 'Claude Sonnet', data: sonnet, table: sonnetTable, range: '#L43-L57' },
 ];
-const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text).join(''));
+const reports = [
+  {
+    id: 'replays', label: 'Real PR replays', title: 'Real open-source PR replays', table: replayTable, range: '#L61-L76',
+    intro: 'Agents rebuild each pull request in parallel. We run the original tests and compare isolated agents with agents that share notes and check the merge. A single pair only tells us about that run.',
+    note: 'Read the arrows in the order shown in the comparison column.',
+  },
+  {
+    id: 'hooks', label: 'Hook timings', title: 'CLI and plugin hook timings', table: hookTable, range: '#L107-L133',
+    intro: 'Each hook starts a new Node process. For the Stop hook, the agent changed 8 files in a repo of 20,000 TypeScript files.',
+    line: 113,
+    note: 'We tested v0.2.0 on one M4 Pro under load. The npm rows use the CLI and the plugin rows use the Claude Code bundle. The floor is startup time. The n column counts runs. At least 90% finished within the p90 time.',
+    command: 'npm run build && npm run build:plugin && node evals/perf/run.mjs',
+  },
+  {
+    id: 'audit', label: 'dowel audit', title: 'What dowel audit found', table: auditTable, range: '#L139-L155',
+    intro: 'We ran dowel audit --json 5 times on each of 22 public repos. The median time was 89 ms across 110 runs.',
+    line: 151,
+    note: 'The script downloads each repo at a fixed commit. We checked the findings by hand and tuned the filters on these same repos. We did not measure how many problems the audit missed.',
+    command: 'npm run build && node evals/audit-corpus/run.mjs',
+  },
+];
 ---
 <Doc
   title="Benchmarks"
   heading="What changed with dowel"
-  description="Paired benchmarks of parallel coding agents with and without dowel: DevSim sprints on Claude Opus 5.5 and Sonnet, real open-source PR replays, the negative results, and how to reproduce them."
-  lead="Paired runs of the same tasks, with and without dowel. Every number comes from the benchmark report in the repo, the raw JSON scorecards are committed, and the results that went against us are here too."
+  description="Compare parallel coding agents with and without dowel. See hook timings, audit findings and the commands to reproduce each benchmark."
+  lead="We ran the same tasks with and without dowel. See which merges passed, how much time the hooks took and what the CLI found in public repos."
   active="benchmarks"
   toc={[
     { id: 'devsim', label: 'DevSim sprint' },
-    { id: 'replays', label: 'Real PR replays' },
+    ...reports,
     { id: 'killed', label: 'What we deleted' },
     { id: 'reproduce', label: 'Reproduce the runs' },
   ]}
@@ -111,39 +131,45 @@ const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text
     </p>
   </section>
 
-  <section id="replays">
-    <h2>Real open-source PR replays</h2>
-    <p>
-      Agents rebuild real merged pull requests from the commit before them, in parallel, and the PR's own tests score the result.
-      Most replays compare isolated agents with agents using notes and the seam check. Single pairs show what happened on that run,
-      not a trend.
-    </p>
-    <p>Arrows read in the order of the arm comparison column.</p>
-    <div class="replays mt-6 rounded-surface border border-ink-800 lg:overflow-x-auto" tabindex="0" role="region" aria-label="Real PR replay results">
-      <table class="w-full border-collapse text-left text-ui">
-        <thead class="text-ink-400">
-          <tr class="border-b border-ink-800" data-report={replayTable.head.line}>
-            {replayTable.head.cells.map((cell) => <th scope="col" class="px-3 py-2.5 align-bottom font-medium"><ReportText segments={cell} /></th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {replayTable.rows.map((r) => (
-            <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
-              <th scope="row" class="px-3 py-3 align-top font-normal"><ReportText segments={r.cells[0]} /></th>
-              {r.cells.slice(1).map((cell, i) => (
-                <td class="px-3 py-3 align-top text-ink-400" data-label={replayLabels[i + 1]}><ReportText segments={cell} /></td>
+  {reports.map(({ id, title, table, intro, line, note, command, range }) => {
+    const labels = table.head.cells.map((cell) => cell.map((s) => s.text).join(''));
+    return (
+      <section id={id}>
+        <h2>{title}</h2>
+        <p data-report={line}>{intro}</p>
+        <p class="text-ui">{note}</p>
+        <div class="results mt-6 rounded-surface border border-ink-800" tabindex="0" role="region" aria-label={title}>
+          <table class="w-full border-collapse text-left text-ui">
+            <thead class="text-ink-400">
+              <tr class="border-b border-ink-800" data-report={table.head.line}>
+                {table.head.cells.map((cell) => <th scope="col" class="px-3 py-2.5 align-bottom font-medium"><ReportText segments={cell} /></th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {table.rows.map((r) => (
+                <tr class="border-b border-ink-800 last:border-b-0" data-report={r.line}>
+                  <th scope="row" class="px-3 py-3 align-top font-normal"><ReportText segments={r.cells[0]} /></th>
+                  {r.cells.slice(1).map((cell, i) => (
+                    <td class="px-3 py-3 align-top text-ink-400" data-label={labels[i + 1]}><ReportText segments={cell} /></td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    <p class="refs">
-      <a class="link" href={REPORT + '#L61-L73'}>Report</a>
-      <a class="link" href={REPLAY_JSON}>Raw replay scorecard</a>
-      <a class="link" href={PYTHON_JSON}>Raw Python scorecard</a>
-    </p>
-  </section>
+            </tbody>
+          </table>
+        </div>
+        {command && <Code class="mt-5" label="Rerun from the dowel source checkout" code={command} prompt wrap />}
+        <p class="refs">
+          <a class="link" href={REPORT + range}>Report</a>
+          {id === 'replays' && (
+            <>
+              <a class="link" href={REPLAY_JSON}>Raw replay scorecard</a>
+              <a class="link" href={PYTHON_JSON}>Raw Python scorecard</a>
+            </>
+          )}
+        </p>
+      </section>
+    );
+  })}
 
   <section id="killed">
     <h2>What we deleted</h2>
@@ -193,11 +219,16 @@ const replayLabels = replayTable.head.cells.map((cell) => cell.map((s) => s.text
   @media (width < 24rem) {
     .devsim :is(th, td) { @apply px-2 text-meta; }
   }
-  /* Six columns do not fit a phone or a tablet: below 1024px each replay is a block, each value under its column name. */
+  #audit table { @apply table-fixed [overflow-wrap:anywhere]; }
+  #hooks td { @apply whitespace-nowrap; }
+  #hooks td:nth-child(3) { @apply font-mono text-amber; }
   @media (width < 64rem) {
-    .replays thead { display: none; }
-    .replays tr { @apply grid gap-3 px-4 py-5; }
-    .replays th, .replays td { @apply block p-0; }
-    .replays td::before { content: attr(data-label); @apply mb-0.5 block text-meta text-ink-400; }
+    .results thead { display: none; }
+    .results tr { @apply grid gap-3 px-4 py-5; }
+    .results th, .results td { @apply block p-0; }
+    .results td::before { content: attr(data-label); @apply mb-0.5 block font-sans text-meta text-ink-400; }
+    #hooks tr { @apply grid-cols-[1fr_2fr_2fr_3.5fr] gap-2 px-3 py-4; }
+    #hooks th { @apply col-span-full; }
+    #hooks td:empty { visibility: hidden; }
   }
 </style>

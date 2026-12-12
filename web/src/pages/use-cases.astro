@@ -22,7 +22,7 @@ const tools = [
   title="Use cases"
   heading="Use cases"
   description="How dowel stops one coding agent from skipping tests or working around denied edits, and keeps parallel agents from breaking the merge. With setup for Claude Code, Codex, Cursor and Hermes."
-  lead="dowel helps in two situations: one agent that tries to finish with weaker tests or around a rule, and several agents whose work has to merge. This page shows both, then how to connect each agent."
+  lead="Catch skipped tests, enforce project rules, and check whether separate branches still compile together. Pick a workflow or jump to setup for your agent."
   active="use-cases"
   toc={[
     { id: 'one-agent', label: 'One agent' },
@@ -146,24 +146,25 @@ const tools = [
     <p>
       <code class="ic">--ci</code> also writes <code class="ic">.github/workflows/dowel-gate.yml</code>, which runs <code class="ic">dowel check</code>
       on pull requests, and <code class="ic">dowel guard</code> if you pinned a test command first. To load dowel as a plugin instead,
-      run <code class="ic">claude --plugin-dir /path/to/dowel</code> from a source checkout, and do not also generate repo hooks.
+      run <code class="ic">claude --plugin-dir /path/to/dowel/plugin</code> from a source checkout. Use one setup per repo so the hooks run once.
     </p>
 
     <h3 id="codex-cli">Codex CLI</h3>
-    <p>Run these from the repo, then restart Codex there.</p>
-    <div class="stack"><Code code={'dowel init\ncodex mcp add dowel -- dowel mcp --repo .\ndowel capture --agent codex'} label="Terminal" /></div>
+    <p>Run these commands in your repo. Restart Codex there and review the project hooks in <code class="ic">/hooks</code>.</p>
+    <div class="stack"><Code code={'dowel init\ncodex mcp add dowel -- dowel mcp --repo .'} label="Terminal" /></div>
     <p>
-      Codex gets the MCP tools, but <code class="ic">dowel init</code> does not configure its lifecycle hooks, so nothing blocks it
-      automatically. Run <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> before you accept its work, or in CI.
-      Run <code class="ic">capture</code> after a session to store the transcript locally.
+      When dowel detects Codex or finds a <code class="ic">.codex/</code> directory, it writes <code class="ic">.codex/hooks.json</code>.
+      Codex loads the hooks once you trust them. We tested sample events for Bash, <code class="ic">apply_patch</code>, and Stop.
+      We have yet to verify blocking in a live Codex session.
     </p>
+    <p>Run <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> before merging. To save a transcript locally after a session, run <code class="ic">dowel capture --agent codex</code>.</p>
 
     <h3 id="cursor">Cursor</h3>
     <p>Run these from the folder you open in Cursor. Creating <code class="ic">.cursor/</code> first makes <code class="ic">dowel init</code> write the MCP config.</p>
     <div class="stack"><Code code={'mkdir -p .cursor\ndowel init'} label="Terminal" /></div>
     <p>Check that <code class="ic">.cursor/mcp.json</code> has this entry, then reload the workspace and turn the server on in Cursor's MCP settings.</p>
     <div class="stack"><Code label=".cursor/mcp.json" code={'{\n  "mcpServers": {\n    "dowel": {\n      "command": "dowel",\n      "args": ["mcp", "--repo", "."]\n    }\n  }\n}'} /></div>
-    <p>Like Codex, Cursor has no automatic block at the end of a session. Add <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> to your handoff, and capture sessions with <code class="ic">dowel capture --agent cursor</code>.</p>
+    <p>dowel sets up MCP in Cursor. Run <code class="ic">dowel check</code> and <code class="ic">dowel guard</code> at handoff. Use <code class="ic">dowel capture --agent cursor</code> to save a session.</p>
 
     <h3 id="nous-hermes">Nous Hermes</h3>
     <p>Initialize the repo first. Replace <code class="ic">/path/to/repo</code> with its absolute path.</p>
@@ -177,7 +178,7 @@ const tools = [
 
   <section id="support">
     <h2>What each agent gets</h2>
-    <p>Automatic blocking needs lifecycle hooks, and dowel installs its hooks in Claude Code only. Everything else works through MCP tools and the command line.</p>
+    <p>Claude Code can block an agent at Stop. Codex hook support has been tested with sample events. You can run the CLI checks in any project.</p>
     <div class="mt-6"><StackTable /></div>
   </section>
 

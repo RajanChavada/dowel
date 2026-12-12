@@ -90,7 +90,9 @@ function seam() {
 function guard() {
   return withTemp('dowel-guard-', (bin) => {
     fs.symlinkSync(cli, path.join(bin, 'dowel'));
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, CTX_HOME: bin, NODE_NO_WARNINGS: '1' };
+    // Agent detection changes which hook files init creates. Give the example its own home.
+    for (const agent of ['.claude', '.cursor', '.codex']) fs.mkdirSync(path.join(bin, agent));
+    const env = { ...process.env, HOME: bin, PATH: `${bin}:${process.env.PATH}`, CTX_HOME: bin, NODE_NO_WARNINGS: '1' };
     const result = bash([quickstart.init, quickstart.pin, quickstart.skip].join('\n\n'), bin, env);
     const lines = result.stdout.split('\n');
     const scratch = lines[0].split(' in ')[1];
