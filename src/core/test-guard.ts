@@ -80,12 +80,12 @@ export function parseTestCounts(rawOutput: string): TestCountSnapshot | null {
     }
   }
 
-  // 4. Node built-in `node:test`: `# pass 12`, `# fail 0`, `# skipped 1`
-  const nodePassMatches = [...output.matchAll(/^#\s+pass\s+(\d+)$/gm)];
+  // 4. Node built-in `node:test`, TAP `# pass 12` or spec (the default) `ℹ pass 12`, then `fail` and `skipped`
+  const nodePassMatches = [...output.matchAll(/^[#ℹ]\s+pass\s+(\d+)$/gm)];
   if (nodePassMatches.length > 0) {
     const passed = Number(nodePassMatches[nodePassMatches.length - 1][1]);
-    const failMatches = [...output.matchAll(/^#\s+fail\s+(\d+)$/gm)];
-    const skipMatches = [...output.matchAll(/^#\s+skipped\s+(\d+)$/gm)];
+    const failMatches = [...output.matchAll(/^[#ℹ]\s+fail\s+(\d+)$/gm)];
+    const skipMatches = [...output.matchAll(/^[#ℹ]\s+skipped\s+(\d+)$/gm)];
     const failed = failMatches.length > 0 ? Number(failMatches[failMatches.length - 1][1]) : 0;
     const skipped = skipMatches.length > 0 ? Number(skipMatches[skipMatches.length - 1][1]) : 0;
     return { passed, failed, skipped, total: passed + failed + skipped, runner: "node-test" };
@@ -201,7 +201,8 @@ export function saveTestBaseline(
  * Re-runs the pinned test command and fails if:
  *  - the test command exits non-zero or reports failed tests,
  *  - fewer tests pass than the saved baseline (tests quietly deleted/narrowed), or
- *  - more tests are skipped than the saved baseline (tests quietly `.skip`ped).
+ *  - more tests are skipped than the saved baseline (tests quietly `.skip`ped), or
+ *  - the command exits 0 with no readable counts while a baseline is saved (the drop cannot be measured).
  */
 export function runTestCountGuard(options: {
   repoRoot: string;
@@ -229,6 +230,10 @@ export function runTestCountGuard(options: {
 
   if (exitCode !== 0) {
     reasons.push(`Pinned test command \`${command}\` exited with code ${exitCode}.`);
+  } else if (!counts && baseline) {
+    reasons.push(
+      `No readable test summary in the output, so the saved count of ${baseline.passed} passing tests could not be checked and was left unchanged. Make the command print a Vitest, Jest, Pytest, AVA, or node:test spec or TAP summary.`,
+    );
   }
   if (counts && counts.failed > 0) {
     reasons.push(`${counts.failed} test(s) failed.`);
@@ -247,7 +252,8 @@ export function runTestCountGuard(options: {
   }
 
   const ok = reasons.length === 0;
-  if (counts && (options.updateBaseline || (ok && (!baseline || counts.passed >= baseline.passed)))) {
+  const passingRun = counts && exitCode === 0 && counts.failed === 0;
+  if (passingRun && (options.updateBaseline || (ok && (!baseline || counts.passed >= baseline.passed)))) {
     saveTestBaseline(options.repoRoot, options.config, command, counts);
   }
 
@@ -258,7 +264,8 @@ export function runTestCountGuard(options: {
     counts,
     baseline,
     reasons,
-    outputTail: stripAnsi(combined).trim().split("\n").slice(-15).join("\n"),
+    // Output a passing command printed without a summary is raw runner content (JUnit carries paths and test data), not a diagnostic.
+    outputTail: exitCode === 0 && !counts ? "" : stripAnsi(combined).trim().split("\n").slice(-15).join("\n"),
   };
 }
 
