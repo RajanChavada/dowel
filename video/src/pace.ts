@@ -20,9 +20,9 @@ export type Pace = {
 
 const identity = (n: number): number => n;
 /** The original: the film clock is the clock. */
-const ORIGINAL: Pace = {seconds: VIDEO.seconds, toFilm: identity, toShown: identity};
+export const ORIGINAL: Pace = {seconds: VIDEO.seconds, toFilm: identity, toShown: identity};
 
-const stretched = (stretches: readonly Stretch[]): Pace => {
+export const stretched = (stretches: readonly Stretch[]): Pace => {
   // Knots of a piecewise-linear map: (film, shown) pairs, in order.
   const knots: {film: number; shown: number}[] = [{film: 0, shown: 0}];
   let added = 0;

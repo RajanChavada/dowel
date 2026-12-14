@@ -294,3 +294,38 @@ screen at each cut and the terminal is shut to its title bar until the catch:
   and the nine earlier cards were byte-identical before and after.
 - **`render-chunks.sh`.** It now makes the output folder for a nested `NAME`, and no longer
   fails on macOS bash 3.2 when `BROWSER` is unset.
+
+## v0.1.3 retrospective: who repairs a broken import
+
+A private draft, not published. The `api` agent owns `src/api` and the `client` agent owns
+`src/api-client.ts`. Each branch passes `tsc` and the merge does not. The v0.1.3 Stop hook
+blocks only the client, shows it the api file it imports, and the client's repair merges clean.
+Six cuts (sans, typewriter and moving typewriter, each at 1800 and 2310 frames) and five
+1600x900 cards. Make the mockup and look at it before any full render.
+
+```bash
+node video/scripts/capture-owner.mjs <v0.1.3 dist/cli/index.js> [<v0.1.2 dist/cli/index.js>]
+cd video
+npm run typecheck
+REMOTION_FONTS=local node scripts/owner-preview.mjs mockup-1    # five cards, phone sheets, stills of every cut
+REMOTION_FONTS=local bash scripts/owner-render.sh film-1 all    # six films in 450-frame chunks
+```
+
+- **Capture.** `capture-owner.mjs` builds both branches in a new folder under the system temp
+  folder, refuses to touch any other folder, and runs real git, `tsc` and the CLI.
+  `src/data/owner.ts` asserts every result on screen against `src/data/captured-owner.json` and
+  fails the render when one does not hold. Given the v0.1.2 build, it also records that its
+  prefix match sends the client's error to the api agent. That control stays in
+  `out/v0.1.3-owner/proof` and is not in the film or the cards.
+- **The repair** is a scripted edit to the client's file and is labelled as a demo edit.
+- **Pace.** The long cuts reuse `stretched` and `ORIGINAL` from `src/pace.ts`, which are now
+  exported and otherwise unchanged.
+- **Outputs** go under `out/v0.1.3-owner/<label>`. The label must be a plain new name that starts
+  with a letter or a number. Both scripts check every argument, then reserve the label before
+  writing anything, so a taken label, `.`, `..` or an unknown cut changes nothing. Nothing is
+  copied anywhere else.
+- **Joining the chunks.** Remotion's chunks carry millisecond timestamps, so `owner-render.sh`
+  joins them onto exact 1/60 s ticks (`-video_track_timescale 60`), pads the sound to the film's
+  length and cuts both there (`apad=whole_dur`, `-t`, no `-shortest`). It then fails unless the
+  film has every frame once, on that clock, for exactly 1800/60 or 2310/60 s, with AAC to the
+  end of the last frame.

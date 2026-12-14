@@ -1,0 +1,134 @@
+{
+  "version": "0.1.3",
+  "compiler": "Version 5.9.3",
+  "files": {
+    "routes": "src/api/routes.ts",
+    "client": "src/api-client.ts"
+  },
+  "base": {
+    "commit": "614c12f",
+    "routes": "export const all = [\"/health\", \"/orders\"];\nexport const list = all;\n"
+  },
+  "without": {
+    "api": {
+      "diff": {
+        "cmd": "git diff --unified=0 main -- src",
+        "stdout": "diff --git a/src/api/routes.ts b/src/api/routes.ts\nindex fb3b871..dc1a457 100644\n--- a/src/api/routes.ts\n+++ b/src/api/routes.ts\n@@ -2 +1,0 @@ export const all = [\"/health\", \"/orders\"];\n-export const list = all;\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "tsc": {
+        "cmd": "tsc --noEmit --pretty false",
+        "stdout": "",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    "client": {
+      "diff": {
+        "cmd": "git diff --unified=0 main -- src",
+        "stdout": "diff --git a/src/api-client.ts b/src/api-client.ts\nnew file mode 100644\nindex 0000000..7f4fbbd\n--- /dev/null\n+++ b/src/api-client.ts\n@@ -0,0 +1,2 @@\n+import { list } from \"./api/routes.js\";\n+export const first = list[0];\n",
+        "stderr": "",
+        "exit": 0
+      },
+      "tsc": {
+        "cmd": "tsc --noEmit --pretty false",
+        "stdout": "",
+        "stderr": "",
+        "exit": 0
+      }
+    },
+    "merge": {
+      "cmd": "git merge -q api && git merge -q client",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "tsc": {
+      "cmd": "tsc --noEmit --pretty false",
+      "stdout": "src/api-client.ts(1,10): error TS2305: Module '\"./api/routes.js\"' has no exported member 'list'.\n",
+      "stderr": "",
+      "exit": 2
+    }
+  },
+  "dowel": {
+    "config": "swarm:\n  seam_check_command: tsc --noEmit --pretty false\n  seam_wait_seconds: 60\n",
+    "join": {
+      "api": {
+        "cmd": "dowel swarm join --name sprint --agent api --owns src/api",
+        "stdout": "Joined swarm \"sprint\" as agent \"api\".\n  Owns       : src/api\n  Agents     : 1 (api)\n",
+        "exit": 0
+      },
+      "client": {
+        "cmd": "dowel swarm join --name sprint --agent client --owns src/api-client.ts",
+        "stdout": "Joined swarm \"sprint\" as agent \"client\".\n  Owns       : src/api-client.ts\n  Agents     : 2 (api, client)\n",
+        "exit": 0
+      }
+    },
+    "roster": {
+      "api": [
+        "src/api"
+      ],
+      "client": [
+        "src/api-client.ts"
+      ]
+    },
+    "stop": {
+      "api": {
+        "cmd": "dowel hook stop",
+        "stdout": "",
+        "stderr": "",
+        "exit": 0
+      },
+      "client": {
+        "cmd": "dowel hook stop",
+        "stdout": "",
+        "stderr": "[dowel] The work of all agents was merged and typechecked, and it does not compile in your files. Fix only the errors below, in your own files, so they match what the other agents actually wrote (shown under each error). Change nothing else. This is your one repair round.\n\nsrc/api-client.ts(1): error TS2305: Module '\"./api/routes.js\"' has no exported member 'list'.\n  src/api/routes.ts (owned by the api agent) currently reads:\n    1 | export const all = [\"/health\", \"/orders\"];\n",
+        "exit": 2
+      }
+    },
+    "checked": {
+      "api": {
+        "exit": 0,
+        "seamChecked": true,
+        "seamErrors": 0,
+        "skipped": null
+      },
+      "client": {
+        "exit": 2,
+        "seamChecked": true,
+        "seamErrors": 1,
+        "skipped": null
+      }
+    },
+    "oneRound": {
+      "api": true,
+      "client": true
+    }
+  },
+  "repair": {
+    "diff": {
+      "cmd": "git diff --unified=0",
+      "stdout": "diff --git a/src/api-client.ts b/src/api-client.ts\nindex 7f4fbbd..51034a2 100644\n--- a/src/api-client.ts\n+++ b/src/api-client.ts\n@@ -1 +1 @@\n-import { list } from \"./api/routes.js\";\n+import { all as list } from \"./api/routes.js\";\n",
+      "stderr": "",
+      "exit": 0
+    },
+    "revisions": {
+      "api": "160995b",
+      "client": "d9b0446"
+    },
+    "apiUnchanged": true,
+    "merge": {
+      "cmd": "git merge -q api && git merge -q client",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    },
+    "tsc": {
+      "cmd": "tsc --noEmit --pretty false",
+      "stdout": "",
+      "stderr": "",
+      "exit": 0
+    }
+  }
+}

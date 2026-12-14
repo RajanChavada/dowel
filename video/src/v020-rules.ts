@@ -3,16 +3,10 @@
  * the number first, so it is large. The terminal is the receipt, so it is short.
  */
 import {verbatim} from './data/v020';
+import {RULES} from './proof-rules';
 import {wrap} from './terminal/text';
 
-export const RULES = {
-  /** The smallest a card's lead number may be set, in px on the 1600x900 canvas. */
-  hero: 160,
-  /** The film's lead number, in px on the 1920x1080 frame: beside the open terminal, and alone. */
-  filmHero: {min: 240, max: 320},
-  /** Rows of terminal one card or one beat may show, and the smallest type they may be set in. */
-  proof: {rows: 3, card: 48, film: 56},
-} as const;
+export {RULES};
 
 const fail = (what: string): never => {
   throw new Error(`[dowel-v020] ${what}`);

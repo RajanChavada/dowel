@@ -16,7 +16,10 @@
     "render:typewriter-moving": "remotion render src/index.ts DowelLaunchTypewriterMoving out/dowel-launch-typewriter-moving.mp4",
     "render:long": "remotion render src/index.ts DowelLaunchLong out/dowel-launch-long.mp4",
     "render:typewriter-long": "remotion render src/index.ts DowelLaunchTypewriterLong out/dowel-launch-typewriter-long.mp4",
-    "render:typewriter-moving-long": "remotion render src/index.ts DowelLaunchTypewriterMovingLong out/dowel-launch-typewriter-moving-long.mp4"
+    "render:typewriter-moving-long": "remotion render src/index.ts DowelLaunchTypewriterMovingLong out/dowel-launch-typewriter-moving-long.mp4",
+    "capture:owner": "node scripts/capture-owner.mjs",
+    "preview:owner": "node scripts/owner-preview.mjs",
+    "render:owner": "bash scripts/owner-render.sh"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",
