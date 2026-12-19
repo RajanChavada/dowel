@@ -191,6 +191,81 @@ describe("pre-compile seam clashes across sibling git worktrees", () => {
     expect(s.ran()).toEqual([]);
   });
 
+  it("CTX_SEAM_MIGRATION_DUP retry: passes in either retry order once fixed, and stays blocked with compiled notice if left unresolved", async () => {
+    // Order 1 (the broken order before B4): agent `a` keeps 0042 and retries BEFORE `b` has written its 0043 changes.
+    const unchangedFirst = swarm({ "db/migrations/0041_init.sql": "init\n" }, { a: undefined, b: undefined });
+    write(unchangedFirst.ws.a, { "db/migrations/0042_a.sql": "a\n" });
+    write(unchangedFirst.ws.b, { "db/migrations/0042_b.sql": "b\n" });
+    const [a1, b1] = await Promise.all([unchangedFirst.round("a"), unchangedFirst.round("b")]);
+    expect(summary(a1)[0][2]).toBe("CTX_SEAM_MIGRATION_DUP");
+    expect(summary(b1)[0][2]).toBe("CTX_SEAM_MIGRATION_DUP");
+    expect(unchangedFirst.ran()).toEqual([]);
+
+    fs.renameSync(
+      path.join(unchangedFirst.ws.b, "db/migrations/0042_b.sql"),
+      path.join(unchangedFirst.ws.b, "db/migrations/0043_b.sql"),
+    );
+    // Start `a` first and wait until `a` has published while `b.changed.json` is still stale (0042_b.sql).
+    const aRetry = unchangedFirst.round("a");
+    await until(() => fs.existsSync(path.join(unchangedFirst.seamDir, "a")));
+    expect(laneChanges(unchangedFirst.seamDir).b.added).toContain("db/migrations/0042_b.sql");
+    const [aRes, bRes] = await Promise.all([aRetry, unchangedFirst.round("b")]);
+    expect(aRes).toEqual({ checked: true, errors: [] });
+    expect(bRes).toEqual({ checked: true, errors: [] });
+    expect(unchangedFirst.ran()).toEqual(["a", "b"]);
+    expect(JSON.parse(fs.readFileSync(path.join(unchangedFirst.seamDir, "a.checked"), "utf8")).outcome).toBe("passed");
+    expect(JSON.parse(fs.readFileSync(path.join(unchangedFirst.seamDir, "b.checked"), "utf8")).outcome).toBe("passed");
+
+    // Order 2 (reverse): repairing agent `b` retries first, then unchanged `a`.
+    const repairedFirst = swarm({ "db/migrations/0041_init.sql": "init\n" }, { a: undefined, b: undefined });
+    write(repairedFirst.ws.a, { "db/migrations/0042_a.sql": "a\n" });
+    write(repairedFirst.ws.b, { "db/migrations/0042_b.sql": "b\n" });
+    await Promise.all([repairedFirst.round("a"), repairedFirst.round("b")]);
+    fs.renameSync(
+      path.join(repairedFirst.ws.b, "db/migrations/0042_b.sql"),
+      path.join(repairedFirst.ws.b, "db/migrations/0043_b.sql"),
+    );
+    const bRetryFirst = repairedFirst.round("b");
+    await until(() => laneChanges(repairedFirst.seamDir).b.added.includes("db/migrations/0043_b.sql"));
+    expect(await Promise.all([repairedFirst.round("a"), bRetryFirst])).toEqual([
+      { checked: true, errors: [] },
+      { checked: true, errors: [] },
+    ]);
+    expect(repairedFirst.ran()).toEqual(["a", "b"]);
+
+    // Unresolved clash: neither agent fixes 0042 -> both stay blocked after compiling and report that the merge was checked.
+    const unresolved = swarm({ "db/migrations/0041_init.sql": "init\n" }, { a: undefined, b: undefined });
+    write(unresolved.ws.a, { "db/migrations/0042_a.sql": "a\n" });
+    write(unresolved.ws.b, { "db/migrations/0042_b.sql": "b\n" });
+    await Promise.all([unresolved.round("a"), unresolved.round("b")]);
+    const [aStill, bStill] = await Promise.all([unresolved.round("a"), unresolved.round("b")]);
+    expect(summary(aStill)[0][2]).toBe("CTX_SEAM_MIGRATION_DUP");
+    expect(summary(bStill)[0][2]).toBe("CTX_SEAM_MIGRATION_DUP");
+    expect(unresolved.ran()).toEqual(["a", "b"]);
+    expect(formatSeamRepair(aStill.errors, undefined, { compiled: aStill.compiled })).toContain("merged work was typechecked");
+    expect(formatSeamRepair(aStill.errors, undefined, { compiled: aStill.compiled })).not.toContain("Before anything was typechecked");
+    expect(JSON.parse(fs.readFileSync(path.join(unresolved.seamDir, "a.checked"), "utf8")).outcome).toBe("unproven");
+    expect(JSON.parse(fs.readFileSync(path.join(unresolved.seamDir, "b.checked"), "utf8")).outcome).toBe("unproven");
+  });
+
+  it("CTX_SEAM_COLLISION retry: passes when the unchanged agent retries before the peer restores the shared file", async () => {
+    const s = swarm({ "src/shared.ts": "export const shared = 1;\n", "src/a.ts": "a\n", "src/b.ts": "b\n" }, { a: undefined, b: undefined });
+    write(s.ws.a, { "src/shared.ts": "export const shared = 2;\n", "src/a.ts": "a2\n" });
+    write(s.ws.b, { "src/shared.ts": "export const shared = 3;\n", "src/b.ts": "b2\n" });
+    await Promise.all([s.round("a"), s.round("b")]);
+    expect(s.ran()).toEqual([]);
+
+    git(s.ws.b, "checkout", "--", "src/shared.ts");
+    const aRetry = s.round("a");
+    await until(() => fs.existsSync(path.join(s.seamDir, "a")));
+    expect(laneChanges(s.seamDir).b.changed).toContain("src/shared.ts");
+    expect(await Promise.all([aRetry, s.round("b")])).toEqual([
+      { checked: true, errors: [] },
+      { checked: true, errors: [] },
+    ]);
+    expect(s.ran()).toEqual(["a", "b"]);
+  });
+
   it("no overlap: 0 errors, and each shadow merge holds the other zero-config lane's changed files", async () => {
     const s = swarm(
       { "src/api/routes.ts": "export const route = 1;\n", "src/ui/view.ts": "export const view = 1;\n", "db/migrations/0041_init.sql": "init\n" },

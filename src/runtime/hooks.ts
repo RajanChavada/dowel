@@ -410,7 +410,11 @@ async function stop(run: HookRun): Promise<HookExecutionResult> {
       : { checked: false, errors: [] };
   if (seam.barrelSkipped) run.skipped.set("seam_check_barrel", seam.barrelSkipped);
   if (seam.errors.length > 0) {
-    return { exitCode: 2, injected: { seamChecked: true, seamErrors: seam.errors.length }, stderr: formatSeamRepair(seam.errors) };
+    return {
+      exitCode: 2,
+      injected: { seamChecked: true, seamErrors: seam.errors.length },
+      stderr: formatSeamRepair(seam.errors, undefined, { compiled: seam.compiled }),
+    };
   }
   const seamChecked = seam.checked ? { seamChecked: true, seamErrors: 0 } : {};
 

@@ -31,6 +31,9 @@ const SEAM_HEADERS = {
   clash:
     "[dowel] Before anything was typechecked, the files each agent changed were compared, and yours clash " +
     "with other agents' work. Resolve each clash below in your own work before you finish.\n\n",
+  clashAfterCompile:
+    "[dowel] The merged work was typechecked, and the file clashes below are still unresolved. " +
+    "Resolve each clash below in your own work before you finish.\n\n",
   unplaced:
     "[dowel] A check on the merged work of all agents failed without naming a file, so the merge is not proven " +
     "to work. Read its output below. If the check could not run (a missing tool, a crash, a timeout), fix that if " +
@@ -192,7 +195,7 @@ export function routeSeamErrors(
 }
 
 /** The one repair message an agent gets. Capped so a cascade of errors cannot flood the session. */
-export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
+export function formatSeamRepair(errors: RoutedSeamError[], max = 10, opts?: { compiled?: boolean }): string {
   const blocks = errors.slice(0, max).map((e) =>
     [
       `${e.file}(${e.line}): error ${e.code}: ${e.message}`,
@@ -206,7 +209,9 @@ export function formatSeamRepair(errors: RoutedSeamError[], max = 10): string {
   const more = errors.length > max ? `\n(${errors.length - max} more error(s) not shown.)` : "";
   const kind =
     errors.length > 0 && errors.every((e) => CLASH_CODES.has(e.code))
-      ? "clash"
+      ? opts?.compiled
+        ? "clashAfterCompile"
+        : "clash"
       : errors.length > 0 && errors.every((e) => e.code === CHECK_FAIL)
         ? "unplaced"
         : "compile";
@@ -536,7 +541,7 @@ export async function seamRepairRound(opts: {
   baseSha?: string | null;
   /** Told why the merge was not proven when no round runs, so a round that did not pass is never taken for one. */
   onSkip?: (reason: string) => void;
-}): Promise<{ checked: boolean; errors: RoutedSeamError[]; barrelSkipped?: string }> {
+}): Promise<{ checked: boolean; errors: RoutedSeamError[]; compiled?: boolean; barrelSkipped?: string }> {
   const { ws, rosterPath, agent, command } = opts;
   const unchecked = () => ({ checked: false, errors: [] });
   const declared = readRoster(rosterPath);
@@ -567,12 +572,14 @@ export async function seamRepairRound(opts: {
   const unrecorded = await waitForPeers(peers, recorded, deadline);
   if (unrecorded.length > 0) return skip(unrecorded);
 
-  const clashes = findSeamClashes(declared, agent, mine, new Map(peers.map((p) => [p, readLaneChanges(seamDir, p)])));
   const clashed = path.join(seamDir, `${safeFileStem(agent)}.clashed`);
-  if (clashes.length > 0 && !fs.existsSync(clashed)) {
-    fs.writeFileSync(clashed, new Date().toISOString());
-    fs.rmSync(marker, { force: true });
-    return { checked: true, errors: clashes };
+  if (!fs.existsSync(clashed)) {
+    const clashes = findSeamClashes(declared, agent, mine, new Map(peers.map((p) => [p, readLaneChanges(seamDir, p)])));
+    if (clashes.length > 0) {
+      fs.writeFileSync(clashed, new Date().toISOString());
+      fs.rmSync(marker, { force: true });
+      return { checked: true, errors: clashes };
+    }
   }
 
   publishSnapshot(ws, seamDir, agent, declared.agents[agent].owns.length > 0 ? declared.agents[agent].owns : mine.changed);
@@ -580,7 +587,9 @@ export async function seamRepairRound(opts: {
   if (unpublished.length > 0) return skip(unpublished);
 
   // read once every peer has published: a peer writes its changes file before its snapshot and never rewrites it after
-  const roster = effectiveRoster(declared, new Map<string, LaneChanges | null>([[agent, mine], ...peers.map((p) => [p, readLaneChanges(seamDir, p)] as const)]));
+  const peerChanges = new Map<string, LaneChanges | null>(peers.map((p) => [p, readLaneChanges(seamDir, p)]));
+  const roster = effectiveRoster(declared, new Map<string, LaneChanges | null>([[agent, mine], ...peerChanges]));
+  const finalClashes = findSeamClashes(declared, agent, mine, peerChanges);
   const shadow = buildShadowTree(ws, seamDir, roster, agent);
   try {
     const readFile = (file: string): string | null => {
@@ -588,7 +597,7 @@ export async function seamRepairRound(opts: {
       return isFile(full) ? fs.readFileSync(full, "utf8") : null;
     };
 
-    const routed: RoutedSeamError[] = [...clashes];
+    const routed: RoutedSeamError[] = [...finalClashes];
     const run = (cmd: string, timeout: number): SpawnSyncReturns<string> =>
       spawnSync(cmd, { cwd: shadow, shell: true, encoding: "utf8", timeout, maxBuffer: 64 * 1024 * 1024 });
     /**
@@ -634,7 +643,12 @@ export async function seamRepairRound(opts: {
     if (routed.length > 0) record({ outcome: "unproven", detail: errorSummary(routed) });
     else if (barrelSkipped !== undefined) record({ outcome: "unproven", detail: "the barrel export check could not run" });
     else record({ outcome: "passed" });
-    return { checked: true, errors: routed, ...(barrelSkipped !== undefined && { barrelSkipped }) };
+    return {
+      checked: true,
+      errors: routed,
+      ...(routed.length > 0 && { compiled: true }),
+      ...(barrelSkipped !== undefined && { barrelSkipped }),
+    };
   } finally {
     fs.rmSync(shadow, { recursive: true, force: true });
   }
