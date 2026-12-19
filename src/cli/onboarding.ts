@@ -220,7 +220,7 @@ export async function initRepository(
         "      - uses: actions/setup-node@v4",
         "        with:",
         "          node-version: '24'",
-        `      - run: npm install -g https://github.com/RajanChavada/dowel/releases/download/v${VERSION}/rajanc-dowel-${VERSION}.tgz`,
+        `      - run: npm install -g @rajanc/dowel@${VERSION}`,
         "      - run: dowel check",
       ];
       if (config.guard.test_count_command) {

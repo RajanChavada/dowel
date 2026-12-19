@@ -4,7 +4,7 @@
 
 [![Node >= 22.5](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)](package.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Tests: 313 passing](https://img.shields.io/badge/tests-313%20passing-brightgreen)](tests/)
+[![Tests: 323 passing](https://img.shields.io/badge/tests-323%20passing-brightgreen)](tests/)
 [![MCP: stdio + HTTP](https://img.shields.io/badge/MCP-stdio%20%2B%20HTTP-purple)](#agent--assistant-integrations)
 
 Like a wooden dowel pin joining two boards, **`dowel`** holds parallel coding agents together at the seams before they merge. It enforces repo rules deterministically instead of hoping agents read prose.
@@ -20,10 +20,11 @@ In Claude Code, the self-contained plugin needs no npm install:
 /plugin install dowel@dowel
 ```
 
-Or install the CLI and wire a repo:
+Or install the CLI from npm and wire a repo:
 
 ```bash
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
+npm install -g @rajanc/dowel
+dowel audit       # lint AGENTS.md / CLAUDE.md paths and draft checks from prose rules
 dowel init --ci   # .context/, Claude Code and Codex CLI hooks, MCP config, and the GitHub CI gate
 ```
 
@@ -83,6 +84,12 @@ Running multiple coding agents in parallel fails in four predictable ways:
 5. **Zero-Idle-Cost Swarm Blackboard (`dowel note`):** Agents own directory prefixes and publish exact exported contracts once. Same-author `interface_change` notes collapse to the latest version to prevent ping-pong thrash.
 6. **Verbatim Memory:** Captures and locally redacts transcripts from Claude Code, Codex CLI, and Cursor verbatim, distills recurring corrections into `.context/lessons/` and candidate checks backtested against git history (`TP > 0`, `FP = 0`), and syncs across teams via `git_repo` or `s3`.
 7. **Assistant MCP Bridge (`dowel mcp`):** Exposes verified repo rules, verbatim session history, denial logs, and controlled writes to coding hosts and personal assistants (local **Nous Hermes** via `stdio`, cloud **xAI Grok Bot** via token-authenticated `--http`) without polluting coding prompts.
+
+### What's New in v0.2.1
+
+- **Published to npm (`@rajanc/dowel@0.2.1`).** Install globally with `npm install -g @rajanc/dowel` or try `npx @rajanc/dowel audit`. `dowel init --ci` now pins `@rajanc/dowel@0.2.1` from npm in `.github/workflows/dowel-gate.yml`.
+- **Test-count guard preserves baselines on unreadable or failed runs.** `dowel guard` parses both Node `node:test` spec (the default) and TAP reports, blocks an unreadable exit-0 run without echoing raw runner output when a saved count exists, and never overwrites a passing baseline on a failed run even with `--update-baseline`.
+- **Order-independent seam clash retries.** On retry after a pre-compile file or migration clash, `dowel` re-evaluates clashes against every peer's newly published file list after peers arrive, so a repaired clash passes regardless of which agent retries first. If a clash stays unresolved after compilation, the message now states that the merged work was typechecked.
 
 ### What's New in v0.2.0
 
@@ -185,8 +192,11 @@ For Claude Code only, the plugin is enough. It runs its own bundled CLI with the
 For the CLI (CI gate, swarms, other hosts):
 
 ```bash
-# From the GitHub release (npm install -g @rajanc/dowel works once npm finishes its review):
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
+# From npm:
+npm install -g @rajanc/dowel
+
+# Or run audit once without a global install:
+npx @rajanc/dowel audit
 
 # Or from source:
 git clone https://github.com/RajanChavada/dowel.git && cd dowel

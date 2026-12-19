@@ -3,18 +3,18 @@
   "name": "io.github.RajanChavada/dowel",
   "title": "dowel",
   "description": "Repo rules, denial history, team checks and a shared blackboard for parallel coding agents.",
-  "websiteUrl": "https://github.com/RajanChavada/dowel",
+  "websiteUrl": "https://rajanchavada.github.io/dowel/",
   "repository": {
     "url": "https://github.com/RajanChavada/dowel",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@rajanc/dowel",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": {
         "type": "stdio"
       },

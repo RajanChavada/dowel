@@ -12,10 +12,10 @@ Any coding agent with a shell can run dowel. In v0.2.0, `dowel init` sets up hoo
 dowel needs Node.js 22.5 or newer.
 
 ```bash
-npm install -g https://github.com/RajanChavada/dowel/releases/download/v0.2.0/rajanc-dowel-0.2.0.tgz
+npm install -g @rajanc/dowel
 ```
 
-The command above installs v0.2.0 directly from the GitHub release.
+The command above installs the latest release from npm.
 
 ## Claude Code
 

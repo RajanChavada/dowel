@@ -1,9 +1,9 @@
 {
   "name": "dowel",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Keep parallel coding agents aligned before they merge: zero-idle-cost seam checks, Baton test-count guards, enforced repo rules, and verbatim shared memory.",
   "license": "MIT",
-  "homepage": "https://github.com/RajanChavada/dowel",
+  "homepage": "https://rajanchavada.github.io/dowel/",
   "repository": "https://github.com/RajanChavada/dowel",
   "author": {
     "name": "Rajan Chavada",
